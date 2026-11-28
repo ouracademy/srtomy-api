@@ -2,7 +2,7 @@
 
 Used by the Stop hook (stop-check.sh): a changed class under src/main/java needs a changed test
 under src/test/java that has its name (FooTests, FooIntegrationTests for Foo) or mentions it. The
-level of that test is the test-pyramid skill's call. Exits 1 and prints the classes when some
+level of that test is the testing skill's call. Exits 1 and prints the classes when some
 have none.
 """
 
@@ -53,7 +53,7 @@ if __name__ == "__main__":
         print("Estas clases cambiaron y ninguna prueba cambiada las toca:")
         for path in found:
             print(f"  {path}")
-        print("Agrega o cambia su prueba en el nivel que pide el skill test-pyramid")
-        print("(.claude/skills/test-pyramid/SKILL.md). Si de verdad no hace falta (solo un")
+        print("Agrega o cambia su prueba en el nivel que pide el skill testing")
+        print("(.claude/skills/testing/SKILL.md). Si de verdad no hace falta (solo un")
         print("comentario, un renombre), dile a la persona por qué.")
         sys.exit(1)

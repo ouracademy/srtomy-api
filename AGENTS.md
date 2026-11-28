@@ -13,7 +13,7 @@ The README says how to set up and run the API, the constitution its principles, 
 
 ## Tests
 
-Before writing, changing or reviewing a test, follow the `test-pyramid` skill (`.claude/skills/test-pyramid/SKILL.md`). The integration and smoke tests need Postgres (`docker compose up -d`); in a Claude Code cloud session `.claude/hooks/session-start.sh` starts it.
+Before writing, changing or reviewing a test, follow the `testing` skill (`.claude/skills/testing/SKILL.md`), the house testing standard. It complements Matt Pocock's `tdd` skill (the red→green cycle); if they disagree, `testing` wins. The integration and smoke tests need Postgres (`docker compose up -d`); in a Claude Code cloud session `.claude/hooks/session-start.sh` starts it.
 
 ## Docs
 
