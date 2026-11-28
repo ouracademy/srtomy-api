@@ -56,6 +56,7 @@ class Repo:
             parts = path.split("/")
             self.paths.update("/".join(parts[:i]) for i in range(1, len(parts)))
         self.stems = {re.sub(r"\.[^/.]+$", "", path) for path in tracked}
+        self.folders = self.paths - self.files
         self.dependencies = set(dependencies)
         self.ignored = ignored
         self.name = name
@@ -76,6 +77,14 @@ class Repo:
         return any(p.endswith(suffix) for p in self.paths) or any(
             s.endswith(suffix) for s in self.stems
         )
+
+    def is_prose(self, token):
+        """Words with a slash, not a path: `try/finally`, `and/or`. A path without an extension
+        starts with a folder of the repo; if no tracked folder has that name, it is prose."""
+        if FILE_NAME.match(token) or token.startswith((".", "@")):
+            return False
+        first = token.split("/")[0]
+        return not any(p == first or p.endswith("/" + first) for p in self.folders)
 
     def is_dependency_path(self, token):
         parts = token.split("/")
@@ -123,6 +132,8 @@ def check(docs, repo):
                 if PLACEHOLDER.search(token) or (token.startswith(".") and "/" not in token):
                     continue
                 if not (FILE_NAME.match(token) or PATH.match(token)):
+                    continue
+                if repo.is_prose(token):
                     continue
                 if repo.exists(token, doc) or repo.ignored(token) or repo.is_dependency_path(token):
                     continue

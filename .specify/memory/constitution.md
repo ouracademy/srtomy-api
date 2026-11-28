@@ -60,26 +60,20 @@ Rationale: small, reviewed, well-described changes are easier to verify, revert,
 
 ## Technical Constraints
 
-- Runtime: Java 25 via sdkman (version in `.java-version`; `sdk list java`, then `sdk install/use java <25.x-amzn>`); Spring Boot 4.x; Postgres
-  >= 14 (Flyway/Hibernate dropped older support) — currently `postgres:16-alpine` in
+- Postgres >= 14 (Flyway and Hibernate dropped older versions); the version used is the one in
   `docker-compose.yml` and CI.
 - Database schema changes MUST go through Flyway migrations (`src/main/resources/db/migration`),
   never manual schema edits.
-- Formatting: Spotless with `google-java-format`, applied automatically on edit via the Claude Code
-  hook, enforced in CI with `./mvnw spotless:check`.
-- Static analysis: SonarCloud (`ouracademy_srtomy-api`) runs as a CI job and as an independent
-  Automatic Analysis check; Security Hotspots require a human "Safe"/"Fixed" review in the SonarCloud
-  dashboard — a code comment alone does not resolve one.
-- Dependency hygiene: Dependabot (weekly, Maven + GitHub Actions) plus `osv-scanner` and `gitleaks`
-  in CI, scoped to the PR/push commit range.
+- A SonarCloud Security Hotspot needs a human "Safe" or "Fixed" review in the SonarCloud dashboard;
+  a code comment alone does not resolve one.
+
+The tools behind principle I (Spotless, JaCoCo, `gitleaks`, `osv-scanner`, Dependabot) are
+configured in `pom.xml`, `.github/workflows/ci.yml` and `.github/dependabot.yml`; this document
+does not repeat their settings.
 
 ## Development Workflow
 
-- Local setup, GCP auth, and run instructions: see `README.md`.
-- Enable repo git hooks once per clone: `git config core.hooksPath .githooks`.
-- Before opening a PR: `./mvnw -q -B verify` passes locally against the `docker-compose` Postgres.
-- Specs and technical plans for non-trivial work live under `specs/<NNN-feature-name>/` via
-  spec-kit's `speckit-*` skills (see `AGENTS.md`'s "Specs and plans" section).
+- Setup, running the app and the git hooks: `README.md`. Working rules: `AGENTS.md`.
 - Reviewers MUST verify compliance with this constitution; deviations MUST be justified in the PR.
 
 ## Governance
@@ -92,4 +86,4 @@ added principles or materially expanded guidance, PATCH for clarifications. Comp
 on every PR and revisited whenever a retrospective or incident shows a principle is missing or
 wrong.
 
-**Version**: 1.1.1 | **Ratified**: 2026-10-17 | **Last Amended**: 2026-11-23
+**Version**: 1.1.2 | **Ratified**: 2026-10-17 | **Last Amended**: 2026-11-28
