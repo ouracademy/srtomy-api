@@ -64,7 +64,7 @@ No se construye en 005-009; queda documentado para no perder la idea. Una campan
 
 ## Trabajo futuro: mensajería multicanal y agentes en WhatsApp
 
-La entrega de mensajes ya está resuelta para correo (módulo `outbox`, ver «Trabajo programado y sistemas externos» en `docs/code-style.md`). Lo que sigue se apoya en el mismo contrato (la tabla `outbox_message` y un `OutboxMessageHandler` por canal), sin cambiar a quien encola.
+La entrega de mensajes ya está resuelta para correo (módulo `outbox`, ver «Scheduled work and outside systems» en `docs/code-style.md`). Lo que sigue se apoya en el mismo contrato (la tabla `outbox_message` y un `OutboxMessageHandler` por canal), sin cambiar a quien encola.
 
 - **Envíos programados**: cumpleaños (desde `person.birthdate`) e invitaciones a cursos y eventos. Un job diario de Cloud Scheduler recorre los nodos, inserta los mensajes con `dispatchNow = false` y programa las tareas en lotes; el barrido diario recoge las que falten.
 - **Canal WhatsApp** (`WhatsAppOutboxHandler`, cola `outbox-whatsapp` con su propio límite de velocidad por los límites de Meta): plantillas aprobadas para escribir primero, ventana de 24 horas para responder libremente y **consentimiento previo** del destinatario (un dato nuevo en la persona o el usuario). El estado de la fila ganaría `DELIVERED` y `READ`, y `provider_message_id` casa los avisos del proveedor.

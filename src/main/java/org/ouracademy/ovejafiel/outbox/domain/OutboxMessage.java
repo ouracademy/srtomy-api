@@ -12,7 +12,7 @@ import org.ouracademy.ovejafiel.shared.domain.DomainObject;
 /**
  * Something to deliver through a system outside our database (an email, a WhatsApp message), saved
  * in the same transaction as the change that asked for it and delivered afterwards by a Cloud Tasks
- * task, which retries it. See "Trabajo programado y sistemas externos" in docs/code-style.md.
+ * task, which retries it. See "Scheduled work and outside systems" in docs/code-style.md.
  */
 @Entity
 @Getter
