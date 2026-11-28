@@ -120,7 +120,7 @@ class ArchitectureTests {
    */
   /*
    * Work on a schedule is Cloud Scheduler's job, calling an internal endpoint (see
-   * docs/code-style.md, "Trabajo programado y sistemas externos"). An in-process scheduler would not
+   * docs/code-style.md, "Scheduled work and outside systems"). An in-process scheduler would not
    * run when Cloud Run has no instance up, and would run once per instance when it has several.
    */
   @ArchTest
@@ -168,7 +168,7 @@ class ArchitectureTests {
           .allowEmptyShould(true);
 
   /*
-   * Layers inside a module (docs/code-style.md, "Estructura interna de un módulo"). The domain is
+   * Layers inside a module (docs/code-style.md, "Inside a module"). The domain is
    * the core and knows nothing else; command/query handlers do not know HTTP; repositories and
    * gateways only talk to the database or the outside; controllers reach data only through
    * handlers.
@@ -220,7 +220,7 @@ class ArchitectureTests {
           .because("repositories and gateways are used by the handlers of their own module");
 
   /*
-   * shared is the base every module imports (docs/code-style.md, "Lo compartido"), so it must not
+   * shared is the base every module imports (docs/code-style.md, "What is shared"), so it must not
    * import them back. The only exception is the Hibernate registry of entity ids.
    */
   @ArchTest
