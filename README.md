@@ -1,18 +1,16 @@
-# Sr. Tommy
+# Sr. Tommy API
 
-Un sistema para iglesias
+The API of Sr. Tommy, a system for churches: Spring Boot on Cloud Run, Postgres, Auth0.
 
 ## Setup
 
-- Install https://sdkman.io/
-- Install java con sdkman (versión en `.java-version`, hoy 25): `sdk list java` y luego `sdk install java <25.x-amzn>`
-- Use java: `sdk use java <25.x-amzn>`
-- Create BD: `docker-compose up -d`
-- Check Authenticate and then run: `export GOOGLE_APPLICATION_CREDENTIALS="path-to/application_default_credentials.json`
-- Run the app: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`
-- Enable the repo's git hooks (Conventional Commits check, one-time per clone): `git config core.hooksPath .githooks`
+- Install [sdkman](https://sdkman.io/) and the Java of `.java-version`: `sdk list java`, then `sdk install java <version>-amzn` and `sdk use java <version>-amzn`.
+- Start Postgres: `docker compose up -d`.
+- Authenticate to GCP (see below), then run the app: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`.
+- Enable the git hooks once per clone: `git config core.hooksPath .githooks`.
+- Before you call a change done: `./mvnw verify`.
 
-See [AGENTS.md](./AGENTS.md) for commit message, code style and language conventions.
+The rules for working on this repo are in [AGENTS.md](./AGENTS.md).
 
 ## Users and access
 
@@ -45,7 +43,9 @@ can copy the link. The links point to `app.url` (env `APP_URL`, default `http://
 
 ## Google Cloud Platform
 
-### Credentials authenticate
+### Credentials
+
+Application Default Credentials; if a tool does not find them, point to them with `export GOOGLE_APPLICATION_CREDENTIALS=<path>/application_default_credentials.json`.
 
 <!-- arthur only -->
 
