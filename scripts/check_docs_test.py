@@ -37,6 +37,12 @@ class References(unittest.TestCase):
             ["docs/guide.md:1: `src/services/api.ts` no existe en el repo"],
         )
 
+    def test_skips_words_joined_by_a_slash(self):
+        self.assertEqual(problems("Sin un `useState` con `try/finally`, y/o `and/or`."), [])
+
+    def test_still_checks_a_path_under_a_folder_that_exists(self):
+        self.assertEqual(len(problems("`src/services`")), 1)
+
     def test_accepts_build_output_dependency_subpaths_and_placeholders(self):
         self.assertEqual(problems("`dist/main.js` `langsmith/anonymizer` `foo.ts` `specs/NNN-*`"), [])
 
