@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.Event;
 import org.ouracademy.ovejafiel.event.domain.EventId;
@@ -25,7 +26,6 @@ import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.Story;
 
-@Story(value = "Eventos › Inscripción", issue = 124)
 class GetEventRegistrationQueryHandlerImplTests {
 
   EventRepository events = mock(EventRepository.class);
@@ -44,39 +44,44 @@ class GetEventRegistrationQueryHandlerImplTests {
           organization(PartyId.generate(), "Iglesia", Organization.Type.CHURCH),
           List.of());
 
-  @Test
-  @DisplayName("describe la inscripción con lo que vendió cada ticket")
-  void describesTheSetupWithWhatEachTicketHasSold() {
-    var setup = registrationSetup(event);
-    var general = ticket(event, "General", 30);
-    when(events.findById(id)).thenReturn(Optional.of(event));
-    when(setups.findByEventId(id)).thenReturn(Optional.of(setup));
-    when(tickets.findByEventIdOrderByPosition(id)).thenReturn(List.of(general));
-    when(seats.confirmedByTicket(id)).thenReturn(Map.of(general.getId(), 7L));
-    when(registrations.countByEventIdAndStatus(id, RegistrationStatus.CONFIRMED)).thenReturn(7L);
-    when(registrations.countCheckedIn(id)).thenReturn(5L);
+  @Nested
+  @Story(value = "Eventos › Inscripción", issue = 124)
+  class AcceptanceCriteria {
 
-    var result = handler.handle(new GetEventRegistrationQuery(id)).orElseThrow();
+    @Test
+    @DisplayName("describe la inscripción con lo que vendió cada ticket")
+    void describesTheSetupWithWhatEachTicketHasSold() {
+      var setup = registrationSetup(event);
+      var general = ticket(event, "General", 30);
+      when(events.findById(id)).thenReturn(Optional.of(event));
+      when(setups.findByEventId(id)).thenReturn(Optional.of(setup));
+      when(tickets.findByEventIdOrderByPosition(id)).thenReturn(List.of(general));
+      when(seats.confirmedByTicket(id)).thenReturn(Map.of(general.getId(), 7L));
+      when(registrations.countByEventIdAndStatus(id, RegistrationStatus.CONFIRMED)).thenReturn(7L);
+      when(registrations.countCheckedIn(id)).thenReturn(5L);
 
-    assertThat(result.enabled()).isTrue();
-    assertThat(result.open()).isTrue();
-    assertThat(result.confirmed()).isEqualTo(7);
-    assertThat(result.checkedIn()).isEqualTo(5);
-    assertThat(result.tickets()).hasSize(1);
-    assertThat(result.tickets().get(0).sold()).isEqualTo(7);
-    assertThat(result.tickets().get(0).quantity()).isEqualTo(30);
-  }
+      var result = handler.handle(new GetEventRegistrationQuery(id)).orElseThrow();
 
-  @Test
-  @DisplayName("un evento sin inscripción la tiene apagada")
-  void anEventWithoutRegistrationIsDisabled() {
-    when(events.findById(id)).thenReturn(Optional.of(event));
-    when(setups.findByEventId(id)).thenReturn(Optional.empty());
+      assertThat(result.enabled()).isTrue();
+      assertThat(result.open()).isTrue();
+      assertThat(result.confirmed()).isEqualTo(7);
+      assertThat(result.checkedIn()).isEqualTo(5);
+      assertThat(result.tickets()).hasSize(1);
+      assertThat(result.tickets().get(0).sold()).isEqualTo(7);
+      assertThat(result.tickets().get(0).quantity()).isEqualTo(30);
+    }
 
-    var result = handler.handle(new GetEventRegistrationQuery(id)).orElseThrow();
+    @Test
+    @DisplayName("un evento sin inscripción la tiene apagada")
+    void anEventWithoutRegistrationIsDisabled() {
+      when(events.findById(id)).thenReturn(Optional.of(event));
+      when(setups.findByEventId(id)).thenReturn(Optional.empty());
 
-    assertThat(result.enabled()).isFalse();
-    assertThat(result.tickets()).isEmpty();
+      var result = handler.handle(new GetEventRegistrationQuery(id)).orElseThrow();
+
+      assertThat(result.enabled()).isFalse();
+      assertThat(result.tickets()).isEmpty();
+    }
   }
 
   @Test

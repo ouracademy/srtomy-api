@@ -16,6 +16,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.attendance.command.add_visitor.AddVisitorCommand;
@@ -46,7 +47,6 @@ import org.ouracademy.ovejafiel.user.query.UserResult;
 import org.ouracademy.ovejafiel.user.query.find_user_by_subject.FindUserBySubjectQuery;
 import org.ouracademy.ovejafiel.user.query.find_user_by_subject.FindUserBySubjectQueryHandler;
 
-@Story(value = "Eventos › Asistencia", issue = 124)
 class MarkSelfAttendanceCommandHandlerImplTests {
 
   AttendanceQrToken token = new AttendanceQrToken("a-long-enough-test-secret");
@@ -86,132 +86,141 @@ class MarkSelfAttendanceCommandHandlerImplTests {
     when(checkIn.handle(any())).thenReturn(Optional.empty());
   }
 
-  @Test
-  @DisplayName("una cuenta vinculada a una persona marca a esa persona")
-  void anAccountLinkedToAPersonMarksThatPerson() {
-    var personId = PartyId.generate();
-    when(markUser.handle(new MarkUserPresentCommand(eventId, userId, CheckInSource.QR_EVENT, null)))
-        .thenReturn(Optional.of(new MarkUserPresentResult(personId, false)));
+  @Nested
+  @Story(value = "Eventos › Asistencia", issue = 124)
+  class AcceptanceCriteria {
 
-    var result = handler.handle(new MarkSelfAttendanceCommand(code, "me", null));
+    @Test
+    @DisplayName("una cuenta vinculada a una persona marca a esa persona")
+    void anAccountLinkedToAPersonMarksThatPerson() {
+      var personId = PartyId.generate();
+      when(markUser.handle(
+              new MarkUserPresentCommand(eventId, userId, CheckInSource.QR_EVENT, null)))
+          .thenReturn(Optional.of(new MarkUserPresentResult(personId, false)));
 
-    assertThat(result).isEqualTo(new MarkSelfAttendanceResult(Kind.PERSON, false));
-    verify(addVisitor, never()).handle(any());
-    verify(attendances, never()).addGuests(any(), org.mockito.ArgumentMatchers.anyInt());
-  }
+      var result = handler.handle(new MarkSelfAttendanceCommand(code, "me", null));
 
-  @Test
-  @DisplayName("escanear de nuevo dice que ya está marcado")
-  void scanningAgainSaysTheyAreAlreadyMarked() {
-    when(markUser.handle(any()))
-        .thenReturn(Optional.of(new MarkUserPresentResult(PartyId.generate(), true)));
+      assertThat(result).isEqualTo(new MarkSelfAttendanceResult(Kind.PERSON, false));
+      verify(addVisitor, never()).handle(any());
+      verify(attendances, never()).addGuests(any(), org.mockito.ArgumentMatchers.anyInt());
+    }
 
-    assertThat(handler.handle(new MarkSelfAttendanceCommand(code, "me", null)).alreadyMarked())
-        .isTrue();
-  }
+    @Test
+    @DisplayName("escanear de nuevo dice que ya está marcado")
+    void scanningAgainSaysTheyAreAlreadyMarked() {
+      when(markUser.handle(any()))
+          .thenReturn(Optional.of(new MarkUserPresentResult(PartyId.generate(), true)));
 
-  @Test
-  @DisplayName("también se marca el ticket de la cuenta")
-  void theTicketOfTheAccountIsCheckedInAsWell() {
-    when(checkIn.handle(new CheckInUserRegistrationCommand(eventId, userId, "me@x.org")))
-        .thenReturn(
-            Optional.of(
-                new CheckInResult(
-                    EventRegistrationId.generate(), userId, "Me Me", "General", false, null)));
+      assertThat(handler.handle(new MarkSelfAttendanceCommand(code, "me", null)).alreadyMarked())
+          .isTrue();
+    }
 
-    var result = handler.handle(new MarkSelfAttendanceCommand(code, "me", null));
+    @Test
+    @DisplayName("también se marca el ticket de la cuenta")
+    void theTicketOfTheAccountIsCheckedInAsWell() {
+      when(checkIn.handle(new CheckInUserRegistrationCommand(eventId, userId, "me@x.org")))
+          .thenReturn(
+              Optional.of(
+                  new CheckInResult(
+                      EventRegistrationId.generate(), userId, "Me Me", "General", false, null)));
 
-    assertThat(result).isEqualTo(new MarkSelfAttendanceResult(Kind.REGISTRATION, false));
-    verify(addVisitor, never()).handle(any());
-  }
+      var result = handler.handle(new MarkSelfAttendanceCommand(code, "me", null));
 
-  @Test
-  @DisplayName("un correo sin verificar no encuentra el ticket")
-  void anUnverifiedEmailDoesNotFindTheTicket() {
-    when(users.handle(new FindUserBySubjectQuery("me")))
-        .thenReturn(Optional.of(new UserResult(userId, "me", "me@x.org", false)));
+      assertThat(result).isEqualTo(new MarkSelfAttendanceResult(Kind.REGISTRATION, false));
+      verify(addVisitor, never()).handle(any());
+    }
 
-    handler.handle(new MarkSelfAttendanceCommand(code, "me", null));
+    @Test
+    @DisplayName("un correo sin verificar no encuentra el ticket")
+    void anUnverifiedEmailDoesNotFindTheTicket() {
+      when(users.handle(new FindUserBySubjectQuery("me")))
+          .thenReturn(Optional.of(new UserResult(userId, "me", "me@x.org", false)));
 
-    verify(checkIn).handle(new CheckInUserRegistrationCommand(eventId, userId, null));
-  }
+      handler.handle(new MarkSelfAttendanceCommand(code, "me", null));
 
-  @Test
-  @DisplayName("una cuenta sin persona y con nombre pasa a ser un visitante vinculado a ella")
-  void anAccountWithoutAPersonAndWithANameBecomesAVisitorLinkedToIt() {
-    when(addVisitor.handle(any())).thenReturn(new AddVisitorResult(PartyId.generate()));
+      verify(checkIn).handle(new CheckInUserRegistrationCommand(eventId, userId, null));
+    }
 
-    var result = handler.handle(new MarkSelfAttendanceCommand(code, "me", "  Rosa  Díaz de Soto "));
+    @Test
+    @DisplayName("una cuenta sin persona y con nombre pasa a ser un visitante vinculado a ella")
+    void anAccountWithoutAPersonAndWithANameBecomesAVisitorLinkedToIt() {
+      when(addVisitor.handle(any())).thenReturn(new AddVisitorResult(PartyId.generate()));
 
-    assertThat(result.kind()).isEqualTo(Kind.VISITOR);
-    var command = ArgumentCaptor.forClass(AddVisitorCommand.class);
-    verify(addVisitor).handle(command.capture());
-    assertThat(command.getValue().info().firstName()).isEqualTo("Rosa");
-    assertThat(command.getValue().info().lastName()).isEqualTo("Díaz de Soto");
-    assertThat(command.getValue().linkTo()).isEqualTo(userId);
-    assertThat(command.getValue().source()).isEqualTo(CheckInSource.QR_EVENT);
-    assertThat(command.getValue().markedBy()).isNull();
-  }
+      var result =
+          handler.handle(new MarkSelfAttendanceCommand(code, "me", "  Rosa  Díaz de Soto "));
 
-  @Test
-  @DisplayName("alguien sin cuenta y con nombre pasa a ser un visitante sin vincular")
-  void someoneWithoutAnAccountAndWithANameBecomesAnUnlinkedVisitor() {
-    when(addVisitor.handle(any())).thenReturn(new AddVisitorResult(PartyId.generate()));
+      assertThat(result.kind()).isEqualTo(Kind.VISITOR);
+      var command = ArgumentCaptor.forClass(AddVisitorCommand.class);
+      verify(addVisitor).handle(command.capture());
+      assertThat(command.getValue().info().firstName()).isEqualTo("Rosa");
+      assertThat(command.getValue().info().lastName()).isEqualTo("Díaz de Soto");
+      assertThat(command.getValue().linkTo()).isEqualTo(userId);
+      assertThat(command.getValue().source()).isEqualTo(CheckInSource.QR_EVENT);
+      assertThat(command.getValue().markedBy()).isNull();
+    }
 
-    var result = handler.handle(new MarkSelfAttendanceCommand(code, null, "Rosa"));
+    @Test
+    @DisplayName("alguien sin cuenta y con nombre pasa a ser un visitante sin vincular")
+    void someoneWithoutAnAccountAndWithANameBecomesAnUnlinkedVisitor() {
+      when(addVisitor.handle(any())).thenReturn(new AddVisitorResult(PartyId.generate()));
 
-    assertThat(result.kind()).isEqualTo(Kind.VISITOR);
-    var command = ArgumentCaptor.forClass(AddVisitorCommand.class);
-    verify(addVisitor).handle(command.capture());
-    assertThat(command.getValue().info().firstName()).isEqualTo("Rosa");
-    assertThat(command.getValue().info().lastName()).isEmpty();
-    assertThat(command.getValue().linkTo()).isNull();
-    verify(users, never()).handle(any());
-  }
+      var result = handler.handle(new MarkSelfAttendanceCommand(code, null, "Rosa"));
 
-  @Test
-  @DisplayName("alguien sin cuenta ni nombre solo se cuenta")
-  void someoneWithoutAnAccountOrANameIsJustCounted() {
-    var result = handler.handle(new MarkSelfAttendanceCommand(code, null, "   "));
+      assertThat(result.kind()).isEqualTo(Kind.VISITOR);
+      var command = ArgumentCaptor.forClass(AddVisitorCommand.class);
+      verify(addVisitor).handle(command.capture());
+      assertThat(command.getValue().info().firstName()).isEqualTo("Rosa");
+      assertThat(command.getValue().info().lastName()).isEmpty();
+      assertThat(command.getValue().linkTo()).isNull();
+      verify(users, never()).handle(any());
+    }
 
-    assertThat(result).isEqualTo(new MarkSelfAttendanceResult(Kind.ANONYMOUS, false));
-    verify(attendances).createIfMissing(eventId.value());
-    verify(attendances).addGuests(eventId, 1);
-    verify(addVisitor, never()).handle(any());
-  }
+    @Test
+    @DisplayName("alguien sin cuenta ni nombre solo se cuenta")
+    void someoneWithoutAnAccountOrANameIsJustCounted() {
+      var result = handler.handle(new MarkSelfAttendanceCommand(code, null, "   "));
 
-  @Test
-  @DisplayName("un código alterado no se encuentra")
-  void anAlteredCodeIsNotFound() {
-    assertThatThrownBy(() -> handler.handle(new MarkSelfAttendanceCommand(code + "x", null, null)))
-        .isInstanceOf(NoSuchElementException.class);
-    assertThatThrownBy(() -> handler.handle(new MarkSelfAttendanceCommand("nonsense", null, null)))
-        .isInstanceOf(NoSuchElementException.class);
-  }
+      assertThat(result).isEqualTo(new MarkSelfAttendanceResult(Kind.ANONYMOUS, false));
+      verify(attendances).createIfMissing(eventId.value());
+      verify(attendances).addGuests(eventId, 1);
+      verify(addVisitor, never()).handle(any());
+    }
 
-  @Test
-  @DisplayName("un código vencido pide el actual")
-  void anExpiredCodeAsksForTheCurrentOne() {
-    var old = token.issue(eventId, Instant.now().minusSeconds(3600));
+    @Test
+    @DisplayName("un código alterado no se encuentra")
+    void anAlteredCodeIsNotFound() {
+      assertThatThrownBy(
+              () -> handler.handle(new MarkSelfAttendanceCommand(code + "x", null, null)))
+          .isInstanceOf(NoSuchElementException.class);
+      assertThatThrownBy(
+              () -> handler.handle(new MarkSelfAttendanceCommand("nonsense", null, null)))
+          .isInstanceOf(NoSuchElementException.class);
+    }
 
-    assertThatThrownBy(() -> handler.handle(new MarkSelfAttendanceCommand(old, null, null)))
-        .isInstanceOf(DomainValidationException.class)
-        .hasMessageContaining("venció");
-    verify(attendances, never()).addGuests(any(), org.mockito.ArgumentMatchers.anyInt());
-  }
+    @Test
+    @DisplayName("un código vencido pide el actual")
+    void anExpiredCodeAsksForTheCurrentOne() {
+      var old = token.issue(eventId, Instant.now().minusSeconds(3600));
 
-  @Test
-  @DisplayName("un evento que no es ahora no toma asistencia")
-  void anEventNotOnNowDoesNotTakeAttendance() {
-    eventAt(ZonedDateTime.now().plusDays(2), ZonedDateTime.now().plusDays(2).plusHours(2));
+      assertThatThrownBy(() -> handler.handle(new MarkSelfAttendanceCommand(old, null, null)))
+          .isInstanceOf(DomainValidationException.class)
+          .hasMessageContaining("venció");
+      verify(attendances, never()).addGuests(any(), org.mockito.ArgumentMatchers.anyInt());
+    }
 
-    assertThatThrownBy(() -> handler.handle(new MarkSelfAttendanceCommand(code, null, "Rosa")))
-        .isInstanceOf(DomainValidationException.class);
+    @Test
+    @DisplayName("un evento que no es ahora no toma asistencia")
+    void anEventNotOnNowDoesNotTakeAttendance() {
+      eventAt(ZonedDateTime.now().plusDays(2), ZonedDateTime.now().plusDays(2).plusHours(2));
 
-    eventAt(ZonedDateTime.now().minusDays(2), ZonedDateTime.now().minusDays(2).plusHours(2));
-    assertThatThrownBy(() -> handler.handle(new MarkSelfAttendanceCommand(code, null, "Rosa")))
-        .isInstanceOf(DomainValidationException.class);
-    verify(addVisitor, never()).handle(any());
+      assertThatThrownBy(() -> handler.handle(new MarkSelfAttendanceCommand(code, null, "Rosa")))
+          .isInstanceOf(DomainValidationException.class);
+
+      eventAt(ZonedDateTime.now().minusDays(2), ZonedDateTime.now().minusDays(2).plusHours(2));
+      assertThatThrownBy(() -> handler.handle(new MarkSelfAttendanceCommand(code, null, "Rosa")))
+          .isInstanceOf(DomainValidationException.class);
+      verify(addVisitor, never()).handle(any());
+    }
   }
 
   @Test

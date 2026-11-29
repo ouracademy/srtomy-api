@@ -5,11 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.EventId;
 import org.ouracademy.ovejafiel.shared.Story;
 
-@Story(value = "Eventos › Asistencia", issue = 124)
 class AttendanceQrTokenTests {
 
   AttendanceQrToken token = new AttendanceQrToken("a-long-enough-test-secret");
@@ -33,18 +33,24 @@ class AttendanceQrTokenTests {
     assertThat(token.issue(event, now)).matches("[A-Za-z0-9_.-]+");
   }
 
-  @Test
-  @DisplayName("sigue valiendo en el siguiente turno pero no después")
-  void itKeepsWorkingInTheNextSlotButNotAfter() {
-    var code = token.issue(event, now);
+  @Nested
+  @Story(value = "Eventos › Asistencia", issue = 124)
+  class AcceptanceCriteria {
 
-    assertThat(token.verify(code, now.plus(AttendanceQrToken.SLOT)).orElseThrow().fresh()).isTrue();
-    assertThat(
-            token
-                .verify(code, now.plus(AttendanceQrToken.SLOT.multipliedBy(2)))
-                .orElseThrow()
-                .fresh())
-        .isFalse();
+    @Test
+    @DisplayName("sigue valiendo en el siguiente turno pero no después")
+    void itKeepsWorkingInTheNextSlotButNotAfter() {
+      var code = token.issue(event, now);
+
+      assertThat(token.verify(code, now.plus(AttendanceQrToken.SLOT)).orElseThrow().fresh())
+          .isTrue();
+      assertThat(
+              token
+                  .verify(code, now.plus(AttendanceQrToken.SLOT.multipliedBy(2)))
+                  .orElseThrow()
+                  .fresh())
+          .isFalse();
+    }
   }
 
   @Test

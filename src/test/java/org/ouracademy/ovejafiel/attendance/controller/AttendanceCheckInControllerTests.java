@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.attendance.command.add_visitor.AddVisitorCommand;
@@ -68,7 +69,6 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(AttendanceCheckInController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class, EventAuthorization.class})
-@Story(value = "Eventos › Asistencia", issue = 124)
 class AttendanceCheckInControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -130,39 +130,67 @@ class AttendanceCheckInControllerTests {
         .handle(new AuthorizeQuery("test-user", NODE, Permission.ATTENDANCE_WRITE));
   }
 
-  @Test
-  @DisplayName("todo lo que marca a otros pide el permiso de tomar asistencia")
-  void everythingThatMarksOthersNeedsToTakeAttendance() {
-    given(authorizeQueryHandler.handle(any())).willThrow(new AccessDeniedException("no"));
-    var event = "/v1/events/" + id;
+  @Nested
+  @Story(value = "Eventos › Asistencia", issue = 124)
+  class AcceptanceCriteria {
 
-    for (var request :
-        java.util.List.of(
-            mvc.get().uri(event + "/attendance/qr"),
-            mvc.post()
-                .uri(event + "/attendance/check-in")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"ticketCode\":\"x\"}"),
-            mvc.put()
-                .uri(event + "/registrations/" + UUID.randomUUID() + "/check-in")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"checkedIn\":true}"),
-            mvc.post()
-                .uri(event + "/attendance/visitors")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"firstName\":\"Rosa\"}"),
-            mvc.put()
-                .uri(event + "/attendance/guests")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"guestCount\":2}"))) {
-      assertThat(request.header("Authorization", bearer())).hasStatus(403);
+    @Test
+    @DisplayName("todo lo que marca a otros pide el permiso de tomar asistencia")
+    void everythingThatMarksOthersNeedsToTakeAttendance() {
+      given(authorizeQueryHandler.handle(any())).willThrow(new AccessDeniedException("no"));
+      var event = "/v1/events/" + id;
+
+      for (var request :
+          java.util.List.of(
+              mvc.get().uri(event + "/attendance/qr"),
+              mvc.post()
+                  .uri(event + "/attendance/check-in")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"ticketCode\":\"x\"}"),
+              mvc.put()
+                  .uri(event + "/registrations/" + UUID.randomUUID() + "/check-in")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"checkedIn\":true}"),
+              mvc.post()
+                  .uri(event + "/attendance/visitors")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"firstName\":\"Rosa\"}"),
+              mvc.put()
+                  .uri(event + "/attendance/guests")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"guestCount\":2}"))) {
+        assertThat(request.header("Authorization", bearer())).hasStatus(403);
+      }
+      verifyNoInteractions(
+          getAttendanceQrQueryHandler,
+          checkInRegistrationByTicketCommandHandler,
+          setRegistrationCheckInCommandHandler,
+          addVisitorCommandHandler,
+          setAttendanceGuestsCommandHandler);
     }
-    verifyNoInteractions(
-        getAttendanceQrQueryHandler,
-        checkInRegistrationByTicketCommandHandler,
-        setRegistrationCheckInCommandHandler,
-        addVisitorCommandHandler,
-        setAttendanceGuestsCommandHandler);
+
+    @Test
+    @DisplayName("cualquiera escanea sin sesión y sin datos")
+    void anyoneScansWithoutASessionAndWithoutABody() {
+      given(markSelfAttendanceCommandHandler.handle(any()))
+          .willReturn(new MarkSelfAttendanceResult(MarkSelfAttendanceResult.Kind.ANONYMOUS, false));
+
+      var body = assertThat(mvc.post().uri("/v1/public/attendance/code")).hasStatusOk().bodyJson();
+      body.extractingPath("$.kind").isEqualTo("ANONYMOUS");
+      verify(markSelfAttendanceCommandHandler)
+          .handle(new MarkSelfAttendanceCommand("code", null, null));
+    }
+
+    @Test
+    @DisplayName("un código vencido o fuera de hora se rechaza, y uno falso no se encuentra")
+    void anExpiredOrOutOfWindowScanIsABadRequestAndAForgedOneNotFound() {
+      given(markSelfAttendanceCommandHandler.handle(any()))
+          .willThrow(new DomainValidationException("venció"))
+          .willThrow(new NoSuchElementException());
+
+      assertThat(mvc.post().uri("/v1/public/attendance/old")).hasStatus(400);
+      assertThat(mvc.post().uri("/v1/public/attendance/forged")).hasStatus(404);
+    }
   }
 
   @Test
@@ -457,18 +485,6 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
-  @DisplayName("cualquiera escanea sin sesión y sin datos")
-  void anyoneScansWithoutASessionAndWithoutABody() {
-    given(markSelfAttendanceCommandHandler.handle(any()))
-        .willReturn(new MarkSelfAttendanceResult(MarkSelfAttendanceResult.Kind.ANONYMOUS, false));
-
-    var body = assertThat(mvc.post().uri("/v1/public/attendance/code")).hasStatusOk().bodyJson();
-    body.extractingPath("$.kind").isEqualTo("ANONYMOUS");
-    verify(markSelfAttendanceCommandHandler)
-        .handle(new MarkSelfAttendanceCommand("code", null, null));
-  }
-
-  @Test
   @DisplayName("con sesión se guarda la cuenta, y el nombre escrito se pasa")
   void aTokenKeepsTheAccountAndTheNameIsPassedAlong() {
     given(markSelfAttendanceCommandHandler.handle(any()))
@@ -483,16 +499,5 @@ class AttendanceCheckInControllerTests {
         .hasStatusOk();
     verify(markSelfAttendanceCommandHandler)
         .handle(new MarkSelfAttendanceCommand("code", "test-user", "Rosa Díaz"));
-  }
-
-  @Test
-  @DisplayName("un código vencido o fuera de hora se rechaza, y uno falso no se encuentra")
-  void anExpiredOrOutOfWindowScanIsABadRequestAndAForgedOneNotFound() {
-    given(markSelfAttendanceCommandHandler.handle(any()))
-        .willThrow(new DomainValidationException("venció"))
-        .willThrow(new NoSuchElementException());
-
-    assertThat(mvc.post().uri("/v1/public/attendance/old")).hasStatus(400);
-    assertThat(mvc.post().uri("/v1/public/attendance/forged")).hasStatus(404);
   }
 }
