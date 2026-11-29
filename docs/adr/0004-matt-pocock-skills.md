@@ -28,5 +28,7 @@ Lo que dio el dueño del producto:
 
 ## Consecuencias
 
+<!-- check-docs ignore: plan.md, tasks.md (files this ADR says are no longer kept) -->
+
 - Ya no se guardan `plan.md`, `tasks.md` ni specs nuevos en el repo: lo que la API hace lo dicen sus pruebas de historia, el porqué los ADRs y la historia los issues.
 - Las skills de comando de Matt (`/grill-me`, `/to-spec`, `/to-tickets`, `/implement`) solo corren cuando alguien las escribe; Claude recomienda el flujo antes de empezar.
