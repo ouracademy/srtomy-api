@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.command.add_owner.AddOwnerCommand;
 import org.ouracademy.ovejafiel.iam.command.add_owner.AddOwnerCommandHandler;
@@ -40,6 +41,7 @@ import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.F
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +57,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(AccessController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
+@Story(value = "Accesos › Cargos y permisos", issue = 118)
 class AccessControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -91,6 +94,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("con permiso de leer accesos se listan los accesos del nodo")
   void listsTheAccessOfANodeWithIamRead() {
     given(listAccessQueryHandler.handle(new ListAccessQuery(node)))
         .willReturn(
@@ -121,6 +125,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("sin permiso de leer accesos la lista se rechaza")
   void withoutIamReadTheAccessListIsForbidden() {
     denyOn(node, Permission.IAM_READ);
 
@@ -133,6 +138,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("agregar un Propietario pide permiso de gestionar accesos y registra quién lo hizo")
   void addingAnOwnerNeedsIamManageAndPassesTheCallerSubject() {
     given(addOwnerCommandHandler.handle(any())).willReturn(new AddOwnerResult(true));
     var uri = "/v1/organizations/" + node.value() + "/owners";
@@ -157,6 +163,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("un Propietario se agrega con un correo válido")
   void anOwnerNeedsAValidEmail() {
     assertThat(
             mvc.post()
@@ -168,6 +175,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("quitar un Propietario pide permiso de gestionar accesos")
   void removingAnOwnerNeedsIamManage() {
     var binding = RoleBindingId.generate();
     var uri = "/v1/organizations/" + node.value() + "/owners/" + binding.value();
@@ -180,6 +188,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("los niveles predefinidos no incluyen Propietario")
   void thePredefinedLevelsExcludeOwner() {
     given(listPredefinedRolesQueryHandler.handle(any()))
         .willReturn(
@@ -203,6 +212,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("un nivel propio se crea en la iglesia del nodo, con permiso de gestionar accesos")
   void rolesAreCreatedOnTheChurchOfTheNodeWithIamManage() {
     churchIs(church);
     var id = IamRoleId.generate();
@@ -237,6 +247,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("un nivel sin la lista de permisos se rechaza")
   void aRoleWithoutPermissionsFieldIsABadRequest() {
     churchIs(church);
 
@@ -250,6 +261,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("editar o borrar un nivel pide permiso de gestionar accesos en su iglesia")
   void editingAndDeletingNeedIamManageOnTheRolesChurch() {
     var id = IamRoleId.generate();
     given(findRoleByIdQueryHandler.handle(any()))
@@ -270,6 +282,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("borrar un nivel lo borra")
   void deletingARoleCallsTheHandler() {
     var id = IamRoleId.generate();
     given(findRoleByIdQueryHandler.handle(any()))
@@ -282,6 +295,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("un nivel que no existe no se encuentra")
   void anUnknownRoleIsNotFound() {
     given(findRoleByIdQueryHandler.handle(any())).willReturn(Optional.empty());
 
@@ -293,6 +307,7 @@ class AccessControllerTests {
   }
 
   @Test
+  @DisplayName("ofrece el catálogo de permisos")
   void exposesThePermissionCatalog() {
     given(getPermissionCatalogQueryHandler.handle(any()))
         .willReturn(

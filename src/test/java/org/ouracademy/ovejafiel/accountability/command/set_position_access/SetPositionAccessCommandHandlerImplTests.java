@@ -10,6 +10,7 @@ import static org.ouracademy.ovejafiel.accountability.AccountabilityFixtures.par
 
 import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -24,9 +25,11 @@ import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.iam.query.authorize_access_grant.AuthorizeAccessGrantQuery;
 import org.ouracademy.ovejafiel.iam.query.authorize_access_grant.AuthorizeAccessGrantQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.springframework.security.access.AccessDeniedException;
 
 @ExtendWith(MockitoExtension.class)
+@Story(value = "Accesos › Niveles de los cargos", issue = 119)
 class SetPositionAccessCommandHandlerImplTests {
 
   @Mock AccountabilityTypeRepository accountabilityTypeRepository;
@@ -44,6 +47,7 @@ class SetPositionAccessCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("cambia lo que da un cargo después de autorizar lo que daba y lo que dará")
   void replacesWhatItGivesAfterAuthorizingTheOldAndTheNew() {
     var pastor = position(Category.POSITION, Set.of(PredefinedRoles.LEADER), Set.of());
 
@@ -71,6 +75,7 @@ class SetPositionAccessCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("sin niveles ni permisos el cargo queda como etiqueta")
   void noRolesAndNoPermissionsMakeItAPlainLabel() {
     var usher =
         position(Category.POSITION, Set.of(PredefinedRoles.COLLABORATOR), Set.of("members.read"));
@@ -83,6 +88,7 @@ class SetPositionAccessCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quien no puede dar los permisos nuevos no cambia nada")
   void aCallerWhoCannotGrantTheNewPermissionsChangesNothing() {
     var usher = position(Category.POSITION, Set.of(), Set.of());
     when(authorizeAccessGrantQueryHandler.handle(any())).thenThrow(new AccessDeniedException("no"));
@@ -97,6 +103,7 @@ class SetPositionAccessCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un cargo sin acceso sigue como etiqueta sin pedir autorización")
   void aPositionWithoutAccessNeedsNoAuthorizationToStayALabel() {
     var label = position(Category.POSITION, Set.of(), Set.of());
 
@@ -106,6 +113,7 @@ class SetPositionAccessCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un cargo que no existe no devuelve nada")
   void aUnknownPositionIsEmpty() {
     var id = AccountabilityTypeId.generate();
     when(accountabilityTypeRepository.findById(id)).thenReturn(Optional.empty());
@@ -118,6 +126,7 @@ class SetPositionAccessCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("algo que no es un cargo no devuelve nada")
   void aTypeThatIsNotAPositionIsEmpty() {
     var other = position(Category.MEMBER_PROGRESS_STATE, Set.of(), Set.of());
 

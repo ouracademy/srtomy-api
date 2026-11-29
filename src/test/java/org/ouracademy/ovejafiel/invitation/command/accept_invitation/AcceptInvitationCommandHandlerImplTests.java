@@ -17,6 +17,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.accountability.AccountabilityFixtures;
@@ -49,6 +50,7 @@ import org.ouracademy.ovejafiel.person.command.create_person.CreatePersonCommand
 import org.ouracademy.ovejafiel.person.command.create_person.CreatePersonCommandHandler;
 import org.ouracademy.ovejafiel.person.command.create_person.CreatePersonResult;
 import org.ouracademy.ovejafiel.person.domain.Person;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommand;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommandHandler;
@@ -60,6 +62,7 @@ import org.ouracademy.ovejafiel.user.query.find_linked_person.FindLinkedPersonRe
 import org.ouracademy.ovejafiel.user.query.find_user_by_subject.FindUserBySubjectQueryHandler;
 import org.springframework.security.access.AccessDeniedException;
 
+@Story(value = "Accesos › Invitaciones", issue = 120)
 class AcceptInvitationCommandHandlerImplTests {
 
   InvitationRepository invitationRepository = mock(InvitationRepository.class);
@@ -145,6 +148,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("al aceptar se crea la persona, se vincula a la cuenta y recibe el cargo")
   void aNewPersonIsCreatedLinkedAndGivenThePosition() {
     var type = position(church, true);
     var invitation = invitation("Bob@Example.org", type, null, LocalDateTime.now().plusDays(3));
@@ -167,6 +171,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("si invitó a un cargo con acceso, se revisa de nuevo el acceso de quien invitó")
   void theInvitersAccessIsCheckedAgainWhenTheyInvitedToAPositionWithAccess() {
     var type = position(church, true);
     invitation("bob@example.org", type, null, LocalDateTime.now().plusDays(3));
@@ -185,6 +190,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("si quien invitó perdió su acceso, la invitación ya no vale")
   void anInviterWhoLostTheirAccessInvalidatesTheInvitation() {
     var type = position(church, true);
     var invitation = invitation("bob@example.org", type, null, LocalDateTime.now().plusDays(3));
@@ -198,6 +204,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("sin cargo, basta que quien invitó todavía pueda invitar")
   void withoutAPositionTheInviterOnlyNeedsToStillBeAbleToInvite() {
     pending();
     when(createPerson.handle(any())).thenReturn(new CreatePersonResult(PartyId.generate()));
@@ -209,6 +216,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una persona que ya existe se vincula sin crear otra")
   void anExistingPersonIsLinkedWithoutCreatingAnother() {
     var person = new Person();
     var personId = PartyId.generate();
@@ -223,6 +231,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un usuario que ya tiene su persona la conserva y entra al nodo")
   void aUserWhoAlreadyHasAPersonKeepsItAndJoinsTheNode() {
     var existing = PartyId.generate();
     when(findLinkedPerson.handle(any()))
@@ -242,6 +251,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un usuario vinculado a otra persona no acepta una invitación para alguien distinto")
   void aUserWithAnotherPersonCannotAcceptAnInvitationForADifferentOne() {
     var person = new Person();
     org.springframework.test.util.ReflectionTestUtils.setField(person, "id", PartyId.generate());
@@ -255,6 +265,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un cargo que ya tiene no se le da dos veces")
   void aPositionAlreadyHeldIsNotGivenTwice() {
     var type = position(church, false);
     invitation("bob@example.org", type, null, LocalDateTime.now().plusDays(3));
@@ -270,6 +281,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una invitación sin nombre toma el nombre de quien acepta")
   void aNamelessInvitationTakesTheNameOfWhoAccepts() {
     var invitation =
         InvitationFixtures.invitation(
@@ -288,6 +300,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una invitación sin nombre pide el nombre para aceptarla")
   void aNamelessInvitationNeedsTheNameToBeAccepted() {
     var invitation =
         InvitationFixtures.invitation(
@@ -303,6 +316,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el nombre de la invitación gana sobre el que se escribe")
   void theNameOfTheInvitationWinsOverTheOneTyped() {
     pending();
     when(createPerson.handle(any())).thenReturn(new CreatePersonResult(PartyId.generate()));
@@ -315,6 +329,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("otro correo recibe un rechazo")
   void anotherEmailIsDenied() {
     pending();
     when(findUser.handle(any()))
@@ -327,6 +342,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un correo sin verificar recibe un rechazo")
   void anUnverifiedEmailIsDenied() {
     pending();
     when(findUser.handle(any()))
@@ -336,6 +352,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una invitación vencida se rechaza")
   void anExpiredInvitationIsRejected() {
     invitation("bob@example.org", null, null, LocalDateTime.now().minusMinutes(1));
 
@@ -345,6 +362,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una invitación que no existe no se encuentra")
   void anUnknownInvitationIsNotFound() {
     when(invitationRepository.findById(invitationId)).thenReturn(Optional.empty());
 
@@ -352,6 +370,7 @@ class AcceptInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un usuario desconocido debe iniciar sesión de nuevo")
   void anUnknownUserMustSignInAgain() {
     pending();
     when(findUser.handle(any())).thenReturn(Optional.empty());

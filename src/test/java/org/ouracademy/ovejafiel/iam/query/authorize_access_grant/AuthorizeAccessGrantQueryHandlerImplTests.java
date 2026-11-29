@@ -14,6 +14,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.command.GrantRules;
 import org.ouracademy.ovejafiel.iam.domain.IamRole;
@@ -29,9 +30,11 @@ import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 import org.springframework.security.access.AccessDeniedException;
 
+@Story(value = "Accesos › Cargos y permisos", issue = 118)
 class AuthorizeAccessGrantQueryHandlerImplTests {
 
   AuthorizeQueryHandler authorizeQueryHandler = mock(AuthorizeQueryHandler.class);
@@ -73,6 +76,7 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("pasa si quien da el acceso gestiona accesos y tiene todo lo que da")
   void passesWhenTheCallerManagesAccessAndHoldsEverythingEffective() {
     predefined(PredefinedRoles.LEADER);
 
@@ -84,6 +88,7 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una invitación pide el permiso de invitar, y quien invita tiene todo lo que da")
   void anInvitationOnlyNeedsTheInvitationPermissionButStillHoldsEverything() {
     handler.handle(
         new AuthorizeAccessGrantQuery(
@@ -95,6 +100,7 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("bastan los permisos sueltos que se tengan")
   void loosePermissionsAloneAreEnough() {
     handler.handle(query(Set.of(), Set.of("events.write")));
 
@@ -102,6 +108,7 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("sin permiso de gestionar accesos se rechaza sin revisar más")
   void withoutIamManageNothingElseIsChecked() {
     doThrow(new AccessDeniedException("no")).when(authorizeQueryHandler).handle(any());
 
@@ -111,6 +118,7 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un permiso que no existe se rechaza")
   void anUnknownPermissionIsRejected() {
     assertThatThrownBy(() -> handler.handle(query(Set.of(), Set.of("org.fly"))))
         .isInstanceOf(DomainValidationException.class);
@@ -118,6 +126,7 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("ningún cargo da Propietario")
   void ownerIsNeverGivenByAPosition() {
     predefined(PredefinedRoles.OWNER);
 
@@ -127,6 +136,7 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un nivel que no existe no se encuentra")
   void anUnknownRoleIsNotFound() {
     var id = IamRoleId.generate();
     when(iamRoleRepository.findById(id)).thenReturn(Optional.empty());
@@ -136,6 +146,7 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un nivel propio de otra iglesia se rechaza")
   void aCustomRoleOfAnotherChurchIsRejected() {
     var foreign = mock(IamRole.class);
     var foreignChurch = mock(Organization.class);
@@ -152,6 +163,7 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un nivel propio de la misma iglesia se acepta")
   void aCustomRoleOfTheSameChurchPasses() {
     var own = mock(IamRole.class);
     var ownChurch = mock(Organization.class);
@@ -168,6 +180,7 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quien no tiene alguno de los permisos que da recibe un rechazo")
   void aCallerWhoLacksSomeEffectivePermissionIsDenied() {
     doThrow(new AccessDeniedException("no")).when(grantRules).requireHoldsAll(any(), any(), any());
 

@@ -7,13 +7,16 @@ import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.command.RoleRules;
 import org.ouracademy.ovejafiel.iam.domain.IamRole;
 import org.ouracademy.ovejafiel.iam.repository.IamRoleRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 
+@Story(value = "Accesos › Cargos y permisos", issue = 118)
 class CreateRoleCommandHandlerImplTests {
 
   IamRoleRepository repository = mock(IamRoleRepository.class);
@@ -22,6 +25,7 @@ class CreateRoleCommandHandlerImplTests {
   PartyId church = PartyId.generate();
 
   @Test
+  @DisplayName("guarda un nivel propio con sus valores validados")
   void savesACustomRoleWithTheValidatedValues() {
     when(rules.requireAvailableName(any(), any(), any())).thenReturn("Tesorero");
     when(rules.requirePermissions("me", church, List.of("org.read", "org.read")))

@@ -9,11 +9,13 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.notification.SentEmails;
 import org.ouracademy.ovejafiel.notification.TestEmailConfig;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
@@ -34,6 +36,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, TestEmailConfig.class})
+@Story(value = "Accesos › Invitaciones", issue = 120)
 class InvitationIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -62,6 +65,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("invitar por correo y aceptar vincula al usuario y le da el cargo")
   void invitingByEmailAndAcceptingLinksTheUserAndGivesThePosition() {
     var usher = createPosition(alice, church.id, "Ujier", PredefinedRoles.COLLABORATOR.value());
 
@@ -93,6 +97,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("una persona que ya está en el grupo se vincula en vez de crear otra")
   void anExistingPersonOfTheGroupIsLinkedInsteadOfCreatingAnotherOne() {
     var group = createGroup(alice, church.location);
     var personId = createPerson(alice, "Lucía", group);
@@ -117,6 +122,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("solo el correo invitado, verificado, puede aceptar")
   void onlyTheInvitedVerifiedEmailCanAccept() {
     invite(alice, church.location, email(bob), null, "Beto", "Pérez");
     var token = lastToken();
@@ -132,6 +138,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("un líder invita solo a lo que podría dar él mismo")
   void aLeaderInvitesOnlyWhatTheyCouldGiveThemselves() {
     var leader = createPosition(alice, church.id, "Líder", PredefinedRoles.LEADER.value());
     var admin = createPosition(alice, church.id, "Admin", PredefinedRoles.ADMIN.value());
@@ -153,6 +160,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("nadie vincula una cuenta a una persona con más acceso del que puede dar")
   void nobodyLinksAnAccountToAPersonWhoHoldsMoreAccessThanTheyCanGive() {
     var leader = createPosition(alice, church.id, "Líder", PredefinedRoles.LEADER.value());
     var admin = createPosition(alice, church.id, "Admin", PredefinedRoles.ADMIN.value());
@@ -187,6 +195,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("un colaborador no invita ni ve las invitaciones")
   void aCollaboratorCannotInviteNorList() {
     var usher = createPosition(alice, church.id, "Ujier", PredefinedRoles.COLLABORATOR.value());
     invite(alice, church.location, email(bob), usher, "Beto", "Pérez");
@@ -198,6 +207,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("un cargo de otra iglesia se rechaza")
   void aPositionOfAnotherChurchIsRejected() {
     var other = createChurch(carol);
     var foreign = createPosition(carol, other.id, "Ajeno", null);
@@ -206,6 +216,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("cancelar una invitación cuyo correo no salió retira el correo")
   void cancellingAnInvitationWhoseEmailHasNotLeftWithdrawsTheEmail() {
     sentEmails.failWith(new IllegalStateException("503 from the provider"));
     var created = invite(alice, church.location, email(bob), null, "Beto", "Pérez");
@@ -222,6 +233,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("invitar de nuevo retira el correo de la invitación reemplazada")
   void invitingAgainWithdrawsTheEmailOfTheReplacedInvitation() {
     sentEmails.failWith(new IllegalStateException("503 from the provider"));
     invite(alice, church.location, email(bob), null, "Beto", "Pérez");
@@ -238,6 +250,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("una invitación revocada no se puede aceptar")
   void aRevokedInvitationCannotBeAccepted() {
     var created = invite(alice, church.location, email(bob), null, "Beto", "Pérez");
     var token = lastToken();
@@ -254,6 +267,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("invitar de nuevo reemplaza el enlace anterior")
   void invitingAgainReplacesThePreviousLink() {
     invite(alice, church.location, email(bob), null, "Beto", "Pérez");
     var first = lastToken();
@@ -268,6 +282,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("la vista previa no pide iniciar sesión, y un enlace que no existe no se encuentra")
   void thePreviewNeedsNoSignInAndAnUnknownTokenIsNotFound() {
     invite(alice, church.location, email(bob), null, "Beto", "Pérez");
     var token = lastToken();
@@ -293,6 +308,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("el usuario ve sus invitaciones pendientes y las acepta")
   void theSignedInUserSeesAndAcceptsTheirPendingInvitations() {
     invite(alice, church.location, email(bob), null, "Beto", "Pérez");
 
@@ -316,6 +332,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("una invitación pide un correo válido")
   void anInvitationNeedsAValidEmail() {
     assertThat(
             status(
@@ -327,6 +344,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("invitar solo con el correo deja que quien acepta diga su nombre")
   void invitingByEmailAloneLetsWhoAcceptsSayTheirName() {
     var created =
         read(
@@ -355,6 +373,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("el correo de una persona que ya existe la vincula en vez de crear otra")
   void theEmailOfAnExistingPersonLinksThatPersonInsteadOfCreatingAnother() {
     var group = createGroup(alice, church.location);
     var personId =
@@ -383,6 +402,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("dos personas con el mismo correo piden elegir")
   void twoPeopleWithTheSameEmailAskToChoose() {
     var group = createGroup(alice, church.location);
     for (var name : new String[] {"Ana", "Eva"}) {
@@ -405,6 +425,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("invitar a una persona sin correo le da el de la invitación")
   void invitingAPersonWithoutEmailGivesThemTheInvitedOne() {
     var group = createGroup(alice, church.location);
     var personId = createPerson(alice, "Lucía", group);
@@ -415,6 +436,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("una persona con otro correo lo conserva")
   void aPersonWithAnotherEmailKeepsIt() {
     var group = createGroup(alice, church.location);
     var personId =
@@ -434,6 +456,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("un correo que no salió se informa y la invitación sigue")
   void aFailedEmailIsReportedAndTheInvitationRemains() {
     sentEmails.failWith(new IllegalStateException("403 from the provider"));
 
@@ -448,6 +471,7 @@ class InvitationIntegrationTests {
   }
 
   @Test
+  @DisplayName("una persona se puede crear con su correo")
   void aPersonCanBeCreatedWithAnEmail() {
     var id =
         read(body(

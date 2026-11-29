@@ -9,10 +9,13 @@ import static org.ouracademy.ovejafiel.invitation.InvitationFixtures.organizatio
 import static org.ouracademy.ovejafiel.invitation.InvitationFixtures.user;
 
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
+@Story(value = "Accesos › Invitaciones", issue = 120)
 class InvitationTests {
 
   LocalDateTime now = LocalDateTime.of(2026, 10, 24, 12, 0);
@@ -28,6 +31,7 @@ class InvitationTests {
   }
 
   @Test
+  @DisplayName("una invitación pendiente pasada su fecha está vencida")
   void aPendingInvitationPastItsDeadlineIsExpired() {
     assertThat(pending(now.plusDays(1)).effectiveStatus(now)).isEqualTo(InvitationStatus.PENDING);
     assertThat(pending(now).effectiveStatus(now)).isEqualTo(InvitationStatus.EXPIRED);
@@ -35,6 +39,7 @@ class InvitationTests {
   }
 
   @Test
+  @DisplayName("solo una invitación pendiente se puede aceptar")
   void onlyAPendingInvitationCanBeAccepted() {
     assertThatCode(() -> pending(now.plusDays(1)).requireAcceptable(now))
         .doesNotThrowAnyException();
@@ -56,6 +61,7 @@ class InvitationTests {
   }
 
   @Test
+  @DisplayName("aceptar guarda quién lo hizo")
   void acceptingRecordsWhoDidIt() {
     var invitation = pending(now.plusDays(1));
     var bob = user("auth0|b", "b@x.org");
@@ -67,6 +73,7 @@ class InvitationTests {
   }
 
   @Test
+  @DisplayName("una invitación que no está pendiente no se acepta de nuevo")
   void anInvitationThatIsNotPendingCannotBeAcceptedAgain() {
     var bob = user("auth0|b", "b@x.org");
     var accepted = pending(now.plusDays(1));
@@ -81,6 +88,7 @@ class InvitationTests {
   }
 
   @Test
+  @DisplayName("revocar dos veces no cambia nada")
   void revokingTwiceChangesNothing() {
     var invitation = pending(now.plusDays(1));
     invitation.revoke();
@@ -91,6 +99,7 @@ class InvitationTests {
   }
 
   @Test
+  @DisplayName("revocar una invitación aceptada no cambia nada")
   void revokingAnAcceptedInvitationChangesNothing() {
     var invitation = pending(now.plusDays(1));
     invitation.accept(user("auth0|b", "b@x.org"));
@@ -101,6 +110,7 @@ class InvitationTests {
   }
 
   @Test
+  @DisplayName("el correo se compara sin importar mayúsculas ni espacios")
   void theEmailIsComparedIgnoringCaseAndSpaces() {
     var invitation = pending(now);
 
