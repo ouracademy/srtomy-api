@@ -1,10 +1,9 @@
 # Agent guide
 
 @README.md
-@.specify/memory/constitution.md
 @docs/code-style.md
 
-The README says how to set up and run the API, the constitution its principles, and `docs/code-style.md` how the code is organised and written. This file only adds the working rules that are in none of them.
+The README says how to set up and run the API and `docs/code-style.md` how the code is organised and written. This file only adds the working rules that are in none of them.
 
 ## Checks
 
@@ -35,8 +34,46 @@ The product owner wants the latest versions at all times. When a dependency prob
 
 Anything left to do or to clean up goes into `docs/tech-debt-and-future-work.md`; what the product owner decided not to do goes into `docs/adr/` with the reason. Ask the product owner before doing any item of that list, especially cleanups; never remove things on your own initiative.
 
-## Specs and plans
+## How we work
 
-<!-- check-docs ignore: SPEC.md, tasks/plan.md (files this section says not to write) -->
+<!-- check-docs ignore: plan.md, tasks.md (files this section says not to keep) -->
 
-Use spec-kit (the `speckit-*` skills). Do not use addy's `/spec` or `/planning` commands, the `spec-driven-development` and `planning-and-task-breakdown` skills, or write `SPEC.md` or `tasks/plan.md`: they write to a second place and split the plan. Other addy skills stay available for code review, TDD, security and performance.
+The skills come from Matt Pocock's plugin (`mattpocock-skills`, enabled in `.claude/settings.json`); from addy's `agent-skills` only the ones Matt has no counterpart for are installed, in `.claude/skills/`. Pick the flow by the size of the change:
+
+| Change                               | Flow                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Small change                         | Claude's plan mode, then implement.                                                                                                  |
+| Bug                                  | `/diagnosing-bugs` (or plan mode if the cause is obvious), with a test that fails without the fix.                                   |
+| New feature or a change of behaviour | `/grill-me` → `/to-spec` (the spec goes to a GitHub issue, not to the repo) → plan mode → implement, or `/implement` with the issue. |
+| A very large feature                 | As above, and `/to-tickets` to split the spec into issues. Do not use `/implement-spec`.                                             |
+| Security or performance              | The matching addy skill: `security-and-hardening`, `performance-optimization`.                                                       |
+
+What the API does is told by its tests (the story test classes, see the `testing` skill), why it is that way by the ADRs (`docs/adr/`), and how it got there by the issues. Do not keep `plan.md`, `tasks.md` or new specs in the repo.
+
+**Recommend the flow first.** Every time someone asks for a change, before starting, tell them which flow you recommend and with which commands, and why: for example «this is small, use plan mode» or «this changes behaviour: let's start with `/grill-me` and then `/to-spec`». The command skills (`/grill-me`, `/to-spec`, `/to-tickets`, `/implement`) never run on their own: the person types them.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in this repo's GitHub Issues, handled with `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the root and `docs/adr/`. See `docs/agents/domain.md`.
+
+## Rules that are not negotiable
+
+The API holds personal data of church members, including minors. Review checks these rules; a PR that departs from one says so and why.
+
+- **Quality gates are never weakened.** A change is done when `./mvnw verify` passes (Spotless, JaCoCo, the whole suite), and CI runs the same gate. No `@Disabled`, lower JaCoCo thresholds, `--no-verify` commits or suppressed Sonar findings to make a check pass without a documented reason. The JaCoCo floor only moves up. The tools behind this (Spotless, JaCoCo, `gitleaks`, `osv-scanner`, Dependabot) are configured in `pom.xml`, `.github/workflows/ci.yml` and `.github/dependabot.yml`.
+- **Security by default.** Every endpoint requires a valid Auth0 JWT except `/actuator/health/**`, public for the container health probes. CSRF stays disabled only because the API is a stateless, Bearer-token-only resource server (`SessionCreationPolicy.STATELESS`, no cookies); if that changes, reconsider CSRF instead of leaving it off. Secrets (DB credentials, the Auth0 client secret) come from GCP Secret Manager (`sm://`) and are never committed; local and test configuration use disposable or fake credentials. No dependency or CI step weakens the `gitleaks` and `osv-scanner` scans.
+- **English code, Spanish only for end users.** File names, classes, methods, variables and comments are in English; only the strings the end user reads (validation and error messages) may be in Spanish. `scripts/check-language.py` checks it in CI.
+- **Deliberate dependencies.** Prefer what Spring and the JDK already give (`ProblemDetail` for RFC 9457 errors) over a third-party library, above all one in maintenance mode or unclear about the current Spring Boot major. A new dependency is justified in its PR; one with no usages left is removed, not kept just in case. Deploys target Cloud Run only, with no App Engine tooling.
+- **Small, traceable changes.** Work happens on a branch and reaches `main` through a pull request. Commits follow Conventional Commits (`<type>(<scope>): <description>`), checked by `.githooks/commit-msg` and CI. Each logical change (a rename, a dependency bump, a behaviour change) is its own commit.
+- **Postgres 14 or later** (Flyway and Hibernate dropped older ones); the version used is the one in `docker-compose.yml` and CI. Schema changes go through Flyway migrations (`src/main/resources/db/migration`), never by hand.
+- **A SonarCloud Security Hotspot** needs a person to mark it Safe or Fixed in the SonarCloud dashboard; a code comment does not resolve one.

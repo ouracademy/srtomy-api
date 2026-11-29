@@ -11,7 +11,8 @@ srtomy-agent). Only what needs no judgement:
 Whether a doc says again, in other words, what another doc or a config file already says is a
 judgement call: that rule is in AGENTS.md ("Docs"), for whoever writes or reviews.
 
-Not checked: fenced code blocks, specs/ and .specify/ (they record history), lines that name
+Not checked: fenced code blocks, specs/ (it records history), the addy skills installed with
+`npx skills` (third-party, see ADDY_SKILLS), lines that name
 another repo (srtomy-api, srtomy-ui, srtomy-agent, ouracademy/…), and placeholders such as
 `foo.ts`, `NNN-*` or `<name>`. A name a doc mentions on purpose without it existing (a file it
 says not to create) goes in a comment in that doc, with the reason:
@@ -27,7 +28,14 @@ import subprocess
 import sys
 
 REPOS = ("srtomy-api", "srtomy-ui", "srtomy-agent")
-SKIP_DIRS = ("specs/", ".specify/")
+# Skills from addyosmani/agent-skills, installed as they come; not every repo has all of them.
+ADDY_SKILLS = (
+    "security-and-hardening",
+    "performance-optimization",
+    "accessibility-engineering",
+    "frontend-ui-engineering",
+)
+SKIP_DIRS = ("specs/",) + tuple(f".claude/skills/{name}/" for name in ADDY_SKILLS)
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 FENCE = re.compile(r"^(```|~~~).*?^\1", re.S | re.M)
 IGNORE = re.compile(r"<!--\s*check-docs ignore:(.*?)-->", re.S)
@@ -197,7 +205,7 @@ def main():
     repo = load_repo()
     docs = {}
     for path in sorted(repo.files):
-        if path.endswith(".md") and not path.startswith(SKIP_DIRS) and "/speckit-" not in path:
+        if path.endswith(".md") and not path.startswith(SKIP_DIRS):
             with open(path, encoding="utf-8") as f:
                 docs[path] = f.read()
     problems = check(docs, repo)

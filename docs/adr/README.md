@@ -9,3 +9,4 @@ Formato: `NNNN-titulo-corto.md` con Estado, Contexto, Decisión, Motivo y Consec
 | 0001 | [Sin zona horaria por organización](0001-no-organization-timezone.md)          |
 | 0002 | [No mover todo un mega evento con sus sub-eventos](0002-no-move-whole-mega-event.md) |
 | 0003 | [No repetir mega eventos](0003-no-repeating-mega-events.md)                    |
+| 0004 | [Dejamos spec-kit y addy por el stack de Matt Pocock](0004-matt-pocock-skills.md) |
