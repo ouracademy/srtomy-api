@@ -1,7 +1,7 @@
 # 0003. No repetir mega eventos
 
 - **Estado:** Aceptada (decidida por el dueño del producto, 7 nov 2026).
-- **Antes:** nota «desestimado» del ítem 39 de la deuda técnica; «P11» en `specs/012-composite-events/pendientes.md`.
+- **Antes:** nota «desestimado» del ítem 39 de la deuda técnica; «P11» en el `pendientes.md` de la spec 012, archivado en ouracademy/srtomy-api#125.
 
 ## Contexto
 
