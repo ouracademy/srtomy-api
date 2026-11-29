@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader.Audience;
@@ -21,7 +22,9 @@ import org.ouracademy.ovejafiel.organization.domain.SocialLinks;
 import org.ouracademy.ovejafiel.organization.query.find_organization_subtree.FindOrganizationSubtreeQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_organization_subtree.FindOrganizationSubtreeResult;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 
+@Story(value = "Iglesia › Visibilidad", issue = 114)
 class GetPublicPageQueryHandlerImplTests {
 
   DirectoryRepository repository = mock(DirectoryRepository.class);
@@ -61,6 +64,7 @@ class GetPublicPageQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un nodo que no es público no tiene página")
   void aNodeThatIsNotPublicHasNoPage() {
     church.setMemberVisibility(MemberVisibility.CHURCH);
     assertThat(handler.handle(new GetPublicPageQuery("church"))).isEmpty();
@@ -71,6 +75,7 @@ class GetPublicPageQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un enlace que no existe no tiene página")
   void anUnknownSlugHasNoPage() {
     when(repository.findBySlug("nope")).thenReturn(Optional.empty());
 
@@ -78,6 +83,8 @@ class GetPublicPageQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName(
+      "la página de una iglesia muestra contacto, cargos y organigrama, sin los nodos solo de líderes")
   void aChurchPageShowsContactPositionsAndTheOrgChartWithoutTheLeaderOnlyNodes() {
     var page = handler.handle(new GetPublicPageQuery("church")).orElseThrow();
 
@@ -99,6 +106,7 @@ class GetPublicPageQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el organigrama enlaza solo a los nodos con página pública")
   void theOrgChartLinksOnlyToNodesWithAPublicPage() {
     var chart = handler.handle(new GetPublicPageQuery("church")).orElseThrow().orgChart();
 
@@ -109,6 +117,7 @@ class GetPublicPageQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el organigrama se puede apagar")
   void theOrgChartCanBeTurnedOff() {
     church.setShowOrgChart(false);
 
@@ -116,6 +125,7 @@ class GetPublicPageQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("la página de un grupo muestra líderes y miembros, sin contacto ni organigrama")
   void aGroupPageShowsLeadersAndMembersButNoContactOrChart() {
     var group = organization(PartyId.generate(), "Jóvenes", Organization.Type.GROUP, open);
     group.setAddress("Privado");

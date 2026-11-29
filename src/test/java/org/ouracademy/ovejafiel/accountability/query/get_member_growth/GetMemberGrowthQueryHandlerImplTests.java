@@ -11,11 +11,14 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.accountability.repository.MemberStateEventRepository;
 import org.ouracademy.ovejafiel.accountability.repository.MemberStateEventRepository.EventRow;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 
+@Story(value = "Personas › Estados y crecimiento", issue = 126)
 class GetMemberGrowthQueryHandlerImplTests {
 
   MemberStateEventRepository repository = mock(MemberStateEventRepository.class);
@@ -44,6 +47,7 @@ class GetMemberGrowthQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("cuenta las personas por estado de hoy, según su último cambio")
   void countsThePeopleByStateTodayFromTheirLatestEvents() {
     var ana = UUID.randomUUID();
     var luis = UUID.randomUUID();
@@ -62,6 +66,7 @@ class GetMemberGrowthQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("cada mes del rango aparece, del más antiguo al más nuevo, aunque no tenga cambios")
   void everyMonthOfTheRangeIsThereOldestFirstEvenWithoutEvents() {
     var months = growth(4, node).months();
 
@@ -76,6 +81,7 @@ class GetMemberGrowthQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("cada mes separa quiénes llegaron, avanzaron y se fueron")
   void splitsEachMonthIntoJoinedProgressedAndLeft() {
     var ana = UUID.randomUUID();
     var luis = UUID.randomUUID();
@@ -104,6 +110,7 @@ class GetMemberGrowthQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("dice cuántas personas y miembros había al cerrar cada mes")
   void tellsHowManyPeopleAndMembersThereWereWhenEachMonthEnded() {
     var ana = UUID.randomUUID();
     var luis = UUID.randomUUID();
@@ -128,6 +135,7 @@ class GetMemberGrowthQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una persona en varios nodos cuenta una vez, con su estado más alto")
   void aPersonInSeveralNodesCountsOnceWithTheirHighestState() {
     var ana = UUID.randomUUID();
     // Member of the church, attendee of the youth group below it.
@@ -145,6 +153,7 @@ class GetMemberGrowthQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("salir del único nodo es irse; salir de uno de varios no")
   void leavingTheOnlyNodeIsLeavingButLeavingOneOfSeveralIsNot() {
     var ana = UUID.randomUUID();
     var luis = UUID.randomUUID();
@@ -164,6 +173,7 @@ class GetMemberGrowthQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("los cambios anteriores al rango dan el estado pero no se cuentan")
   void eventsBeforeTheRangeShapeTheStateButAreNotCounted() {
     var ana = UUID.randomUUID();
     event(ana, node, thisMonth.minusMonths(10), null, "VISITOR");

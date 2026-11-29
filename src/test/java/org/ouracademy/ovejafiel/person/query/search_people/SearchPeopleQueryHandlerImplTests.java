@@ -13,6 +13,7 @@ import static org.ouracademy.ovejafiel.person.PersonFixtures.person;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -26,10 +27,12 @@ import org.ouracademy.ovejafiel.organization.query.find_organization_subtree.Fin
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.person.domain.MemberState;
 import org.ouracademy.ovejafiel.person.repository.PersonRepository;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 @ExtendWith(MockitoExtension.class)
+@Story(value = "Personas › Estados y crecimiento", issue = 126)
 class SearchPeopleQueryHandlerImplTests {
 
   static final PageRequest PAGE = PageRequest.of(0, 20);
@@ -54,6 +57,7 @@ class SearchPeopleQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("sin texto de búsqueda lista a todas las personas del nodo")
   void handleWithoutSearchTextListsEveryPersonThatIsPartOfTheOrganization() {
     var organizationId = PartyId.generate();
     var ana = PartyId.generate();
@@ -68,6 +72,7 @@ class SearchPeopleQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("con texto de búsqueda filtra por nombre")
   void handleWithSearchTextFiltersByName() {
     var organizationId = PartyId.generate();
     var ana = PartyId.generate();
@@ -82,6 +87,7 @@ class SearchPeopleQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("con un estado lista solo a quienes lo tienen en el nodo")
   void handleWithAStateOnlyListsThoseWhoHaveItInTheNode() {
     var organizationId = PartyId.generate();
     var ana = PartyId.generate();
@@ -101,6 +107,7 @@ class SearchPeopleQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("con un estado y un texto filtra por los dos")
   void handleWithAStateAndSearchTextFiltersByBoth() {
     var organizationId = PartyId.generate();
     var ana = PartyId.generate();
@@ -118,6 +125,7 @@ class SearchPeopleQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("cada persona viene con el estado que tiene en el nodo")
   void eachPersonComesWithTheStateTheyHaveInTheNode() {
     var organizationId = PartyId.generate();
     var ana = PartyId.generate();

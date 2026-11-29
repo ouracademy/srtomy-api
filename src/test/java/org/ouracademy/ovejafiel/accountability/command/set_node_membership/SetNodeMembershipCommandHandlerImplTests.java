@@ -15,6 +15,7 @@ import static org.ouracademy.ovejafiel.accountability.domain.SystemAccountabilit
 
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.accountability.command.MemberStateEvents;
@@ -26,8 +27,10 @@ import org.ouracademy.ovejafiel.accountability.domain.AccountabilityTypeId;
 import org.ouracademy.ovejafiel.accountability.repository.AccountabilityRepository;
 import org.ouracademy.ovejafiel.accountability.repository.AccountabilityTypeRepository;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
+@Story(value = "Personas › Estados y crecimiento", issue = 126)
 class SetNodeMembershipCommandHandlerImplTests {
 
   AccountabilityRepository accountabilities = mock(AccountabilityRepository.class);
@@ -62,6 +65,7 @@ class SetNodeMembershipCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("alguien nuevo entra al grupo y la iglesia lo conoce con el mismo estado")
   void aNewcomerJoinsTheGroupAndTheChurchKnowsThemWithTheSameState() {
     isIn(church);
     isIn(group);
@@ -85,6 +89,7 @@ class SetNodeMembershipCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("alguien que la iglesia ya conoce mantiene su estado en ella")
   void someoneTheChurchAlreadyKnowsKeepsTheirStateThere() {
     isIn(church, holding(MEMBER));
     isIn(group);
@@ -99,6 +104,7 @@ class SetNodeMembershipCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("alguien que ya está en el nodo cambia de estado")
   void someoneAlreadyInTheNodeChangesState() {
     isIn(group, holding(IS_PART_OF), holding(VISITOR));
 
@@ -110,6 +116,7 @@ class SetNodeMembershipCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quien tiene un cargo no puede ser menos que miembro")
   void whoeverHoldsAPositionCannotBeLessThanAMember() {
     isIn(group, holding(IS_PART_OF), holding(MEMBER), holdingPosition());
 
@@ -120,6 +127,7 @@ class SetNodeMembershipCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quien tiene un cargo puede seguir como miembro")
   void aPositionHolderCanStayAMember() {
     isIn(group, holding(IS_PART_OF), holding(MEMBER), holdingPosition());
 
@@ -129,6 +137,7 @@ class SetNodeMembershipCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("solo se acepta un estado de participación")
   void onlyAProgressStateIsAccepted() {
     assertThatThrownBy(
             () ->

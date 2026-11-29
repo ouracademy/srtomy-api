@@ -9,10 +9,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommand;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommandHandler;
@@ -34,6 +36,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
+@Story(value = "Iglesia › Visibilidad", issue = 114)
 class DirectoryIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -108,6 +111,8 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "un nodo nuevo nace público, con una dirección que no se adivina y con su organigrama")
   void aNewNodeIsPublicWithAnUnguessableAddressAndItsOrgChart() {
     var node = json(alice, "/organizations/" + group);
 
@@ -120,6 +125,7 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName("el directorio muestra cada nodo con su equipo a cualquiera de la iglesia")
   void theDirectoryShowsEveryNodeWithItsTeamToAnyoneInTheChurch() {
     setVisibility(group, "LEADERS");
     // Bob only has a label-level access in another group of the church.
@@ -138,6 +144,7 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName("alguien de fuera de la iglesia no ve el directorio ni sus nodos")
   void aStrangerCannotSeeTheDirectoryNorEntries() {
     assertThat(status(carol, HttpMethod.GET, "/organizations/" + churchId + "/directory"))
         .isEqualTo(403);
@@ -146,6 +153,7 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName("quién ve las personas de un nodo depende de su visibilidad")
   void whoSeesThePeopleFollowsTheVisibilityOfTheNode() {
     var other = createGroup("Otro");
     holdAccess(bob, other, PredefinedRoles.MEMBER.value());
@@ -171,6 +179,7 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName("con visibilidad solo miembros, un miembro del nodo ve sus personas")
   void aMemberOfTheNodeSeesItsPeopleWhenVisibilityIsMembers() {
     setVisibility(group, "MEMBERS");
     // Bob is a person of the group with a position that reads nothing but the basics.
@@ -181,6 +190,7 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName("dentro de la iglesia solo se ocultan los menores de edad conocidos")
   void insideTheChurchOnlyKnownMinorsAreLeftOut() {
     var members = values(entry(alice).get("members"));
 
@@ -188,6 +198,7 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName("la página pública nombra solo a adultos y no pide iniciar sesión")
   void thePublicPageNamesOnlyAdultsAndNeedsNoSession() {
     var slug = json(alice, "/organizations/" + group).get("slug").asText();
 
@@ -203,6 +214,7 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName("un nodo que no es público no tiene página pública")
   void aNodeThatIsNotPublicHasNoPublicPage() {
     var slug = json(alice, "/organizations/" + group).get("slug").asText();
     for (var visibility : List.of("CHURCH", "MEMBERS", "LEADERS")) {
@@ -215,6 +227,8 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "la página de una iglesia muestra el organigrama sin los nodos que solo ven los líderes")
   void aChurchPageShowsTheOrgChartWithoutTheNodesOnlyLeadersSee() {
     var hidden = createGroup("Solo líderes");
     setVisibility(hidden, "LEADERS");
@@ -234,6 +248,7 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName("el organigrama se puede apagar")
   void theOrgChartCanBeTurnedOff() {
     body(
         alice,
@@ -246,6 +261,7 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName("el pastor de una iglesia pública aparece solo cuando se sabe que es adulto")
   void thePastorOfAPublicChurchIsListedOnlyOnceTheirAgeIsKnown() {
     var churchSlug = json(alice, "/organizations/" + churchId).get("slug").asText();
     // The creator's person has no age yet, so a public page does not name them.
@@ -261,6 +277,7 @@ class DirectoryIntegrationTests {
   }
 
   @Test
+  @DisplayName("solo quien puede editar el nodo cambia su visibilidad")
   void onlyWhoCanUpdateTheNodeChangesItsVisibility() {
     holdAccess(bob, group, PredefinedRoles.MEMBER.value());
 

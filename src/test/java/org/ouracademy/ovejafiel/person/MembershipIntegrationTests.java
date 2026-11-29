@@ -6,9 +6,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
@@ -31,6 +33,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
+@Story(value = "Personas › Estados y crecimiento", issue = 126)
 class MembershipIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -74,6 +77,8 @@ class MembershipIntegrationTests {
    * only a real database can check; the rules have unit tests.
    */
   @Test
+  @DisplayName(
+      "una persona es asistente de un grupo mientras es miembro de la iglesia, y sus cambios quedan guardados")
   void aPersonIsAnAttendeeOfAGroupWhileAMemberOfTheChurchAndTheChangesAreKept() {
     var lucia = createPerson("Lucía", location, "MEMBER");
     var pedro = createPerson("Pedro", location, "VISITOR");
