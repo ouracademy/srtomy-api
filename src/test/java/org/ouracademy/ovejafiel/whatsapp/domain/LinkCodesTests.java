@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.HashSet;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.shared.Story;
 
-@Story(value = "WhatsApp › Vincular la cuenta", issue = 130)
 class LinkCodesTests {
 
   @Test
@@ -28,13 +28,18 @@ class LinkCodesTests {
     assertThat(seen).hasSize(1000);
   }
 
-  @Test
-  @DisplayName("lo que escribe la persona se lee como en Crockford (O es 0, I y L son 1)")
-  void whatPeopleTypeIsReadTheWayCrockfordDoes() {
-    assertThat(LinkCodes.normalize("ab12-cd34")).isEqualTo("AB12CD34");
-    assertThat(LinkCodes.normalize(" ab12 cd34 ")).isEqualTo("AB12CD34");
-    assertThat(LinkCodes.normalize("O0IL")).isEqualTo("0011");
-    assertThat(LinkCodes.normalize(null)).isEmpty();
+  @Nested
+  @Story(value = "WhatsApp › Vincular la cuenta", issue = 130)
+  class AcceptanceCriteria {
+
+    @Test
+    @DisplayName("lo que escribe la persona se lee como en Crockford (O es 0, I y L son 1)")
+    void whatPeopleTypeIsReadTheWayCrockfordDoes() {
+      assertThat(LinkCodes.normalize("ab12-cd34")).isEqualTo("AB12CD34");
+      assertThat(LinkCodes.normalize(" ab12 cd34 ")).isEqualTo("AB12CD34");
+      assertThat(LinkCodes.normalize("O0IL")).isEqualTo("0011");
+      assertThat(LinkCodes.normalize(null)).isEmpty();
+    }
   }
 
   @Test

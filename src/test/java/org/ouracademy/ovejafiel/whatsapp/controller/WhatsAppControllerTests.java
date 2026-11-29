@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import java.time.Instant;
 import java.util.NoSuchElementException;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQuery;
@@ -45,7 +46,6 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(WhatsAppController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
-@Story(value = "WhatsApp › Conexión y avisos", issue = 128)
 class WhatsAppControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -65,49 +65,100 @@ class WhatsAppControllerTests {
     return "Bearer " + TestSecurityConfig.validToken(jwtEncoder);
   }
 
-  @Test
-  @DisplayName("pedir el enlace pide permiso de editar el nodo y devuelve la dirección")
-  void requestingTheLinkNeedsOrgUpdateAndReturnsTheUrl() {
-    var expires = Instant.parse("2026-12-01T10:00:00Z");
-    given(requestSetupLinkCommandHandler.handle(any()))
-        .willReturn(new RequestSetupLinkResult("https://setup.kapso.ai/s/abc", expires));
+  @Nested
+  @Story(value = "WhatsApp › Conexión y avisos", issue = 128)
+  class AcceptanceCriteria {
 
-    var body =
-        assertThat(
-                mvc.post()
-                    .uri(uri + "/setup-link")
-                    .header("Authorization", bearer())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"mode\":\"COEXISTENCE\"}"))
-            .hasStatus(201)
-            .bodyJson();
-    body.extractingPath("$.url").isEqualTo("https://setup.kapso.ai/s/abc");
+    @Test
+    @DisplayName("pedir el enlace pide permiso de editar el nodo y devuelve la dirección")
+    void requestingTheLinkNeedsOrgUpdateAndReturnsTheUrl() {
+      var expires = Instant.parse("2026-12-01T10:00:00Z");
+      given(requestSetupLinkCommandHandler.handle(any()))
+          .willReturn(new RequestSetupLinkResult("https://setup.kapso.ai/s/abc", expires));
 
-    verify(authorizeQueryHandler)
-        .handle(new AuthorizeQuery("test-user", node, Permission.ORG_UPDATE));
-    verify(requestSetupLinkCommandHandler)
-        .handle(new RequestSetupLinkCommand(node, ConnectionMode.COEXISTENCE));
-  }
+      var body =
+          assertThat(
+                  mvc.post()
+                      .uri(uri + "/setup-link")
+                      .header("Authorization", bearer())
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content("{\"mode\":\"COEXISTENCE\"}"))
+              .hasStatus(201)
+              .bodyJson();
+      body.extractingPath("$.url").isEqualTo("https://setup.kapso.ai/s/abc");
 
-  @Test
-  @DisplayName("enviar las plantillas pide permiso de editar el nodo e informa cada una")
-  void submittingTheTemplatesNeedsOrgUpdateAndReportsEachOne() {
-    given(provisionTemplatesCommandHandler.handle(any()))
-        .willReturn(
-            new ProvisionTemplatesResult(
-                java.util.List.of(
-                    new ProvisionTemplatesResult.Outcome("event_reminder", true, null))));
+      verify(authorizeQueryHandler)
+          .handle(new AuthorizeQuery("test-user", node, Permission.ORG_UPDATE));
+      verify(requestSetupLinkCommandHandler)
+          .handle(new RequestSetupLinkCommand(node, ConnectionMode.COEXISTENCE));
+    }
 
-    var body =
-        assertThat(mvc.post().uri(uri + "/templates").header("Authorization", bearer()))
-            .hasStatusOk()
-            .bodyJson();
-    body.extractingPath("$.templates[0].name").isEqualTo("event_reminder");
-    body.extractingPath("$.templates[0].submitted").isEqualTo(true);
+    @Test
+    @DisplayName("enviar las plantillas pide permiso de editar el nodo e informa cada una")
+    void submittingTheTemplatesNeedsOrgUpdateAndReportsEachOne() {
+      given(provisionTemplatesCommandHandler.handle(any()))
+          .willReturn(
+              new ProvisionTemplatesResult(
+                  java.util.List.of(
+                      new ProvisionTemplatesResult.Outcome("event_reminder", true, null))));
 
-    verify(authorizeQueryHandler)
-        .handle(new AuthorizeQuery("test-user", node, Permission.ORG_UPDATE));
-    verify(provisionTemplatesCommandHandler).handle(new ProvisionTemplatesCommand(node));
+      var body =
+          assertThat(mvc.post().uri(uri + "/templates").header("Authorization", bearer()))
+              .hasStatusOk()
+              .bodyJson();
+      body.extractingPath("$.templates[0].name").isEqualTo("event_reminder");
+      body.extractingPath("$.templates[0].submitted").isEqualTo(true);
+
+      verify(authorizeQueryHandler)
+          .handle(new AuthorizeQuery("test-user", node, Permission.ORG_UPDATE));
+      verify(provisionTemplatesCommandHandler).handle(new ProvisionTemplatesCommand(node));
+    }
+
+    @Test
+    @DisplayName("sin el permiso no pasa nada")
+    void withoutThePermissionNothingHappens() {
+      given(authorizeQueryHandler.handle(any())).willThrow(new AccessDeniedException("no"));
+
+      assertThat(
+              mvc.post()
+                  .uri(uri + "/setup-link")
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"mode\":\"DEDICATED\"}"))
+          .hasStatus(403);
+      assertThat(mvc.get().uri(uri).header("Authorization", bearer())).hasStatus(403);
+      assertThat(mvc.delete().uri(uri).header("Authorization", bearer())).hasStatus(403);
+      assertThat(mvc.post().uri(uri + "/templates").header("Authorization", bearer()))
+          .hasStatus(403);
+      verifyNoInteractions(
+          requestSetupLinkCommandHandler,
+          getConnectionQueryHandler,
+          disconnectCommandHandler,
+          provisionTemplatesCommandHandler);
+    }
+
+    @Test
+    @DisplayName("muestra el estado de la conexión")
+    void showsTheStateOfTheConnection() {
+      given(getConnectionQueryHandler.handle(any()))
+          .willReturn(
+              new GetConnectionResult(
+                  GetConnectionResult.State.CONNECTED,
+                  ConnectionMode.DEDICATED,
+                  "+51 999 111 222",
+                  null,
+                  true,
+                  PartyId.generate(),
+                  null,
+                  true));
+
+      var body =
+          assertThat(mvc.get().uri(uri).header("Authorization", bearer())).hasStatusOk().bodyJson();
+      body.extractingPath("$.status").isEqualTo("CONNECTED");
+      body.extractingPath("$.displayNumber").isEqualTo("+51 999 111 222");
+      body.extractingPath("$.inherited").isEqualTo(true);
+      body.extractingPath("$.agentPaused").isEqualTo(true);
+    }
   }
 
   @Test
@@ -126,54 +177,9 @@ class WhatsAppControllerTests {
   }
 
   @Test
-  @DisplayName("sin el permiso no pasa nada")
-  void withoutThePermissionNothingHappens() {
-    given(authorizeQueryHandler.handle(any())).willThrow(new AccessDeniedException("no"));
-
-    assertThat(
-            mvc.post()
-                .uri(uri + "/setup-link")
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"mode\":\"DEDICATED\"}"))
-        .hasStatus(403);
-    assertThat(mvc.get().uri(uri).header("Authorization", bearer())).hasStatus(403);
-    assertThat(mvc.delete().uri(uri).header("Authorization", bearer())).hasStatus(403);
-    assertThat(mvc.post().uri(uri + "/templates").header("Authorization", bearer())).hasStatus(403);
-    verifyNoInteractions(
-        requestSetupLinkCommandHandler,
-        getConnectionQueryHandler,
-        disconnectCommandHandler,
-        provisionTemplatesCommandHandler);
-  }
-
-  @Test
   @DisplayName("todo pide un usuario con sesión")
   void everythingNeedsASignedInUser() {
     assertThat(mvc.get().uri(uri)).hasStatus(401);
-  }
-
-  @Test
-  @DisplayName("muestra el estado de la conexión")
-  void showsTheStateOfTheConnection() {
-    given(getConnectionQueryHandler.handle(any()))
-        .willReturn(
-            new GetConnectionResult(
-                GetConnectionResult.State.CONNECTED,
-                ConnectionMode.DEDICATED,
-                "+51 999 111 222",
-                null,
-                true,
-                PartyId.generate(),
-                null,
-                true));
-
-    var body =
-        assertThat(mvc.get().uri(uri).header("Authorization", bearer())).hasStatusOk().bodyJson();
-    body.extractingPath("$.status").isEqualTo("CONNECTED");
-    body.extractingPath("$.displayNumber").isEqualTo("+51 999 111 222");
-    body.extractingPath("$.inherited").isEqualTo(true);
-    body.extractingPath("$.agentPaused").isEqualTo(true);
   }
 
   @Test

@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
@@ -37,7 +38,6 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
 @TestPropertySource(properties = "kapso.webhook-secret=s3cret")
-@Story(value = "WhatsApp › Conexión y avisos", issue = 128)
 class WhatsAppWebhookControllerTests {
 
   private static final String URI = "/v1/webhooks/whatsapp";
@@ -65,13 +65,74 @@ class WhatsAppWebhookControllerTests {
     return request.header("X-Idempotency-Key", "key-1");
   }
 
-  @Test
-  @DisplayName("un aviso de conexión firmado confirma la conexión sin token de Auth0")
-  void aSignedConnectionEventConfirmsTheConnectionWithoutAnAuth0Token() {
-    assertThat(post(CONNECTED, sign(CONNECTED), "whatsapp.phone_number.created")).hasStatusOk();
+  @Nested
+  @Story(value = "WhatsApp › Conexión y avisos", issue = 128)
+  class AcceptanceCriteria {
 
-    verify(confirmConnectionCommandHandler)
-        .handle(new ConfirmConnectionCommand("key-1", "cus-1", "123"));
+    @Test
+    @DisplayName("un aviso de conexión firmado confirma la conexión sin token de Auth0")
+    void aSignedConnectionEventConfirmsTheConnectionWithoutAnAuth0Token() {
+      assertThat(post(CONNECTED, sign(CONNECTED), "whatsapp.phone_number.created")).hasStatusOk();
+
+      verify(confirmConnectionCommandHandler)
+          .handle(new ConfirmConnectionCommand("key-1", "cus-1", "123"));
+    }
+
+    @Test
+    @DisplayName(
+        "un número borrado, dado de baja o desconectado se marca como perdido, con su motivo")
+    void aNumberThatIsDeletedOffboardedOrDisconnectedIsMarkedAsLostWithItsReason() {
+      assertThat(post(NUMBER_EVENT, sign(NUMBER_EVENT), "whatsapp.phone_number.deleted"))
+          .hasStatusOk();
+      assertThat(post(NUMBER_EVENT, sign(NUMBER_EVENT), "whatsapp.phone_number.offboarded"))
+          .hasStatusOk();
+      assertThat(post(NUMBER_EVENT, sign(NUMBER_EVENT), "whatsapp.phone_number.disconnected"))
+          .hasStatusOk();
+
+      for (var reason :
+          List.of(
+              DisconnectReason.NUMBER_DELETED,
+              DisconnectReason.NUMBER_OFFBOARDED,
+              DisconnectReason.ACCESS_REMOVED)) {
+        verify(updateConnectionStateCommandHandler)
+            .handle(new UpdateConnectionStateCommand("key-1", List.of("123"), reason));
+      }
+    }
+
+    @Test
+    @DisplayName("un número reconectado vuelve")
+    void aReconnectedNumberIsRestored() {
+      assertThat(post(NUMBER_EVENT, sign(NUMBER_EVENT), "whatsapp.phone_number.reconnected"))
+          .hasStatusOk();
+
+      verify(updateConnectionStateCommandHandler)
+          .handle(new UpdateConnectionStateCommand("key-1", List.of("123"), null));
+    }
+
+    @Test
+    @DisplayName("una cuenta desactivada pierde todos sus números, y una reactivada los recupera")
+    void aDisabledAccountLosesAllItsNumbersAndAReinstatedOneGetsThemBack() {
+      assertThat(post(ACCOUNT_EVENT, sign(ACCOUNT_EVENT), "whatsapp.account.disabled"))
+          .hasStatusOk();
+      assertThat(post(ACCOUNT_EVENT, sign(ACCOUNT_EVENT), "whatsapp.account.reinstated"))
+          .hasStatusOk();
+
+      verify(updateConnectionStateCommandHandler)
+          .handle(
+              new UpdateConnectionStateCommand(
+                  "key-1", List.of("123", "456"), DisconnectReason.ACCOUNT_DISABLED));
+      verify(updateConnectionStateCommandHandler)
+          .handle(new UpdateConnectionStateCommand("key-1", List.of("123", "456"), null));
+    }
+
+    @Test
+    @DisplayName("las restricciones solo se registran, porque el número sigue funcionando")
+    void restrictionsAreOnlyLoggedBecauseTheNumberStillWorks() {
+      assertThat(post(ACCOUNT_EVENT, sign(ACCOUNT_EVENT), "whatsapp.account.restricted"))
+          .hasStatusOk();
+
+      verifyNoInteractions(updateConnectionStateCommandHandler);
+    }
   }
 
   @Test
@@ -112,52 +173,6 @@ class WhatsAppWebhookControllerTests {
       "{\"id\":\"wae_2\",\"phone_numbers\":[{\"id\":\"123\"},{\"id\":\"456\"}]}";
 
   @Test
-  @DisplayName(
-      "un número borrado, dado de baja o desconectado se marca como perdido, con su motivo")
-  void aNumberThatIsDeletedOffboardedOrDisconnectedIsMarkedAsLostWithItsReason() {
-    assertThat(post(NUMBER_EVENT, sign(NUMBER_EVENT), "whatsapp.phone_number.deleted"))
-        .hasStatusOk();
-    assertThat(post(NUMBER_EVENT, sign(NUMBER_EVENT), "whatsapp.phone_number.offboarded"))
-        .hasStatusOk();
-    assertThat(post(NUMBER_EVENT, sign(NUMBER_EVENT), "whatsapp.phone_number.disconnected"))
-        .hasStatusOk();
-
-    for (var reason :
-        List.of(
-            DisconnectReason.NUMBER_DELETED,
-            DisconnectReason.NUMBER_OFFBOARDED,
-            DisconnectReason.ACCESS_REMOVED)) {
-      verify(updateConnectionStateCommandHandler)
-          .handle(new UpdateConnectionStateCommand("key-1", List.of("123"), reason));
-    }
-  }
-
-  @Test
-  @DisplayName("un número reconectado vuelve")
-  void aReconnectedNumberIsRestored() {
-    assertThat(post(NUMBER_EVENT, sign(NUMBER_EVENT), "whatsapp.phone_number.reconnected"))
-        .hasStatusOk();
-
-    verify(updateConnectionStateCommandHandler)
-        .handle(new UpdateConnectionStateCommand("key-1", List.of("123"), null));
-  }
-
-  @Test
-  @DisplayName("una cuenta desactivada pierde todos sus números, y una reactivada los recupera")
-  void aDisabledAccountLosesAllItsNumbersAndAReinstatedOneGetsThemBack() {
-    assertThat(post(ACCOUNT_EVENT, sign(ACCOUNT_EVENT), "whatsapp.account.disabled")).hasStatusOk();
-    assertThat(post(ACCOUNT_EVENT, sign(ACCOUNT_EVENT), "whatsapp.account.reinstated"))
-        .hasStatusOk();
-
-    verify(updateConnectionStateCommandHandler)
-        .handle(
-            new UpdateConnectionStateCommand(
-                "key-1", List.of("123", "456"), DisconnectReason.ACCOUNT_DISABLED));
-    verify(updateConnectionStateCommandHandler)
-        .handle(new UpdateConnectionStateCommand("key-1", List.of("123", "456"), null));
-  }
-
-  @Test
   @DisplayName("el nombre del aviso puede venir en el contenido de la versión 2")
   void theEventNameCanComeInTheBodyOfAV2Payload() {
     var body = "{\"event\":\"whatsapp.phone_number.deleted\",\"phone_number_id\":\"123\"}";
@@ -177,15 +192,6 @@ class WhatsAppWebhookControllerTests {
 
     assertThat(post(empty, sign(empty), "whatsapp.phone_number.deleted")).hasStatus(400);
     assertThat(post(NUMBER_EVENT, "deadbeef", "whatsapp.phone_number.deleted")).hasStatus(401);
-    verifyNoInteractions(updateConnectionStateCommandHandler);
-  }
-
-  @Test
-  @DisplayName("las restricciones solo se registran, porque el número sigue funcionando")
-  void restrictionsAreOnlyLoggedBecauseTheNumberStillWorks() {
-    assertThat(post(ACCOUNT_EVENT, sign(ACCOUNT_EVENT), "whatsapp.account.restricted"))
-        .hasStatusOk();
-
     verifyNoInteractions(updateConnectionStateCommandHandler);
   }
 
