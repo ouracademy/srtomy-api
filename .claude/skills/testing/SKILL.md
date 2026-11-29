@@ -102,6 +102,7 @@ Los mismos del CI, que corre las etapas en este orden y se detiene en la primera
 ./mvnw test -Dtest='*IntegrationTests' -Djacoco.skip=true          # 2: integración (Postgres)
 ./mvnw test -Dtest='*SmokeTests' -Djacoco.skip=true                # 3: smoke
 ./mvnw verify                                                      # todo junto, antes de abrir el PR
+python3 scripts/features.py                                        # lo que hace la API: módulo → funcionalidad → escenarios (--md, en Markdown)
 ```
 
 La cobertura (el piso de JaCoCo) se mide solo en la etapa 1.
