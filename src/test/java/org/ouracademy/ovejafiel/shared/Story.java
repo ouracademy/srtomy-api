@@ -1,0 +1,27 @@
+package org.ouracademy.ovejafiel.shared;
+
+import java.lang.annotation.Documented;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import org.junit.jupiter.api.Tag;
+
+/**
+ * Marks a test class that checks the acceptance criteria of a story (the {@code testing} skill):
+ * what the API does is read from these classes. Each test method carries a {@code @DisplayName}
+ * with the scenario, in Spanish. The level is still the suffix of the class ({@code *Tests}, {@code
+ * *IntegrationTests}); {@code ArchitectureTests} checks the rest.
+ */
+@Documented
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@Tag("story")
+public @interface Story {
+
+  /** The module and the feature, as {@code "Eventos › Inscripción"}. */
+  String value();
+
+  /** The number of the GitHub issue of this repository that keeps the story. */
+  int issue();
+}
