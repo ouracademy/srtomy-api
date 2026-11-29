@@ -16,12 +16,12 @@ The rules for working on this repo are in [AGENTS.md](./AGENTS.md).
 
 There is no seeded church: anyone who signs in creates their own (`POST /v1/organizations`)
 and becomes its Owner. Access is checked per request with GCP-style roles inherited down the
-church → location → group/ministry tree (`iam` module, `specs/003-identity-iam/`). Access comes
+church → location → group/ministry tree (`iam` module, #117). Access comes
 from **positions** (cargos): each position may carry an access level, and whoever holds it
 (through a person linked to their user) gets that level on the node and below
-(`specs/004b-positions-with-access/`). Every linked person is at least a **Member** (read-only)
-of the nodes they belong to, with or without a position (`specs/008-my-space/`). Owner is the only access granted directly. Custom
-levels are managed from the "Accesos" endpoints (`specs/004-access-management/`). The API
+(#119). Every linked person is at least a **Member** (read-only)
+of the nodes they belong to, with or without a position (#122). Owner is the only access granted directly. Custom
+levels are managed from the "Accesos" endpoints (#118). The API
 no longer calls the Auth0 Management API.
 
 To store users' emails, add an Auth0 post-login Action that copies them into the access
@@ -36,7 +36,7 @@ exports.onExecutePostLogin = async (event, api) => {
 
 ## Invitations and email
 
-Leaders invite people by email (`specs/005-invitations/`). Emails go through
+Leaders invite people by email (#120). Emails go through
 [Resend](https://resend.com): set `resend.api-key` (`sm@resend-api-key` in prod) and, optionally,
 `resend.from`. Without a key (local runs, tests) the email is only written to the log, where you
 can copy the link. The links point to `app.url` (env `APP_URL`, default `http://localhost:3000`).

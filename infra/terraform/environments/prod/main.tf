@@ -32,7 +32,7 @@ variable "resend_api_key" {
   sensitive = true
 }
 
-# Kapso, the WhatsApp provider (specs 014 to 016). Export each as TF_VAR_<name> (never commit them).
+# Kapso, the WhatsApp provider (issues ouracademy/srtomy-api#128 to #130). Export each as TF_VAR_<name> (never commit them).
 variable "kapso_api_key" {
   type      = string
   sensitive = true

@@ -36,8 +36,6 @@ Anything left to do or to clean up goes into `docs/tech-debt-and-future-work.md`
 
 ## How we work
 
-<!-- check-docs ignore: plan.md, tasks.md (files this section says not to keep) -->
-
 The skills come from Matt Pocock's plugin (`mattpocock-skills`, enabled in `.claude/settings.json`); from addy's `agent-skills` only the ones Matt has no counterpart for are installed, in `.claude/skills/`. Pick the flow by the size of the change:
 
 | Change                               | Flow                                                                                                                                 |
@@ -48,7 +46,7 @@ The skills come from Matt Pocock's plugin (`mattpocock-skills`, enabled in `.cla
 | A very large feature                 | As above, and `/to-tickets` to split the spec into issues. Do not use `/implement-spec`.                                             |
 | Security or performance              | The matching addy skill: `security-and-hardening`, `performance-optimization`.                                                       |
 
-What the API does is told by its tests (the story test classes, see the `testing` skill), why it is that way by the ADRs (`docs/adr/`), and how it got there by the issues. Do not keep `plan.md`, `tasks.md` or new specs in the repo.
+What the API does is told by its tests (the story test classes, see the `testing` skill), why it is that way by the ADRs (`docs/adr/`), and how it got there by the issues.
 
 **Recommend the flow first.** Every time someone asks for a change, before starting, tell them which flow you recommend and with which commands, and why: for example «this is small, use plan mode» or «this changes behaviour: let's start with `/grill-me` and then `/to-spec`». The command skills (`/grill-me`, `/to-spec`, `/to-tickets`, `/implement`) never run on their own: the person types them.
 

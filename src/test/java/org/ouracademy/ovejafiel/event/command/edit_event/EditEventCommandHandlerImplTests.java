@@ -664,7 +664,7 @@ class EditEventCommandHandlerImplTests {
         .isInstanceOf(DomainValidationException.class);
   }
 
-  // ---- composite events (spec 012)
+  // ---- composite events (#125)
 
   private Event megaEvent() {
     var from = ZonedDateTime.parse("2026-03-01T00:00:00Z");

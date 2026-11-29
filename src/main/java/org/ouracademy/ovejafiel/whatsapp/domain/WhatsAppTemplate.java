@@ -16,7 +16,7 @@ public enum WhatsAppTemplate {
       true),
   /**
    * {1} name of the person, {2} name of the church. Not sent yet, so not created: it waits for an
-   * explicit opt-in (see spec 014).
+   * explicit opt-in (see #128).
    */
   WELCOME(
       "welcome",

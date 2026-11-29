@@ -11,8 +11,8 @@ import org.ouracademy.ovejafiel.event.domain.RegistrationMode;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 
 /**
- * Edits an event and, depending on {@code option}, the rest of its series (see {@code
- * specs/013-edit-events}). {@code organizationId} and {@code isACourse} cannot change: they are
+ * Edits an event and, depending on {@code option}, the rest of its series (see
+ * ouracademy/srtomy-api#127). {@code organizationId} and {@code isACourse} cannot change: they are
  * here only to reject a request that tries. A null {@code recurrence} leaves the rule as it is, a
  * null {@code timeZone} keeps the zone of the series. {@code now} splits past from future
  * occurrences.
