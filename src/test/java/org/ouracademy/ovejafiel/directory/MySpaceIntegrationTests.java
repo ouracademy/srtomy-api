@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
@@ -35,9 +36,6 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
-@Story(
-    value = "Mi espacio › Página de inicio",
-    issue = {122, 124})
 class MySpaceIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -89,150 +87,166 @@ class MySpaceIntegrationTests {
     link(bob, bobsPerson);
   }
 
-  @Test
-  @DisplayName("una persona vinculada sin cargo es miembro de su nodo y de lo que cuelga de él")
-  void aLinkedPersonWithoutPositionIsAMemberOfTheirNodeAndBelow() {
-    assertThat(permissions(bob, group)).containsExactlyInAnyOrder("org.read", "events.read");
-    assertThat(permissions(bob, subgroup)).containsExactlyInAnyOrder("org.read", "events.read");
-    // The membership was on the group, so its siblings and its location stay out of reach.
-    assertThat(permissions(bob, sibling)).isEmpty();
-    assertThat(permissions(bob, location)).isEmpty();
-    assertThat(status(bob, HttpMethod.GET, "/organizations/" + group)).isEqualTo(200);
-    assertThat(status(bob, HttpMethod.GET, "/organizations/" + sibling)).isEqualTo(403);
-    // Read-only: no people, no access screen, no administration.
-    assertThat(status(bob, HttpMethod.GET, "/organizations/" + group + "/access")).isEqualTo(403);
-    assertThat(status(bob, HttpMethod.GET, "/people?organizationId=" + group)).isEqualTo(403);
+  @Nested
+  @Story(value = "Mi espacio › Página de inicio", issue = 122)
+  class MemberLevel {
+
+    @Test
+    @DisplayName("una persona vinculada sin cargo es miembro de su nodo y de lo que cuelga de él")
+    void aLinkedPersonWithoutPositionIsAMemberOfTheirNodeAndBelow() {
+      assertThat(permissions(bob, group)).containsExactlyInAnyOrder("org.read", "events.read");
+      assertThat(permissions(bob, subgroup)).containsExactlyInAnyOrder("org.read", "events.read");
+      // The membership was on the group, so its siblings and its location stay out of reach.
+      assertThat(permissions(bob, sibling)).isEmpty();
+      assertThat(permissions(bob, location)).isEmpty();
+      assertThat(status(bob, HttpMethod.GET, "/organizations/" + group)).isEqualTo(200);
+      assertThat(status(bob, HttpMethod.GET, "/organizations/" + sibling)).isEqualTo(403);
+      // Read-only: no people, no access screen, no administration.
+      assertThat(status(bob, HttpMethod.GET, "/organizations/" + group + "/access")).isEqualTo(403);
+      assertThat(status(bob, HttpMethod.GET, "/people?organizationId=" + group)).isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("una cuenta sin persona vinculada no tiene acceso")
+    void anAccountWithoutALinkedPersonHasNoAccess() {
+      assertThat(permissions(dan, group)).isEmpty();
+      assertThat(json(dan, "/me/organizations")).isEmpty();
+      assertThat(json(dan, "/me/nodes")).isEmpty();
+      assertThat(json(dan, "/me/events")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("el nivel de miembro es el piso y nunca limita a un cargo")
+    void theMemberLevelIsTheFloorAndNeverCapsAPosition() {
+      var leaderPosition = createPosition("Líder de jóvenes", PredefinedRoles.LEADER.value());
+      var person = createPerson("Carlos", group, leaderPosition);
+      link(carol, person);
+
+      assertThat(permissions(carol, group)).contains("members.write", "events.read");
+      assertThat(permissions(carol, sibling)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("la lista de accesos no muestra el nivel de miembro implícito")
+    void theAccessListLeavesOutTheImplicitMemberLevel() {
+      var emails = json(alice, "/organizations/" + group + "/access").findValuesAsText("email");
+
+      // The list is not empty (Alice is the Owner), and Bob's implicit level is not in it.
+      assertThat(emails).isNotEmpty().contains(email(alice)).doesNotContain(email(bob));
+    }
+
+    @Test
+    @DisplayName("un miembro está en el árbol y en el directorio de su iglesia")
+    void aMemberIsInTheTreeAndTheDirectoryOfTheirChurch() {
+      var nodes = json(bob, "/me/organizations");
+      var ids = new ArrayList<String>();
+      nodes.forEach(node -> ids.add(node.get("id").asText()));
+
+      assertThat(ids).contains(churchId, group, subgroup).doesNotContain(sibling);
+      // ChurchAccess.requireMember is satisfied by the same tree, so Mi espacio and the directory
+      // agree.
+      var directory = json(bob, "/organizations/" + churchId + "/directory");
+      assertThat(directory.findValuesAsText("name")).contains("Jóvenes", "Alabanza");
+      assertThat(status(carol, HttpMethod.GET, "/organizations/" + churchId + "/directory"))
+          .isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("mis nodos son solo los de mi propia persona")
+    void myNodesAreOnlyTheOnesOfMyOwnPerson() {
+      var lucia = createPerson("Lucía", location);
+      var led = createGroup("Misiones", location);
+      body(
+          alice,
+          HttpMethod.PUT,
+          "/people/" + lucia + "/memberships/" + led,
+          "{\"memberState\":\"MEMBER\"}");
+      link(carol, lucia);
+
+      var bobs = json(bob, "/me/nodes");
+      assertThat(bobs).hasSize(1);
+      assertThat(bobs.get(0).get("id").asText()).isEqualTo(group);
+      assertThat(bobs.get(0).get("churchName").asText()).isEqualTo("Iglesia");
+
+      var carols = json(carol, "/me/nodes");
+      var byId = new java.util.HashMap<String, JsonNode>();
+      carols.forEach(node -> byId.put(node.get("id").asText(), node));
+      assertThat(byId.keySet()).containsExactlyInAnyOrder(location, led);
+    }
+
+    @Test
+    @DisplayName("Mi espacio pide sesión")
+    void theEndpointsNeedASession() {
+      assertThat(
+              client
+                  .get()
+                  .uri("/me/nodes")
+                  .exchange()
+                  .returnResult(String.class)
+                  .getStatus()
+                  .value())
+          .isEqualTo(401);
+      assertThat(
+              client
+                  .get()
+                  .uri("/me/events")
+                  .exchange()
+                  .returnResult(String.class)
+                  .getStatus()
+                  .value())
+          .isEqualTo(401);
+    }
   }
 
-  @Test
-  @DisplayName("una cuenta sin persona vinculada no tiene acceso")
-  void anAccountWithoutALinkedPersonHasNoAccess() {
-    assertThat(permissions(dan, group)).isEmpty();
-    assertThat(json(dan, "/me/organizations")).isEmpty();
-    assertThat(json(dan, "/me/nodes")).isEmpty();
-    assertThat(json(dan, "/me/events")).isEmpty();
-  }
+  @Nested
+  @Story(value = "Mi espacio › Mis eventos y cursos", issue = 124)
+  class MyEvents {
 
-  @Test
-  @DisplayName("el nivel de miembro es el piso y nunca limita a un cargo")
-  void theMemberLevelIsTheFloorAndNeverCapsAPosition() {
-    var leaderPosition = createPosition("Líder de jóvenes", PredefinedRoles.LEADER.value());
-    var person = createPerson("Carlos", group, leaderPosition);
-    link(carol, person);
+    @Test
+    @DisplayName("mis eventos son a los que fui o en los que me inscribí")
+    void myEventsAreTheOnesIAttendedOrSignedUpFor() {
+      var event = createEvent("Retiro", group);
+      var otherPerson = createPerson("Otro", group);
+      assertThat(json(bob, "/me/events")).isEmpty();
 
-    assertThat(permissions(carol, group)).contains("members.write", "events.read");
-    assertThat(permissions(carol, sibling)).isEmpty();
-  }
+      body(
+          alice,
+          HttpMethod.PUT,
+          "/events/" + event + "/attendance",
+          "{\"personIds\":[\"%s\"]}".formatted(bobsPerson));
+      var attended = json(bob, "/me/events");
+      assertThat(attended).hasSize(1);
+      assertThat(attended.get(0).get("title").asText()).isEqualTo("Retiro");
+      assertThat(attended.get(0).get("attended").asBoolean()).isTrue();
+      assertThat(attended.get(0).get("registered").asBoolean()).isFalse();
+      assertThat(attended.get(0).get("organizationName").asText()).isEqualTo("Jóvenes");
 
-  @Test
-  @DisplayName("la lista de accesos no muestra el nivel de miembro implícito")
-  void theAccessListLeavesOutTheImplicitMemberLevel() {
-    var emails = json(alice, "/organizations/" + group + "/access").findValuesAsText("email");
+      // Nobody else sees Bob's attendance, nor the person that was not marked.
+      assertThat(json(carol, "/me/events")).isEmpty();
+      link(carol, otherPerson);
+      assertThat(json(carol, "/me/events")).isEmpty();
 
-    // The list is not empty (Alice is the Owner), and Bob's implicit level is not in it.
-    assertThat(emails).isNotEmpty().contains(email(alice)).doesNotContain(email(bob));
-  }
+      // Signing up for the course through the link adds it, once, with both flags when both apply.
+      openCourse();
+      register(bob, email(bob));
+      var both = json(bob, "/me/events");
+      assertThat(both).hasSize(2);
+      assertThat(both.findValuesAsText("title")).containsExactlyInAnyOrder("Retiro", "Discipulado");
+    }
 
-  @Test
-  @DisplayName("un miembro está en el árbol y en el directorio de su iglesia")
-  void aMemberIsInTheTreeAndTheDirectoryOfTheirChurch() {
-    var nodes = json(bob, "/me/organizations");
-    var ids = new ArrayList<String>();
-    nodes.forEach(node -> ids.add(node.get("id").asText()));
+    @Test
+    @DisplayName("una inscripción por correo solo cuenta con el correo verificado")
+    void aSignUpByEmailOnlyCountsForAVerifiedEmail() {
+      openCourse();
+      register(null, email(dan));
+      register(null, email(carol));
 
-    assertThat(ids).contains(churchId, group, subgroup).doesNotContain(sibling);
-    // ChurchAccess.requireMember is satisfied by the same tree, so Mi espacio and the directory
-    // agree.
-    var directory = json(bob, "/organizations/" + churchId + "/directory");
-    assertThat(directory.findValuesAsText("name")).contains("Jóvenes", "Alabanza");
-    assertThat(status(carol, HttpMethod.GET, "/organizations/" + churchId + "/directory"))
-        .isEqualTo(403);
-  }
-
-  @Test
-  @DisplayName("mis nodos son solo los de mi propia persona")
-  void myNodesAreOnlyTheOnesOfMyOwnPerson() {
-    var lucia = createPerson("Lucía", location);
-    var led = createGroup("Misiones", location);
-    body(
-        alice,
-        HttpMethod.PUT,
-        "/people/" + lucia + "/memberships/" + led,
-        "{\"memberState\":\"MEMBER\"}");
-    link(carol, lucia);
-
-    var bobs = json(bob, "/me/nodes");
-    assertThat(bobs).hasSize(1);
-    assertThat(bobs.get(0).get("id").asText()).isEqualTo(group);
-    assertThat(bobs.get(0).get("churchName").asText()).isEqualTo("Iglesia");
-
-    var carols = json(carol, "/me/nodes");
-    var byId = new java.util.HashMap<String, JsonNode>();
-    carols.forEach(node -> byId.put(node.get("id").asText(), node));
-    assertThat(byId.keySet()).containsExactlyInAnyOrder(location, led);
-  }
-
-  @Test
-  @DisplayName("mis eventos son a los que fui o en los que me inscribí")
-  void myEventsAreTheOnesIAttendedOrSignedUpFor() {
-    var event = createEvent("Retiro", group);
-    var otherPerson = createPerson("Otro", group);
-    assertThat(json(bob, "/me/events")).isEmpty();
-
-    body(
-        alice,
-        HttpMethod.PUT,
-        "/events/" + event + "/attendance",
-        "{\"personIds\":[\"%s\"]}".formatted(bobsPerson));
-    var attended = json(bob, "/me/events");
-    assertThat(attended).hasSize(1);
-    assertThat(attended.get(0).get("title").asText()).isEqualTo("Retiro");
-    assertThat(attended.get(0).get("attended").asBoolean()).isTrue();
-    assertThat(attended.get(0).get("registered").asBoolean()).isFalse();
-    assertThat(attended.get(0).get("organizationName").asText()).isEqualTo("Jóvenes");
-
-    // Nobody else sees Bob's attendance, nor the person that was not marked.
-    assertThat(json(carol, "/me/events")).isEmpty();
-    link(carol, otherPerson);
-    assertThat(json(carol, "/me/events")).isEmpty();
-
-    // Signing up for the course through the link adds it, once, with both flags when both apply.
-    openCourse();
-    register(bob, email(bob));
-    var both = json(bob, "/me/events");
-    assertThat(both).hasSize(2);
-    assertThat(both.findValuesAsText("title")).containsExactlyInAnyOrder("Retiro", "Discipulado");
-  }
-
-  @Test
-  @DisplayName("una inscripción por correo solo cuenta con el correo verificado")
-  void aSignUpByEmailOnlyCountsForAVerifiedEmail() {
-    openCourse();
-    register(null, email(dan));
-    register(null, email(carol));
-
-    // Carol verified her email, so the sign-up made with it is hers; Dan never did.
-    var carols = json(carol, "/me/events");
-    assertThat(carols).hasSize(1);
-    assertThat(carols.get(0).get("registered").asBoolean()).isTrue();
-    assertThat(json(dan, "/me/events")).isEmpty();
-  }
-
-  @Test
-  @DisplayName("Mi espacio pide sesión")
-  void theEndpointsNeedASession() {
-    assertThat(
-            client.get().uri("/me/nodes").exchange().returnResult(String.class).getStatus().value())
-        .isEqualTo(401);
-    assertThat(
-            client
-                .get()
-                .uri("/me/events")
-                .exchange()
-                .returnResult(String.class)
-                .getStatus()
-                .value())
-        .isEqualTo(401);
+      // Carol verified her email, so the sign-up made with it is hers; Dan never did.
+      var carols = json(carol, "/me/events");
+      assertThat(carols).hasSize(1);
+      assertThat(carols.get(0).get("registered").asBoolean()).isTrue();
+      assertThat(json(dan, "/me/events")).isEmpty();
+    }
   }
 
   // --- helpers
