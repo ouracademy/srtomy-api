@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityManager;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -20,9 +21,11 @@ import org.ouracademy.ovejafiel.iam.domain.RoleBinding;
 import org.ouracademy.ovejafiel.iam.repository.IamRoleRepository;
 import org.ouracademy.ovejafiel.iam.repository.RoleBindingRepository;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.user.domain.UserId;
 
 @ExtendWith(MockitoExtension.class)
+@Story(value = "Accesos › Cargos y permisos", issue = 118)
 class GrantRoleCommandHandlerImplTests {
 
   @Mock RoleBindingRepository roleBindingRepository;
@@ -31,6 +34,7 @@ class GrantRoleCommandHandlerImplTests {
   @InjectMocks GrantRoleCommandHandlerImpl handler;
 
   @Test
+  @DisplayName("otorgar un nivel guarda el acceso nuevo")
   void savesANewBinding() {
     var command =
         new GrantRoleCommand(UserId.generate(), PredefinedRoles.OWNER, PartyId.generate(), null);
@@ -42,6 +46,7 @@ class GrantRoleCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("otorgar dos veces el mismo acceso no lo duplica")
   void grantingTheSameBindingTwiceIsANoOp() {
     var command =
         new GrantRoleCommand(UserId.generate(), PredefinedRoles.LEADER, PartyId.generate(), null);

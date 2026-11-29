@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.invitation.domain.Invitation;
 import org.ouracademy.ovejafiel.invitation.domain.InvitationId;
@@ -16,7 +17,9 @@ import org.ouracademy.ovejafiel.invitation.repository.InvitationRepository;
 import org.ouracademy.ovejafiel.outbox.command.cancel_message.CancelMessageCommand;
 import org.ouracademy.ovejafiel.outbox.command.cancel_message.CancelMessageCommandHandler;
 import org.ouracademy.ovejafiel.outbox.domain.OutboxMessageId;
+import org.ouracademy.ovejafiel.shared.Story;
 
+@Story(value = "Accesos › Invitaciones", issue = 120)
 class RevokeInvitationCommandHandlerImplTests {
 
   InvitationRepository repository = mock(InvitationRepository.class);
@@ -25,6 +28,7 @@ class RevokeInvitationCommandHandlerImplTests {
       new RevokeInvitationCommandHandlerImpl(repository, cancelMessage);
 
   @Test
+  @DisplayName("revoca la invitación pendiente")
   void revokesThePendingInvitation() {
     var id = InvitationId.generate();
     var invitation = mock(Invitation.class);
@@ -36,6 +40,7 @@ class RevokeInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el correo que todavía no salió se retira")
   void theEmailThatHasNotLeftYetIsWithdrawn() {
     var id = InvitationId.generate();
     var messageId = OutboxMessageId.generate();
@@ -49,6 +54,7 @@ class RevokeInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una invitación anterior a la cola de correos no tiene correo que retirar")
   void anInvitationFromBeforeTheOutboxHasNoEmailToWithdraw() {
     var id = InvitationId.generate();
     var invitation = mock(Invitation.class);
@@ -60,6 +66,7 @@ class RevokeInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una invitación que no existe no se encuentra")
   void anUnknownInvitationIsNotFound() {
     var id = InvitationId.generate();
     when(repository.findById(id)).thenReturn(Optional.empty());

@@ -8,10 +8,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommand;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommandHandler;
@@ -34,6 +36,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
+@Story(value = "Accesos › Niveles de los cargos", issue = 119)
 class IamAccessIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -57,6 +60,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("un cargo da su nivel al usuario vinculado, en el nodo y en lo que cuelga de él")
   void aPositionGivesItsLevelToTheLinkedUserOnTheNodeAndBelow() {
     var church = createChurch(alice);
     var group = createGroup(alice, church.location);
@@ -71,6 +75,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("un cargo sin usuario vinculado o sin nivel no da acceso")
   void aPositionWithoutLinkedUserOrWithoutLevelGivesNoAccess() {
     var church = createChurch(alice);
     var group = createGroup(alice, church.location);
@@ -90,6 +95,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("quitar el cargo o cambiar su nivel vale de inmediato")
   void removingThePositionOrChangingItsLevelTakesEffectAtOnce() {
     var church = createChurch(alice);
     var position =
@@ -130,6 +136,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("la lista de accesos dice de dónde viene cada uno")
   void theAccessListSaysWhereEachAccessComesFrom() {
     var church = createChurch(alice);
     var group = createGroup(alice, church.location);
@@ -163,6 +170,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("el creador con un cargo conserva Propietario aparte")
   void aUserWhoseCreatorPersonHoldsAPositionKeepsOwnerSeparately() {
     var church = createChurch(alice);
 
@@ -179,6 +187,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("un cargo da sus niveles más sus permisos sueltos")
   void aPositionGivesTheUnionOfItsRolesAndItsLoosePermissions() {
     var church = createChurch(alice);
     var position =
@@ -214,6 +223,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("nadie da a un cargo más acceso que el que tiene")
   void nobodyGivesAPositionWithMoreAccessThanTheyHold() {
     var church = createChurch(alice);
     var pastor =
@@ -264,6 +274,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("un Administrador no agrega ni quita Propietarios")
   void anAdministratorCannotAddOrRemoveOwners() {
     var church = createChurch(alice);
     holdPosition(bob, church, church.id, PredefinedRoles.ADMIN.value());
@@ -277,12 +288,14 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("un correo que no existe se rechaza")
   void anUnknownEmailIsRejected() {
     var church = createChurch(alice);
     assertThat(addOwner(alice, church.id, "nobody-" + UUID.randomUUID() + "@x.org")).isEqualTo(400);
   }
 
   @Test
+  @DisplayName("el último Propietario no se puede quitar")
   void theLastOwnerCannotBeRemoved() {
     var church = createChurch(alice);
     var own = bindingOf(alice, church.id, email(alice));
@@ -298,6 +311,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("un Propietario de la otra iglesia no se encuentra")
   void anOwnerOfTheOtherChurchIsNotFound() {
     var church = createChurch(alice);
     var other = createChurch(bob);
@@ -308,6 +322,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("los niveles propios se crean y se editan, y solo se borran si ningún cargo los usa")
   void customLevelsAreCreatedEditedAndOnlyDeletedWhenNoPositionUsesThem() {
     var church = createChurch(alice);
     var path = "/organizations/" + church.id + "/roles";
@@ -352,6 +367,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("los niveles propios son solo de su iglesia")
   void customLevelsBelongToTheirChurch() {
     var mine = createChurch(alice);
     var theirs = createChurch(bob);
@@ -373,6 +389,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("Propietario nunca es el nivel de un cargo")
   void ownerIsNeverAPositionLevel() {
     var church = createChurch(alice);
 
@@ -398,6 +415,7 @@ class IamAccessIntegrationTests {
   }
 
   @Test
+  @DisplayName("el catálogo de permisos viene agrupado por módulo")
   void thePermissionCatalogIsGroupedByResource() {
     var catalog = json(alice, "/iam/permissions");
 

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityType;
@@ -55,6 +56,7 @@ import org.ouracademy.ovejafiel.person.domain.Person;
 import org.ouracademy.ovejafiel.person.query.find_people_by_email.FindPeopleByEmailQuery;
 import org.ouracademy.ovejafiel.person.query.find_people_by_email.FindPeopleByEmailQueryHandler;
 import org.ouracademy.ovejafiel.person.query.find_people_by_email.FindPeopleByEmailResult;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.ouracademy.ovejafiel.user.query.UserResult;
@@ -64,6 +66,7 @@ import org.ouracademy.ovejafiel.user.query.is_person_linked.IsPersonLinkedResult
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
+@Story(value = "Accesos › Invitaciones", issue = 120)
 class CreateInvitationCommandHandlerImplTests {
 
   InvitationRepository invitationRepository = mock(InvitationRepository.class);
@@ -157,6 +160,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("crea la invitación pendiente y envía el enlace por correo")
   void createsAPendingInvitationAndEmailsTheLink() {
     var result = handler.handle(newPerson(" Beto@Example.org ", null));
 
@@ -183,6 +187,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("invitar de nuevo revoca solo la invitación pendiente de ese correo")
   void invitingAgainRevokesThePendingInvitationOfThatEmailOnly() {
     var same = mock(Invitation.class);
     var other = mock(Invitation.class);
@@ -199,6 +204,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el correo de la invitación reemplazada se retira, así su enlace muerto nunca sale")
   void theEmailOfTheReplacedInvitationIsWithdrawnSoItsDeadLinkNeverGoesOut() {
     var old = mock(Invitation.class);
     var oldMessage = OutboxMessageId.generate();
@@ -215,6 +221,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un cargo con acceso se revisa contra el permiso de invitar")
   void aPositionWithAccessIsCheckedAgainstTheInvitationPermission() {
     var position = position(church, Set.of(PredefinedRoles.COLLABORATOR), Set.of("events.read"));
 
@@ -234,6 +241,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un cargo que es solo etiqueta no pide revisar accesos")
   void aLabelPositionNeedsNoAccessCheck() {
     var position = position(church, Set.of(), Set.of());
 
@@ -243,6 +251,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quien no puede dar el cargo recibe un rechazo")
   void aCallerWhoCannotGiveThePositionIsDenied() {
     var position = position(church, Set.of(PredefinedRoles.ADMIN), Set.of());
     when(authorizeAccessGrant.handle(any())).thenThrow(new AccessDeniedException("no"));
@@ -254,6 +263,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un cargo de otra iglesia se rechaza")
   void aPositionOfAnotherChurchIsRejected() {
     var position = position(PartyId.generate(), Set.of(), Set.of());
 
@@ -264,6 +274,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el nombre es opcional, porque quien acepta puede decirlo")
   void theNameIsOptionalBecauseWhoAcceptsCanSayIt() {
     var command =
         new CreateInvitationCommand("auth0|me", "beto@example.org", node, null, null, null, " ");
@@ -275,6 +286,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("la única persona del nodo con ese correo queda vinculada a la invitación")
   void theOnlyPersonOfTheNodeWithThatEmailIsLinked() {
     var personId = PartyId.generate();
     when(findPeopleByEmail.handle(new FindPeopleByEmailQuery("beto@example.org", node)))
@@ -295,6 +307,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("si varias personas tienen ese correo, pide elegir una")
   void severalPeopleWithThatEmailAskToChooseOne() {
     when(findPeopleByEmail.handle(any()))
         .thenReturn(new FindPeopleByEmailResult(List.of(PartyId.generate(), PartyId.generate())));
@@ -306,6 +319,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una persona con ese correo que ya tiene cuenta se rechaza")
   void aMatchedPersonWhoAlreadyHasAnAccountIsRefused() {
     var personId = PartyId.generate();
     when(findPeopleByEmail.handle(any()))
@@ -319,6 +333,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una persona elegida sin correo recibe el de la invitación")
   void aNamedPersonWithoutEmailGetsTheInvitedOne() {
     var personId = PartyId.generate();
     var command =
@@ -334,6 +349,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el correo tiene que tener forma de correo")
   void theEmailMustLookLikeOne() {
     assertThatThrownBy(() -> handler.handle(newPerson("beto", null)))
         .isInstanceOf(DomainValidationException.class);
@@ -342,6 +358,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una persona elegida debe ser del nodo y no tener cuenta")
   void anExistingPersonMustBelongToTheNodeAndHaveNoAccount() {
     var personId = PartyId.generate();
     var command =
@@ -367,6 +384,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("vincular a una persona con más acceso que quien invita se rechaza")
   void linkingAPersonWhoAlreadyHoldsMoreAccessThanTheCallerIsDenied() {
     var personId = PartyId.generate();
     var command =
@@ -402,6 +420,7 @@ class CreateInvitationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quien invita sin estar registrado debe iniciar sesión de nuevo")
   void anUnknownCallerMustSignInAgain() {
     when(findUser.handle(any())).thenReturn(Optional.empty());
 

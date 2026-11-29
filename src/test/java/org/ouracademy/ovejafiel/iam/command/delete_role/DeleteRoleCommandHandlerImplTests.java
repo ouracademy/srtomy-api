@@ -8,19 +8,23 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.IamRole;
 import org.ouracademy.ovejafiel.iam.domain.IamRoleId;
 import org.ouracademy.ovejafiel.iam.repository.IamRoleRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
+@Story(value = "Accesos › Cargos y permisos", issue = 118)
 class DeleteRoleCommandHandlerImplTests {
 
   IamRoleRepository repository = mock(IamRoleRepository.class);
   DeleteRoleCommandHandlerImpl handler = new DeleteRoleCommandHandlerImpl(repository);
 
   @Test
+  @DisplayName("un nivel propio se marca como borrado")
   void marksACustomRoleDeleted() {
     var role = IamRole.custom(mock(Organization.class), "Tesorero", null, List.of("org.read"));
     when(repository.findById(role.getId())).thenReturn(Optional.of(role));
@@ -31,6 +35,7 @@ class DeleteRoleCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un nivel predefinido o que no existe no se toca")
   void rejectsPredefinedRolesAndUnknownIds() {
     var predefined = mock(IamRole.class);
     when(predefined.isPredefined()).thenReturn(true);
@@ -44,6 +49,7 @@ class DeleteRoleCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un nivel que usa algún cargo no se borra")
   void aLevelUsedByPositionsCannotBeDeleted() {
     var role = IamRole.custom(mock(Organization.class), "Tesorero", null, List.of("org.read"));
     when(repository.findById(role.getId())).thenReturn(Optional.of(role));

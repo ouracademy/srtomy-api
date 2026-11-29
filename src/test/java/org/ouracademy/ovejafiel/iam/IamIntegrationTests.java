@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.command.grant_role.GrantRoleCommand;
 import org.ouracademy.ovejafiel.iam.command.grant_role.GrantRoleCommandHandler;
@@ -15,6 +16,7 @@ import org.ouracademy.ovejafiel.iam.domain.IamRoleId;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
@@ -36,6 +38,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
+@Story(value = "Accesos › Identidad y permisos", issue = 117)
 class IamIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -57,6 +60,8 @@ class IamIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "el creador es dueño de la iglesia y de todo lo que cuelga de ella; los demás no ven nada")
   void theCreatorOwnsTheChurchAndEveryNodeBelowItButOthersSeeNothing() {
     var church = createChurch(alice);
     var location = church.location;
@@ -81,6 +86,7 @@ class IamIntegrationTests {
   }
 
   @Test
+  @DisplayName("un líder de grupo llega a sus subgrupos pero no a su sede")
   void aLeaderOfAGroupReachesItsSubgroupsButNotItsLocation() {
     var church = createChurch(alice);
     var ministry = createChild(alice, church.location, "MINISTRY", "Jóvenes");
@@ -126,6 +132,8 @@ class IamIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "el árbol de nodos respeta su forma: un grupo no cuelga de la iglesia ni una sede de otra sede")
   void theTreeShapeIsEnforced() {
     var church = createChurch(alice);
 
@@ -140,6 +148,7 @@ class IamIntegrationTests {
   }
 
   @Test
+  @DisplayName("los cargos nacen con la iglesia y solo se gestionan con el permiso de cargos")
   void positionsAreCreatedWithTheChurchAndManagedOnlyWithPositionsManage() {
     var church = createChurch(alice);
     grant(bob, PredefinedRoles.MEMBER, church.id);
@@ -179,6 +188,7 @@ class IamIntegrationTests {
   }
 
   @Test
+  @DisplayName("a una persona solo se le dan cargos de su propia iglesia")
   void aPersonGetsOnlyPositionsOfTheirOwnChurch() throws Exception {
     var mine = createChurch(alice);
     var other = createChurch(bob);

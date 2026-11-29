@@ -12,6 +12,7 @@ import static org.ouracademy.ovejafiel.accountability.AccountabilityFixtures.par
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -29,9 +30,11 @@ import org.ouracademy.ovejafiel.iam.query.authorize_access_grant.AuthorizeAccess
 import org.ouracademy.ovejafiel.iam.query.authorize_access_grant.AuthorizeAccessGrantQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.Party;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.springframework.security.access.AccessDeniedException;
 
 @ExtendWith(MockitoExtension.class)
+@Story(value = "Accesos › Niveles de los cargos", issue = 119)
 class SyncPersonPositionsCommandHandlerImplTests {
 
   @Mock AccountabilityTypeRepository accountabilityTypeRepository;
@@ -41,6 +44,7 @@ class SyncPersonPositionsCommandHandlerImplTests {
   @InjectMocks SyncPersonPositionsCommandHandlerImpl handler;
 
   @Test
+  @DisplayName("a la persona le quedan solo los cargos pedidos de la iglesia")
   @SuppressWarnings("unchecked")
   void keepsOnlyTheRequestedPositionsOfTheChurch() {
     var churchId = PartyId.generate();
@@ -72,6 +76,7 @@ class SyncPersonPositionsCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una lista vacía le quita todos los cargos")
   void anEmptySetRemovesEveryPosition() {
     when(accountabilityRepository.findByParentIdAndChildId(any(), any())).thenReturn(List.of());
 
@@ -85,6 +90,7 @@ class SyncPersonPositionsCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("dar un cargo con acceso se autoriza en el nodo")
   void addingAPositionWithAccessIsAuthorizedOnTheNode() {
     var churchId = PartyId.generate();
     var church = party(churchId, "Iglesia");
@@ -112,6 +118,7 @@ class SyncPersonPositionsCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quien no puede dar el nivel no cambia nada")
   void aCallerWhoCannotGrantTheLevelChangesNothing() {
     var churchId = PartyId.generate();
     var church = party(churchId, "Iglesia");
@@ -138,6 +145,7 @@ class SyncPersonPositionsCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quitar un cargo con acceso también se autoriza")
   void removingAPositionWithAccessIsAuthorizedToo() {
     var churchId = PartyId.generate();
     var church = party(churchId, "Iglesia");

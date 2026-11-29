@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -26,9 +27,11 @@ import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
 @ExtendWith(MockitoExtension.class)
+@Story(value = "Accesos › Cargos y permisos", issue = 118)
 class RemoveOwnerCommandHandlerImplTests {
 
   @Mock RoleBindingRepository roleBindingRepository;
@@ -57,6 +60,7 @@ class RemoveOwnerCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un acceso que no es de Propietario no se encuentra como tal")
   void aBindingThatIsNotOwnerIsNotFound() {
     bindingOf(PredefinedRoles.LEADER, node);
     churchIs(node);
@@ -67,6 +71,7 @@ class RemoveOwnerCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un Propietario de otra iglesia no se encuentra")
   void anOwnerBindingOfAnotherChurchIsNotFound() {
     bindingOf(PredefinedRoles.OWNER, PartyId.generate());
     churchIs(node);
@@ -77,6 +82,7 @@ class RemoveOwnerCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el último Propietario no se quita")
   void theLastOwnerBindingIsKept() {
     var church = node;
     bindingOf(PredefinedRoles.OWNER, node);
@@ -90,6 +96,7 @@ class RemoveOwnerCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un Propietario se quita si queda otro")
   void anOwnerBindingIsDeletedWhenAnotherOneRemains() {
     var church = node;
     bindingOf(PredefinedRoles.OWNER, node);

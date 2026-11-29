@@ -5,6 +5,7 @@ import static org.mockito.BDDMockito.given;
 
 import java.util.EnumSet;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.iam.query.find_accessible_organizations.AccessibleOrganizationResult;
@@ -17,6 +18,7 @@ import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
@@ -34,6 +36,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(MeController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
+@Story(value = "Accesos › Identidad y permisos", issue = 117)
 class MeControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -48,6 +51,7 @@ class MeControllerTests {
   }
 
   @Test
+  @DisplayName("la primera vez se registra el usuario con los datos de su token")
   void meRegistersTheUserFromTheToken() {
     var id = UserId.generate();
     given(
@@ -63,6 +67,7 @@ class MeControllerTests {
   }
 
   @Test
+  @DisplayName("los nodos del usuario llegan con su padre y sus niveles")
   void organizationsListsTheNodesWithTheirParentAndRoles() {
     var church = PartyId.generate();
     var location = PartyId.generate();
@@ -90,6 +95,7 @@ class MeControllerTests {
   }
 
   @Test
+  @DisplayName("los permisos llegan con su nombre público")
   void permissionsAreReturnedAsTheirWireValues() {
     var node = PartyId.generate();
     given(
