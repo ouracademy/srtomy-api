@@ -14,7 +14,7 @@ Dejamos spec-kit y addy por el stack de Matt Pocock (el plugin `mattpocock-skill
 - El flujo de cada tipo de cambio está en `AGENTS.md` («How we work»).
 - La constitución se repartió: sus reglas están en `AGENTS.md` y su principio de pruebas en el skill `testing` (antes `test-pyramid`).
 - Una clase de prueba que cubre criterios de aceptación llevará `@Story(value = "Módulo › Funcionalidad", issue = 123)` (ver el skill `testing`); se implementa en un cambio posterior.
-- Los specs viejos pasan a issues (lo hace otro cambio).
+- Los specs viejos quedaron archivados en un issue de su repo cada uno, con la etiqueta `archivo-speckit`: el spec entero, los demás archivos en comentarios y la lista «Escenarios a cubrir con tests». En el repo queda solo el spec.md de cada uno, con un enlace a su issue; cómo se termina uno lo dice el skill `testing`.
 
 ## Motivo
 
@@ -28,7 +28,5 @@ Lo que dio el dueño del producto:
 
 ## Consecuencias
 
-<!-- check-docs ignore: plan.md, tasks.md (files this ADR says are no longer kept) -->
-
-- Ya no se guardan `plan.md`, `tasks.md` ni specs nuevos en el repo: lo que la API hace lo dicen sus pruebas de historia, el porqué los ADRs y la historia los issues.
+- Ya no se guardan planes, listas de tareas ni specs nuevos en el repo: lo que la API hace lo dicen sus pruebas de historia, el porqué los ADRs y la historia los issues.
 - Las skills de comando de Matt (`/grill-me`, `/to-spec`, `/to-tickets`, `/implement`) solo corren cuando alguien las escribe; Claude recomienda el flujo antes de empezar.
