@@ -98,7 +98,7 @@ Los mismos del CI, que corre las etapas en este orden y se detiene en la primera
 
 ```sh
 ./mvnw test -Dtest=FooTests                                        # una clase
-./mvnw verify -Dtest='!*IntegrationTests,!*SmokeTests'             # 1: unit y component, formato y JaCoCo (sin base de datos)
+./mvnw verify -Dtest='!*IntegrationTests*,!*SmokeTests*'             # 1: unit y component, formato y JaCoCo (sin base de datos)
 ./mvnw test -Dtest='*IntegrationTests' -Djacoco.skip=true          # 2: integración (Postgres)
 ./mvnw test -Dtest='*SmokeTests' -Djacoco.skip=true                # 3: smoke
 ./mvnw verify                                                      # todo junto, antes de abrir el PR

@@ -20,6 +20,8 @@ jobs:
   #   1. *Tests: unit and component (@WebMvcTest), no database, with spotless and the JaCoCo floor
   #   2. *IntegrationTests: the full context against Postgres
   #   3. *SmokeTests: the application starts on a real port and answers
+  # A @Nested class is named Outer$Inner, which `!*IntegrationTests` does not exclude: hence the
+  # trailing * in the patterns of stage 1.
   # A pull request that only changes docs (*.md, docs/) skips the three stages
   # (scripts/only-docs-changed.sh); a skipped job counts as passed for a required check. The
   # language, commit and security checks still run. A push to main always runs everything, so
@@ -57,7 +59,7 @@ jobs:
           java-version-file: .java-version
           cache: maven
       - name: build, unit and component tests, spotless:check, jacoco:check
-        run: ./mvnw -B -ntp verify -Dtest='!*IntegrationTests,!*SmokeTests'
+        run: ./mvnw -B -ntp verify -Dtest='!*IntegrationTests*,!*SmokeTests*'
       - uses: actions/upload-artifact@v7
         if: always()
         with:
