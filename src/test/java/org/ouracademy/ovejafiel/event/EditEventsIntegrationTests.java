@@ -27,9 +27,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * Editing events end to end over the real schema (see {@code specs/013-edit-events}): the data of
- * an event, the three options on a series, what is kept when the rule changes, and the email to
- * whoever signed up for an occurrence that moved.
+ * Editing events end to end over the real schema (see #127): the data of an event, the three
+ * options on a series, what is kept when the rule changes, and the email to whoever signed up for
+ * an occurrence that moved.
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)

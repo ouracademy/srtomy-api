@@ -44,7 +44,7 @@ locals {
     "resend-api-key"       = var.resend_api_key
     "attendance-qr-secret" = random_password.attendance_qr_secret.result
 
-    # WhatsApp (specs 014 to 016).
+    # WhatsApp (issues ouracademy/srtomy-api#128 to #130).
     "kapso-api-key"           = var.kapso_api_key
     "kapso-webhook-secret"    = var.kapso_webhook_secret
     "whatsapp-delegation-key" = tls_private_key.whatsapp_delegation.private_key_pem_pkcs8

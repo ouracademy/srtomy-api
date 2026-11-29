@@ -1,3 +1,5 @@
+> Archivo y plan: ouracademy/srtomy-api#128
+
 # Feature Specification: Conectar el WhatsApp de la iglesia y enviar avisos
 
 **Feature Branch**: `ccr-fa8547e4-608mjk`

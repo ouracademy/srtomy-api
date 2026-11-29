@@ -1,3 +1,5 @@
+> Archivo y plan: ouracademy/srtomy-api#127
+
 # Feature Specification: Editar eventos y cursos
 
 **Feature Branch**: `edit-events`

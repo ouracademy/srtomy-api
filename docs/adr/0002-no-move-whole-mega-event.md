@@ -1,7 +1,7 @@
 # 0002. No mover todo un mega evento con sus sub-eventos
 
 - **Estado:** Aceptada (decidida por el dueño del producto, 7 nov 2026).
-- **Antes:** ítem 41 de la deuda técnica; también «P2» y la pregunta 4 de `specs/012-composite-events/pendientes.md`.
+- **Antes:** ítem 41 de la deuda técnica; también «P2» y la pregunta 4 de los pendientes de la spec 012 (ouracademy/srtomy-api#125).
 
 ## Contexto
 

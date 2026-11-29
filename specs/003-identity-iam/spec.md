@@ -1,3 +1,5 @@
+> Archivo y plan: ouracademy/srtomy-api#117
+
 # Feature Specification: Identidad de usuario e IAM jerárquico
 
 **Feature Branch**: `claude/app-flow-redesign-nq6j60`

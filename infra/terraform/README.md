@@ -57,7 +57,7 @@ export NEON_API_KEY="..."
 export TF_VAR_resend_api_key="re_..."   # Resend API key (invitation and sharing emails)
 ```
 
-**WhatsApp** (specs `014` to `016`; the agent is the repo `ouracademy/srtomy-agent`). Export these too, never commit them:
+**WhatsApp** (issues #128 to #130; the agent is the repo `ouracademy/srtomy-agent`). Export these too, never commit them:
 
 ```sh
 export TF_VAR_kapso_api_key="..."                  # Kapso: Integrations > API keys

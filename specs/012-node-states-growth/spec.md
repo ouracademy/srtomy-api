@@ -1,3 +1,5 @@
+> Archivo y plan: ouracademy/srtomy-api#126
+
 # Feature Specification: Estado por nodo, personas en grupos y crecimiento
 
 **Feature Branch**: `claude/person-registration-flow-redesign-cyonkh`

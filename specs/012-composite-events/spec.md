@@ -1,3 +1,5 @@
+> Archivo y plan: ouracademy/srtomy-api#125
+
 # Feature Specification: Eventos compuestos (mega evento con sub-eventos y cursos)
 
 **Feature Branch**: `ccr-5c538956-covxf8`

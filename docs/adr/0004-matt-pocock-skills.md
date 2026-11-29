@@ -4,7 +4,7 @@
 
 ## Contexto
 
-Las funcionalidades se escribían con spec-kit (`specs/NNN-*/` con spec, plan y tareas, una constitución y los skills `speckit-*`), y el plugin de addy (`addyosmani/agent-skills`) aportaba el resto de las skills. Los tres repos (srtomy-ui, srtomy-api y srtomy-agent) seguían ese flujo.
+Las funcionalidades se escribían con spec-kit (por cada funcionalidad, una carpeta con su spec, su plan y sus tareas, más una constitución y los skills `speckit-*`), y el plugin de addy (`addyosmani/agent-skills`) aportaba el resto de las skills. Los tres repos (srtomy-ui, srtomy-api y srtomy-agent) seguían ese flujo.
 
 ## Decisión
 
@@ -14,7 +14,7 @@ Dejamos spec-kit y addy por el stack de Matt Pocock (el plugin `mattpocock-skill
 - El flujo de cada tipo de cambio está en `AGENTS.md` («How we work»).
 - La constitución se repartió: sus reglas están en `AGENTS.md` y su principio de pruebas en el skill `testing` (antes `test-pyramid`).
 - Una clase de prueba que cubre criterios de aceptación llevará `@Story(value = "Módulo › Funcionalidad", issue = 123)` (ver el skill `testing`); se implementa en un cambio posterior.
-- Los specs viejos pasan a issues (lo hace otro cambio).
+- Los specs viejos quedaron archivados en issues de GitHub con la etiqueta `archivo-speckit`, y sus escenarios los irán cubriendo las pruebas.
 
 ## Motivo
 
@@ -28,5 +28,5 @@ Lo que dio el dueño del producto:
 
 ## Consecuencias
 
-- Ya no se guardan `plan.md`, `tasks.md` ni specs nuevos en el repo: lo que la API hace lo dicen sus pruebas de historia, el porqué los ADRs y la historia los issues.
+- Lo que la API hace lo dicen sus pruebas de historia, el porqué los ADRs y la historia los issues.
 - Las skills de comando de Matt (`/grill-me`, `/to-spec`, `/to-tickets`, `/implement`) solo corren cuando alguien las escribe; Claude recomienda el flujo antes de empezar.

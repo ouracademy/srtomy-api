@@ -52,12 +52,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The rules are in {@code specs/013-edit-events/spec.md}. In short: a one-off event is edited in
- * place; in a series, {@code THIS_EVENT} edits one occurrence and takes it out of the series, and
- * {@code THIS_AND_THE_FOLLOWING_EVENTS}/{@code ALL_EVENTS} either edit the occurrences in place
- * (nothing about the days changed) or regenerate them (the rule, the zone or the day changed),
- * keeping the occurrences that are past or have sign-ups or attendance. Whoever signed up for an
- * occurrence whose time changed gets an email, through the outbox in this same transaction.
+ * The rules are in ouracademy/srtomy-api#127. In short: a one-off event is edited in place; in a
+ * series, {@code THIS_EVENT} edits one occurrence and takes it out of the series, and {@code
+ * THIS_AND_THE_FOLLOWING_EVENTS}/{@code ALL_EVENTS} either edit the occurrences in place (nothing
+ * about the days changed) or regenerate them (the rule, the zone or the day changed), keeping the
+ * occurrences that are past or have sign-ups or attendance. Whoever signed up for an occurrence
+ * whose time changed gets an email, through the outbox in this same transaction.
  */
 @Service
 @RequiredArgsConstructor
@@ -175,8 +175,8 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
   }
 
   /**
-   * Composite events (spec 012): a sub-event stays inside the dates of its mega event, and a mega
-   * event cannot be edited leaving a sub-event out. How a sub-event is entered is set here too.
+   * Composite events (#125): a sub-event stays inside the dates of its mega event, and a mega event
+   * cannot be edited leaving a sub-event out. How a sub-event is entered is set here too.
    */
   private void validateSchedule(Event event, Edit edit) {
     if (event.isChild()) {

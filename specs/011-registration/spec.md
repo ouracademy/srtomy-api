@@ -1,3 +1,5 @@
+> Archivo y plan: ouracademy/srtomy-api#124
+
 # Feature Specification: Inscripción a eventos y cursos
 
 **Feature Branch**: `claude/tender-ritchie-fu1afp`
