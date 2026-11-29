@@ -1,3 +1,5 @@
+> Archivo y plan: ouracademy/srtomy-api#129
+
 # Feature Specification: Quién escribe por WhatsApp
 
 **Feature Branch**: `ccr-fa8547e4-608mjk`

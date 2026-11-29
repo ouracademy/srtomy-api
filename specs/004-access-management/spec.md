@@ -1,3 +1,5 @@
+> Archivo y plan: ouracademy/srtomy-api#118
+
 # Feature Specification: Gestión de accesos y roles personalizados
 
 **Feature Branch**: `claude/004-access-management`

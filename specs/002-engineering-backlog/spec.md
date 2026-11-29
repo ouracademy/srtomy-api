@@ -1,3 +1,5 @@
+> Archivo y plan: ouracademy/srtomy-api#116
+
 # Feature Specification: Engineering Hardening Backlog
 
 **Feature Branch**: `002-engineering-backlog`
@@ -22,7 +24,7 @@ settled on Cloud Run).
 
 ## Scope
 
-See `plan.md` in this directory for the technical breakdown, current state of each item,
+See its `plan.md`, archived in ouracademy/srtomy-api#116, for the technical breakdown, current state of each item,
 and recommended order. This spec intentionally covers multiple unrelated small efforts
 (not one coherent user-facing feature) because they were identified together during the
 same audit — each is still delivered as its own small PR per the repo's commit/PR

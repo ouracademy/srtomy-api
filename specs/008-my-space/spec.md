@@ -1,3 +1,5 @@
+> Archivo y plan: ouracademy/srtomy-api#122
+
 # Feature Specification: Mi espacio y el nivel Miembro
 
 **Feature Branch**: `claude/008-my-space`

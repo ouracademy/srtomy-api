@@ -1,3 +1,5 @@
+> Archivo y plan: ouracademy/srtomy-api#130
+
 # Feature Specification: Vincular el WhatsApp a la cuenta
 
 **Feature Branch**: `ccr-fa8547e4-608mjk`
