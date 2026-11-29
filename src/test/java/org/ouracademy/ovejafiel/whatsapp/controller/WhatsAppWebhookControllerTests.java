@@ -9,10 +9,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.whatsapp.command.confirm_connection.ConfirmConnectionCommand;
 import org.ouracademy.ovejafiel.whatsapp.command.confirm_connection.ConfirmConnectionCommandHandler;
@@ -35,6 +37,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
 @TestPropertySource(properties = "kapso.webhook-secret=s3cret")
+@Story(value = "WhatsApp › Conexión y avisos", issue = 128)
 class WhatsAppWebhookControllerTests {
 
   private static final String URI = "/v1/webhooks/whatsapp";
@@ -63,6 +66,7 @@ class WhatsAppWebhookControllerTests {
   }
 
   @Test
+  @DisplayName("un aviso de conexión firmado confirma la conexión sin token de Auth0")
   void aSignedConnectionEventConfirmsTheConnectionWithoutAnAuth0Token() {
     assertThat(post(CONNECTED, sign(CONNECTED), "whatsapp.phone_number.created")).hasStatusOk();
 
@@ -71,6 +75,7 @@ class WhatsAppWebhookControllerTests {
   }
 
   @Test
+  @DisplayName("una firma mala o que falta se rechaza antes de leer nada")
   void aWrongOrMissingSignatureIsRefusedBeforeAnythingIsRead() {
     assertThat(post(CONNECTED, "deadbeef", "whatsapp.phone_number.created")).hasStatus(401);
     assertThat(post(CONNECTED, null, "whatsapp.phone_number.created")).hasStatus(401);
@@ -78,18 +83,21 @@ class WhatsAppWebhookControllerTests {
   }
 
   @Test
+  @DisplayName("una firma de otro contenido se rechaza")
   void aSignatureOfAnotherBodyIsRefused() {
     assertThat(post(CONNECTED, sign("{}"), "whatsapp.phone_number.created")).hasStatus(401);
     verifyNoInteractions(confirmConnectionCommandHandler);
   }
 
   @Test
+  @DisplayName("los avisos que no usamos se reciben y se ignoran")
   void eventsWeDoNotUseAreAcknowledgedAndIgnored() {
     assertThat(post(CONNECTED, sign(CONNECTED), "whatsapp.message.sent")).hasStatusOk();
     verifyNoInteractions(confirmConnectionCommandHandler);
   }
 
   @Test
+  @DisplayName("un aviso de conexión sin ids se rechaza")
   void aConnectionEventWithoutIdsIsABadRequest() {
     var body = "{\"project\":{\"id\":\"p\"}}";
 
@@ -104,6 +112,8 @@ class WhatsAppWebhookControllerTests {
       "{\"id\":\"wae_2\",\"phone_numbers\":[{\"id\":\"123\"},{\"id\":\"456\"}]}";
 
   @Test
+  @DisplayName(
+      "un número borrado, dado de baja o desconectado se marca como perdido, con su motivo")
   void aNumberThatIsDeletedOffboardedOrDisconnectedIsMarkedAsLostWithItsReason() {
     assertThat(post(NUMBER_EVENT, sign(NUMBER_EVENT), "whatsapp.phone_number.deleted"))
         .hasStatusOk();
@@ -123,6 +133,7 @@ class WhatsAppWebhookControllerTests {
   }
 
   @Test
+  @DisplayName("un número reconectado vuelve")
   void aReconnectedNumberIsRestored() {
     assertThat(post(NUMBER_EVENT, sign(NUMBER_EVENT), "whatsapp.phone_number.reconnected"))
         .hasStatusOk();
@@ -132,6 +143,7 @@ class WhatsAppWebhookControllerTests {
   }
 
   @Test
+  @DisplayName("una cuenta desactivada pierde todos sus números, y una reactivada los recupera")
   void aDisabledAccountLosesAllItsNumbersAndAReinstatedOneGetsThemBack() {
     assertThat(post(ACCOUNT_EVENT, sign(ACCOUNT_EVENT), "whatsapp.account.disabled")).hasStatusOk();
     assertThat(post(ACCOUNT_EVENT, sign(ACCOUNT_EVENT), "whatsapp.account.reinstated"))
@@ -146,6 +158,7 @@ class WhatsAppWebhookControllerTests {
   }
 
   @Test
+  @DisplayName("el nombre del aviso puede venir en el contenido de la versión 2")
   void theEventNameCanComeInTheBodyOfAV2Payload() {
     var body = "{\"event\":\"whatsapp.phone_number.deleted\",\"phone_number_id\":\"123\"}";
 
@@ -158,6 +171,7 @@ class WhatsAppWebhookControllerTests {
   }
 
   @Test
+  @DisplayName("un aviso de ciclo de vida sin números se rechaza, y uno con firma mala también")
   void aLifecycleEventWithoutNumbersIsABadRequestAndOneWithAWrongSignatureIsRefused() {
     var empty = "{\"project\":{\"id\":\"p\"}}";
 
@@ -167,6 +181,7 @@ class WhatsAppWebhookControllerTests {
   }
 
   @Test
+  @DisplayName("las restricciones solo se registran, porque el número sigue funcionando")
   void restrictionsAreOnlyLoggedBecauseTheNumberStillWorks() {
     assertThat(post(ACCOUNT_EVENT, sign(ACCOUNT_EVENT), "whatsapp.account.restricted"))
         .hasStatusOk();
@@ -175,6 +190,7 @@ class WhatsAppWebhookControllerTests {
   }
 
   @Test
+  @DisplayName("una firma rechazada deja un registro que dice por qué, sin la firma")
   void aRefusedSignatureLeavesALogThatSaysWhyWithoutTheSignature(CapturedOutput output) {
     assertThat(post(CONNECTED, "deadbeefcafe", "whatsapp.phone_number.created")).hasStatus(401);
 
@@ -186,6 +202,7 @@ class WhatsAppWebhookControllerTests {
   }
 
   @Test
+  @DisplayName("un aviso atendido deja un registro con su nombre y su clave")
   void aHandledEventLeavesALogWithItsNameAndKey(CapturedOutput output) {
     assertThat(post(CONNECTED, sign(CONNECTED), "whatsapp.phone_number.created")).hasStatusOk();
     assertThat(post(CONNECTED, sign(CONNECTED), "whatsapp.message.sent")).hasStatusOk();

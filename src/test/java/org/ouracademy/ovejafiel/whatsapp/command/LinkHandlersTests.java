@@ -11,12 +11,14 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.organization.query.FindOrganizationResult;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
 import org.ouracademy.ovejafiel.organization.query.find_organization_by_id.FindOrganizationByIdQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.ouracademy.ovejafiel.user.query.UserResult;
@@ -39,6 +41,7 @@ import org.ouracademy.ovejafiel.whatsapp.repository.WhatsAppConnectionRepository
 import org.ouracademy.ovejafiel.whatsapp.repository.WhatsAppLinkRepository;
 
 /** Proving that a number is the person's: asking for the code, sending it, and undoing it. */
+@Story(value = "WhatsApp › Vincular la cuenta", issue = 130)
 class LinkHandlersTests {
 
   PartyId church = PartyId.generate();
@@ -93,6 +96,7 @@ class LinkHandlersTests {
   }
 
   @Test
+  @DisplayName("una persona de la iglesia recibe un código y solo se guarda su hash")
   void aPersonOfTheChurchGetsACodeAndOnlyItsHashIsKept() {
     signedIn();
     connected();
@@ -114,6 +118,7 @@ class LinkHandlersTests {
   }
 
   @Test
+  @DisplayName("alguien sin persona en la iglesia no recibe código")
   void someoneWithoutAPersonInTheChurchGetsNoCode() {
     signedIn();
     connected();
@@ -126,6 +131,7 @@ class LinkHandlersTests {
   }
 
   @Test
+  @DisplayName("una iglesia sin WhatsApp no da código")
   void aChurchWithoutWhatsappGivesNoCode() {
     signedIn();
     when(connections.findById(church)).thenReturn(Optional.empty());
@@ -169,6 +175,7 @@ class LinkHandlersTests {
   }
 
   @Test
+  @DisplayName("el código correcto desde un número lo prueba y se gasta")
   void theRightCodeFromANumberProvesItAndIsUsedUp() {
     connected();
     churchIsFound();
@@ -186,6 +193,7 @@ class LinkHandlersTests {
   }
 
   @Test
+  @DisplayName("un código equivocado o vencido se rechaza y se cuenta")
   void aWrongOrExpiredCodeIsRefusedAndCounted() {
     connected();
     when(links.findValidCode(any(), any(), any())).thenReturn(Optional.empty());
@@ -198,6 +206,7 @@ class LinkHandlersTests {
   }
 
   @Test
+  @DisplayName("algo que ni siquiera es un código se cuenta sin buscarlo")
   void somethingThatIsNotEvenACodeIsCountedWithoutLookingItUp() {
     connected();
 
@@ -209,6 +218,7 @@ class LinkHandlersTests {
   }
 
   @Test
+  @DisplayName("después de demasiados intentos fallidos, incluso el código correcto se rechaza")
   void afterTooManyWrongTriesEvenTheRightCodeIsRefused() {
     connected();
     when(links.countFailuresSince(eq("51999111222"), any())).thenReturn(5);
@@ -223,6 +233,7 @@ class LinkHandlersTests {
   }
 
   @Test
+  @DisplayName("un número que no es de una iglesia conectada no vincula nada")
   void aNumberThatIsNotAConnectedChurchLinksNothing() {
     when(connections.findByPhoneNumberId("pn-x")).thenReturn(Optional.empty());
 
@@ -243,6 +254,7 @@ class LinkHandlersTests {
   }
 
   @Test
+  @DisplayName("desvincular quita la prueba de esa cuenta solamente")
   void unlinkingRemovesTheProofOfThatAccountOnly() {
     signedIn();
     when(links.deleteIdentity(user.value(), church.value())).thenReturn(true);
@@ -259,6 +271,7 @@ class LinkHandlersTests {
   }
 
   @Test
+  @DisplayName("el vínculo se muestra con el número oculto")
   void theLinkIsShownWithTheNumberMasked() {
     signedIn();
     var verified = LocalDateTime.now();
@@ -276,6 +289,7 @@ class LinkHandlersTests {
   }
 
   @Test
+  @DisplayName("sin vínculo lo dice")
   void withoutALinkItSaysSo() {
     signedIn();
     when(links.findIdentity(any(), any())).thenReturn(Optional.empty());

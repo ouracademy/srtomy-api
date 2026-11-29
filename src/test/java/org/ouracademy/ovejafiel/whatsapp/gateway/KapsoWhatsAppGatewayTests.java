@@ -12,12 +12,15 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.outbox.PermanentDeliveryException;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.whatsapp.domain.ConnectionMode;
 import org.ouracademy.ovejafiel.whatsapp.domain.WhatsAppTemplate;
 
 /** Against a local server that plays Kapso: what is sent and how its answers are read. */
+@Story(value = "WhatsApp › Conexión y avisos", issue = 128)
 class KapsoWhatsAppGatewayTests {
 
   record Call(String method, String path, String apiKey, String body) {}
@@ -64,6 +67,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("crea el cliente en el proveedor con nuestro id como id externo")
   void createsTheCustomerWithOurIdAsExternalId() {
     answer = "{\"data\":{\"id\":\"cus-9\",\"name\":\"Iglesia\"}}";
 
@@ -79,6 +83,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("crea un enlace en español, en el modo elegido y pagado por la iglesia")
   void createsASpanishLinkInTheChosenModePaidByTheChurch() {
     answer =
         "{\"data\":{\"id\":\"l1\",\"url\":\"https://setup.kapso.ai/s/abc\","
@@ -106,6 +111,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("envía la plantilla con sus variables y devuelve el id del mensaje")
   void sendsTheTemplateWithItsVariablesAndReturnsTheMessageId() {
     answer = "{\"messaging_product\":\"whatsapp\",\"messages\":[{\"id\":\"wamid.77\"}]}";
 
@@ -127,6 +133,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("lee el número que ven las personas y la cuenta de empresa de un número conectado")
   void readsTheNumberPeopleSeeAndTheBusinessAccountOfAConnectedNumber() {
     answer =
         "{\"data\":{\"display_phone_number\":\"+51 999 888 777\","
@@ -141,6 +148,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("los datos también pueden venir arriba de la respuesta")
   void theFieldsMayAlsoComeAtTheTopOfTheAnswer() {
     answer = "{\"display_phone_number\":\"+57 300\",\"business_account_id\":\"w\"}";
 
@@ -148,6 +156,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("envía la plantilla a Meta como utilidad, en español, con un ejemplo por variable")
   void submitsTheTemplateToMetaAsUtilityInSpanishWithAnExamplePerVariable() {
     answer = "{\"id\":\"123\",\"status\":\"PENDING\"}";
 
@@ -168,6 +177,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("una plantilla que Meta rechaza es un error permanente")
   void aTemplateMetaRefusesRaisesAPermanentError() {
     status = 400;
     answer = "{\"error\":\"template already exists\"}";
@@ -178,6 +188,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("un mensaje sin id en la respuesta no devuelve id")
   void aMessageWithoutIdInTheAnswerReturnsNull() {
     answer = "{}";
 
@@ -185,6 +196,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("un rechazo del pedido es permanente")
   void aRefusalOfTheRequestIsPermanent() {
     status = 422;
     answer = "{\"error\":\"recipient not on whatsapp\"}";
@@ -195,6 +207,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("un límite de pedidos o un error del servidor merecen otro intento")
   void rateLimitsAndServerErrorsAreWorthAnotherTry() {
     status = 429;
     assertThatThrownBy(() -> gateway.sendTemplate("pn", "519", "welcome", "es", List.of("a", "b")))
@@ -206,6 +219,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("crea el webhook de mensajes del número con nuestro secreto")
   void makesTheWebhookOfMessagesOfTheNumberWithOurSecret() {
     answer = "{\"data\":[]}";
 
@@ -227,6 +241,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("no crea un segundo webhook si el número ya lo tiene")
   void doesNotMakeASecondWebhookWhenTheNumberAlreadyHasIt() {
     answer = "{\"data\":[{\"id\":\"w1\",\"url\":\"https://agent.example/webhooks/kapso\"}]}";
 
@@ -239,6 +254,7 @@ class KapsoWhatsAppGatewayTests {
   private static final String TAKEN = "{\"error\":\"External customer has already been taken\"}";
 
   @Test
+  @DisplayName("reutiliza el cliente que el proveedor ya tiene para la iglesia")
   void reusesTheCustomerThatKapsoAlreadyHasForTheChurch() {
     script.add(new String[] {"422", TAKEN});
     script.add(
@@ -257,6 +273,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("busca el cliente existente en todas las páginas")
   void looksForTheExistingCustomerInEveryPage() {
     script.add(new String[] {"422", TAKEN});
     script.add(
@@ -276,6 +293,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("falla si no encuentra el cliente o el rechazo es otro")
   void failsWhenTheCustomerCannotBeFoundOrTheRefusalIsAnotherOne() {
     script.add(new String[] {"422", TAKEN});
     script.add(new String[] {"200", "{\"data\":[],\"meta\":{\"page\":1,\"total_pages\":1}}"});
@@ -290,6 +308,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("quita el número del proyecto")
   void removesTheNumberFromTheProject() {
     status = 204;
     answer = "";
@@ -303,6 +322,7 @@ class KapsoWhatsAppGatewayTests {
   }
 
   @Test
+  @DisplayName("un número que el proveedor ya no tiene no es un error")
   void aNumberKapsoNoLongerHasIsNotAnError() {
     status = 404;
     answer = "{\"error\":\"not found\"}";

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Instant;
 import java.util.NoSuchElementException;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQuery;
@@ -15,6 +16,7 @@ import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.whatsapp.command.disconnect.DisconnectCommand;
 import org.ouracademy.ovejafiel.whatsapp.command.disconnect.DisconnectCommandHandler;
@@ -43,6 +45,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(WhatsAppController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
+@Story(value = "WhatsApp › Conexión y avisos", issue = 128)
 class WhatsAppControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -63,6 +66,7 @@ class WhatsAppControllerTests {
   }
 
   @Test
+  @DisplayName("pedir el enlace pide permiso de editar el nodo y devuelve la dirección")
   void requestingTheLinkNeedsOrgUpdateAndReturnsTheUrl() {
     var expires = Instant.parse("2026-12-01T10:00:00Z");
     given(requestSetupLinkCommandHandler.handle(any()))
@@ -86,6 +90,7 @@ class WhatsAppControllerTests {
   }
 
   @Test
+  @DisplayName("enviar las plantillas pide permiso de editar el nodo e informa cada una")
   void submittingTheTemplatesNeedsOrgUpdateAndReportsEachOne() {
     given(provisionTemplatesCommandHandler.handle(any()))
         .willReturn(
@@ -106,6 +111,7 @@ class WhatsAppControllerTests {
   }
 
   @Test
+  @DisplayName("un modo que falta o no existe se rechaza")
   void aMissingOrUnknownModeIsRejected() {
     for (var content : new String[] {"{}", "{\"mode\":\"OTHER\"}"}) {
       assertThat(
@@ -120,6 +126,7 @@ class WhatsAppControllerTests {
   }
 
   @Test
+  @DisplayName("sin el permiso no pasa nada")
   void withoutThePermissionNothingHappens() {
     given(authorizeQueryHandler.handle(any())).willThrow(new AccessDeniedException("no"));
 
@@ -141,11 +148,13 @@ class WhatsAppControllerTests {
   }
 
   @Test
+  @DisplayName("todo pide un usuario con sesión")
   void everythingNeedsASignedInUser() {
     assertThat(mvc.get().uri(uri)).hasStatus(401);
   }
 
   @Test
+  @DisplayName("muestra el estado de la conexión")
   void showsTheStateOfTheConnection() {
     given(getConnectionQueryHandler.handle(any()))
         .willReturn(
@@ -168,6 +177,7 @@ class WhatsAppControllerTests {
   }
 
   @Test
+  @DisplayName("desconectar responde sin contenido")
   void disconnectingAnswersNoContent() {
     given(disconnectCommandHandler.handle(any())).willReturn(new DisconnectResult(true));
 
@@ -177,6 +187,7 @@ class WhatsAppControllerTests {
   }
 
   @Test
+  @DisplayName("una iglesia sin WhatsApp no se puede desconectar")
   void aChurchWithoutWhatsappCannotBeDisconnected() {
     given(disconnectCommandHandler.handle(any())).willThrow(new NoSuchElementException("none"));
 
@@ -184,6 +195,7 @@ class WhatsAppControllerTests {
   }
 
   @Test
+  @DisplayName("el asistente se puede pausar y reanudar")
   void theAssistantCanBePausedAndResumed() {
     var json = MediaType.APPLICATION_JSON;
 
@@ -207,6 +219,7 @@ class WhatsAppControllerTests {
   }
 
   @Test
+  @DisplayName("pausar pide la marca, el permiso y una iglesia conectada")
   void pausingNeedsTheFlagThePermissionAndAConnectedChurch() {
     var json = MediaType.APPLICATION_JSON;
     assertThat(

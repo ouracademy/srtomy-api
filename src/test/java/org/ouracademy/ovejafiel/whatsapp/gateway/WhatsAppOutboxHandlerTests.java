@@ -12,15 +12,18 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.outbox.PermanentDeliveryException;
 import org.ouracademy.ovejafiel.outbox.domain.OutboxChannel;
 import org.ouracademy.ovejafiel.outbox.domain.OutboxMessageId;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.whatsapp.domain.ConnectionMode;
 import org.ouracademy.ovejafiel.whatsapp.domain.WhatsAppConnection;
 import org.ouracademy.ovejafiel.whatsapp.repository.WhatsAppConnectionRepository;
 
+@Story(value = "WhatsApp › Conexión y avisos", issue = 128)
 class WhatsAppOutboxHandlerTests {
 
   private final UUID churchId = UUID.randomUUID();
@@ -46,11 +49,13 @@ class WhatsAppOutboxHandlerTests {
   }
 
   @Test
+  @DisplayName("atiende el canal de WhatsApp")
   void handlesTheWhatsappChannel() {
     assertThat(handler.channel()).isEqualTo(OutboxChannel.WHATSAPP);
   }
 
   @Test
+  @DisplayName("envía la plantilla desde el número de la iglesia a los dígitos de quien la recibe")
   void sendsTheTemplateFromTheChurchNumberToTheDigitsOfTheRecipient() {
     connected();
     when(gateway.sendTemplate(any(), any(), any(), any(), any())).thenReturn("wamid.1");
@@ -67,6 +72,7 @@ class WhatsAppOutboxHandlerTests {
   }
 
   @Test
+  @DisplayName("se rinde si la iglesia no tiene conexión")
   void givesUpWhenTheChurchHasNoConnection() {
     when(connections.findById(new PartyId(churchId))).thenReturn(Optional.empty());
 
@@ -79,6 +85,7 @@ class WhatsAppOutboxHandlerTests {
   }
 
   @Test
+  @DisplayName("se rinde si la conexión se cortó")
   void givesUpWhenTheConnectionWasCutOff() {
     var connection =
         new WhatsAppConnection(new PartyId(churchId), "cus-1", ConnectionMode.DEDICATED);
@@ -95,6 +102,7 @@ class WhatsAppOutboxHandlerTests {
   }
 
   @Test
+  @DisplayName("se rinde si las variables están mal")
   void givesUpOnWrongVariables() {
     connected();
 
@@ -106,6 +114,7 @@ class WhatsAppOutboxHandlerTests {
   }
 
   @Test
+  @DisplayName("se rinde si no puede leer el aviso")
   void givesUpOnUnreadablePayloads() {
     assertThatThrownBy(() -> handler.deliver(OutboxMessageId.generate(), "51999", "not json"))
         .isInstanceOf(PermanentDeliveryException.class);
@@ -117,6 +126,7 @@ class WhatsAppOutboxHandlerTests {
   }
 
   @Test
+  @DisplayName("una falla pasajera del proveedor no es permanente")
   void aTransientFailureOfTheProviderIsNotPermanent() {
     connected();
     when(gateway.sendTemplate(any(), any(), any(), any(), any()))
