@@ -6,12 +6,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.notification.SentEmails;
 import org.ouracademy.ovejafiel.notification.TestEmailConfig;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommand;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommandHandler;
@@ -34,6 +36,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, TestEmailConfig.class})
+@Story(value = "Eventos › Compartir", issue = 121)
 class SharingIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -84,6 +87,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("un evento nuevo nace restringido, con un enlace que no se adivina")
   void aNewEventIsRestrictedWithAnUnguessableLink() {
     var sharing = json(alice, "/events/" + eventId + "/sharing");
 
@@ -97,6 +101,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("solo quien gestiona el evento ve y cambia con quién se comparte")
   void onlyWhoManagesTheEventSeesAndChangesItsSharing() {
     holdAccess(bob, group, PredefinedRoles.COLLABORATOR.value());
 
@@ -122,6 +127,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("compartir con un correo da acceso a quien lo tiene verificado")
   void sharingWithAnEmailGivesAccessToWhoseVerifiedEmailItIs() {
     assertThat(status(carol, HttpMethod.GET, "/events/" + eventId)).isEqualTo(403);
 
@@ -154,6 +160,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("compartir no vale para un correo sin verificar")
   void aShareDoesNotApplyToAnUnverifiedEmail() {
     body(
         alice,
@@ -165,6 +172,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("compartir de nuevo cambia el rol en vez de duplicarlo")
   void sharingAgainChangesTheRoleInsteadOfDuplicating() {
     for (var role : new String[] {"VIEWER", "EDITOR"}) {
       body(
@@ -180,6 +188,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("un evento compartido conmigo sale en mi lista")
   void anEventSharedWithMeShowsUpInMyList() {
     body(
         alice,
@@ -200,6 +209,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("el acceso general «la iglesia» abre el evento a quien es de la iglesia")
   void generalAccessChurchOpensTheEventToWhoBelongsToTheChurch() {
     var other = createGroup("Otro");
     holdAccess(bob, other, PredefinedRoles.MEMBER.value());
@@ -217,6 +227,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("el acceso general «cualquiera» abre la página pública sin sesión")
   void generalAccessAnyoneOpensThePublicPageWithoutASession() {
     var slug = json(alice, "/events/" + eventId + "/sharing").get("slug").asText();
     client.get().uri("/public/events/" + slug).exchange().expectStatus().isNotFound();
@@ -234,6 +245,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("la inscripción es aparte de compartir y cualquier evento puede tenerla")
   void registrationIsSeparateFromSharingAndAnyEventCanHaveIt() {
     holdAccess(bob, group, PredefinedRoles.COLLABORATOR.value());
 
@@ -255,6 +267,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("cada acción sobre la inscripción tiene su propio permiso")
   void eachThingYouDoWithTheRegistrationHasItsOwnPermission() {
     openRegistration(courseId, 5);
     var slug = json(alice, "/events/" + courseId + "/sharing").get("slug").asText();
@@ -285,6 +298,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("una inscripción pide al menos un ticket, con nombres distintos")
   void aRegistrationNeedsAtLeastOneTicketAndDistinctNames() {
     var path = "/events/" + eventId + "/registration";
     assertThat(status(alice, HttpMethod.PUT, path, "{\"requiresAccount\":false,\"tickets\":[]}"))
@@ -300,6 +314,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("cualquiera se inscribe con el enlace eligiendo un ticket")
   void anyoneSignsUpThroughTheLinkWithATicket() {
     var slug = json(alice, "/events/" + courseId + "/sharing").get("slug").asText();
     setSharing(courseId, "ANYONE_WITH_LINK");
@@ -344,6 +359,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("inscribirse pide un enlace abierto y la inscripción abierta")
   void signingUpNeedsAnOpenLinkAndAnOpenRegistration() {
     var slug = json(alice, "/events/" + courseId + "/sharing").get("slug").asText();
     var ticket = openRegistration(courseId, 5);
@@ -367,6 +383,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("una inscripción que pide cuenta rechaza a quien no inició sesión")
   void aRegistrationThatNeedsAnAccountRefusesAnonymousVisitors() {
     var slug = json(alice, "/events/" + courseId + "/sharing").get("slug").asText();
     setSharing(courseId, "ANYONE_WITH_LINK");
@@ -390,6 +407,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("una inscripción pide ticket, nombre y un correo válido")
   void aSignUpNeedsATicketANameAndAValidEmail() {
     var slug = json(alice, "/events/" + courseId + "/sharing").get("slug").asText();
     setSharing(courseId, "ANYONE_WITH_LINK");
@@ -422,6 +440,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("un enlace de la iglesia solo deja inscribirse a la iglesia")
   void aChurchLinkOnlyLetsTheChurchSignUp() {
     var other = createGroup("Otro");
     holdAccess(bob, other, PredefinedRoles.MEMBER.value());
@@ -454,6 +473,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("un ticket agotado rechaza al siguiente hasta que alguien deja su lugar")
   void aFullTicketRefusesTheNextOneUntilASeatIsGivenUp() {
     var slug = json(alice, "/events/" + courseId + "/sharing").get("slug").asText();
     setSharing(courseId, "ANYONE_WITH_LINK");
@@ -488,6 +508,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("inscripciones al mismo tiempo nunca pasan los lugares")
   void simultaneousSignUpsNeverExceedTheSeats() throws Exception {
     var slug = json(alice, "/events/" + courseId + "/sharing").get("slug").asText();
     setSharing(courseId, "ANYONE_WITH_LINK");
@@ -515,6 +536,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("un ticket con inscritos no se quita: hay que cerrar la inscripción")
   void aTicketWithSignUpsCannotBeRemovedAndTheRegistrationMustBeClosedInstead() {
     var slug = json(alice, "/events/" + courseId + "/sharing").get("slug").asText();
     setSharing(courseId, "ANYONE_WITH_LINK");
@@ -541,6 +563,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("un código de cancelar que no existe no se encuentra")
   void anUnknownCancelCodeIsNotFound() {
     assertThat(
             client
@@ -554,6 +577,7 @@ class SharingIntegrationTests {
   }
 
   @Test
+  @DisplayName("renovar el enlace anula el anterior")
   void renewingTheLinkRevokesTheOldOne() {
     var oldSlug = json(alice, "/events/" + eventId + "/sharing").get("slug").asText();
     setSharing(eventId, "ANYONE_WITH_LINK");

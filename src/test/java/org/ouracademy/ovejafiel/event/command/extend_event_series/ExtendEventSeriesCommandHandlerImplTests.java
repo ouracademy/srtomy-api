@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -21,14 +22,17 @@ import org.ouracademy.ovejafiel.event.repository.EventRepository;
 import org.ouracademy.ovejafiel.event.repository.EventSeriesRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 
 @ExtendWith(MockitoExtension.class)
+@Story(value = "Eventos › Recurrencia", issue = 123)
 class ExtendEventSeriesCommandHandlerImplTests {
 
   @Mock EventSeriesRepository eventSeriesRepository;
   @Mock EventRepository eventRepository;
 
   @Test
+  @DisplayName("crea las ocurrencias que faltan de las series que se acaban pronto")
   void createsTheMissingOccurrencesOfTheSeriesThatRunOutSoon() {
     var series =
         new EventSeries(
@@ -56,6 +60,7 @@ class ExtendEventSeriesCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("no hace nada si ninguna serie necesita más ocurrencias")
   void doesNothingWhenNoSeriesNeedsMoreOccurrences() {
     when(eventSeriesRepository.findByFullyMaterializedFalseAndMaterializedUntilBefore(
             LocalDate.of(2026, 7, 8)))

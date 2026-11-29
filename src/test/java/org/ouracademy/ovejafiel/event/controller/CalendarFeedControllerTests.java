@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.command.ensure_calendar_feed.EnsureCalendarFeedCommand;
 import org.ouracademy.ovejafiel.event.command.ensure_calendar_feed.EnsureCalendarFeedCommandHandler;
@@ -17,6 +18,7 @@ import org.ouracademy.ovejafiel.event.query.get_calendar_feed.GetCalendarFeedQue
 import org.ouracademy.ovejafiel.event.query.get_calendar_feed.GetCalendarFeedResult;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -29,6 +31,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(CalendarFeedController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
+@Story(value = "Eventos › Recurrencia", issue = 123)
 class CalendarFeedControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -43,6 +46,7 @@ class CalendarFeedControllerTests {
   }
 
   @Test
+  @DisplayName("mi calendario devuelve la dirección del usuario con sesión")
   void myFeedReturnsTheAddressOfTheSignedInUser() {
     given(ensureCalendarFeedCommandHandler.handle(any()))
         .willReturn(new EnsureCalendarFeedResult("tok123"));
@@ -56,6 +60,7 @@ class CalendarFeedControllerTests {
   }
 
   @Test
+  @DisplayName("renovar devuelve la dirección nueva")
   void renewReturnsTheNewAddress() {
     given(renewCalendarFeedCommandHandler.handle(any()))
         .willReturn(new RenewCalendarFeedResult("new456"));
@@ -69,11 +74,13 @@ class CalendarFeedControllerTests {
   }
 
   @Test
+  @DisplayName("mi calendario pide sesión")
   void myFeedNeedsASession() {
     assertThat(mvc.get().uri("/v1/me/calendar-feed")).hasStatus(401);
   }
 
   @Test
+  @DisplayName("el calendario se sirve sin sesión, en formato de calendario")
   void theCalendarIsServedWithoutASessionAsTextCalendar() {
     given(getCalendarFeedQueryHandler.handle(any()))
         .willReturn(Optional.of(new GetCalendarFeedResult("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")));
@@ -86,6 +93,7 @@ class CalendarFeedControllerTests {
   }
 
   @Test
+  @DisplayName("una dirección que no existe no se encuentra")
   void anUnknownTokenIsNotFound() {
     given(getCalendarFeedQueryHandler.handle(any())).willReturn(Optional.empty());
 

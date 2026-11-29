@@ -8,9 +8,11 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
@@ -31,6 +33,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
+@Story(value = "Eventos › Recurrencia", issue = 123)
 class RecurringEventsIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -65,6 +68,7 @@ class RecurringEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("una serie semanal se crea con sus ocurrencias y su repetición")
   void aWeeklySeriesIsCreatedWithItsOccurrencesAndTheRecurrence() {
     var start = nextDay(10);
     var firstId = createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
@@ -83,6 +87,7 @@ class RecurringEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("una serie que no termina tiene un año de ocurrencias")
   void aSeriesThatNeverEndsHasAYearOfOccurrences() {
     var start = nextDay(1);
     createEvent("Oración", start, "{\"frequency\":\"DAILY\",\"endType\":\"NEVER\"}");
@@ -93,6 +98,7 @@ class RecurringEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("un evento suelto no tiene repetición")
   void aOneOffEventHasNoRecurrence() {
     var start = nextDay(3);
     createEvent("Retiro", start, null);
@@ -104,6 +110,7 @@ class RecurringEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("una repetición sin la fecha en que termina se rechaza")
   void aRepeatWithoutTheDateItEndsOnIsRejected() {
     var start = nextDay(3);
 
@@ -117,6 +124,7 @@ class RecurringEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("eliminar «este y los siguientes» deja los anteriores y termina la serie")
   void deletingThisAndTheFollowingEventsKeepsTheEarlierOnesAndEndsTheSeries() {
     var start = nextDay(10);
     createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
@@ -132,6 +140,7 @@ class RecurringEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("eliminar «todos los eventos» quita la serie entera")
   void deletingAllEventsRemovesTheWholeSeries() {
     var start = nextDay(10);
     createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
@@ -147,6 +156,7 @@ class RecurringEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("el calendario suscribible lista los eventos del usuario y no pide sesión")
   void theCalendarFeedListsTheEventsOfTheUserAndNeedsNoSession() {
     var start = nextDay(5);
     createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":3"));
@@ -174,6 +184,7 @@ class RecurringEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("un usuario sin acceso recibe un calendario vacío")
   void aUserWithoutAccessGetsAnEmptyCalendar() {
     createEvent("Servicio", nextDay(5), null);
 
@@ -192,6 +203,7 @@ class RecurringEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("la dirección del calendario es la misma hasta que se renueva")
   void theFeedAddressIsTheSameUntilItIsRenewed() {
     var first = feedPath(alice);
     assertThat(feedPath(alice)).isEqualTo(first);
@@ -206,11 +218,13 @@ class RecurringEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("una dirección que no existe no se encuentra")
   void anUnknownTokenIsNotFound() {
     client.get().uri("/public/calendar/nope.ics").exchange().expectStatus().isNotFound();
   }
 
   @Test
+  @DisplayName("la dirección del calendario pide sesión")
   void theFeedAddressNeedsASession() {
     client.get().uri("/me/calendar-feed").exchange().expectStatus().isUnauthorized();
   }

@@ -11,6 +11,7 @@ import static org.ouracademy.ovejafiel.organization.OrganizationFixtures.organiz
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.Event;
 import org.ouracademy.ovejafiel.event.domain.EventId;
@@ -22,7 +23,9 @@ import org.ouracademy.ovejafiel.event.repository.EventRepository;
 import org.ouracademy.ovejafiel.event.repository.TicketTypeRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 
+@Story(value = "Eventos › Inscripción", issue = 124)
 class GetEventRegistrationQueryHandlerImplTests {
 
   EventRepository events = mock(EventRepository.class);
@@ -42,6 +45,7 @@ class GetEventRegistrationQueryHandlerImplTests {
           List.of());
 
   @Test
+  @DisplayName("describe la inscripción con lo que vendió cada ticket")
   void describesTheSetupWithWhatEachTicketHasSold() {
     var setup = registrationSetup(event);
     var general = ticket(event, "General", 30);
@@ -64,6 +68,7 @@ class GetEventRegistrationQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento sin inscripción la tiene apagada")
   void anEventWithoutRegistrationIsDisabled() {
     when(events.findById(id)).thenReturn(Optional.of(event));
     when(setups.findByEventId(id)).thenReturn(Optional.empty());
@@ -75,6 +80,7 @@ class GetEventRegistrationQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento que no existe no devuelve nada")
   void anUnknownEventIsEmpty() {
     when(events.findById(id)).thenReturn(Optional.empty());
 

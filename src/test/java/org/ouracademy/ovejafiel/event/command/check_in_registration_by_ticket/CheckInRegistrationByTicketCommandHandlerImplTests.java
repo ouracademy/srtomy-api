@@ -16,6 +16,7 @@ import static org.ouracademy.ovejafiel.organization.OrganizationFixtures.organiz
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.CheckInSource;
 import org.ouracademy.ovejafiel.event.domain.Event;
@@ -30,8 +31,10 @@ import org.ouracademy.ovejafiel.event.repository.EventRepository;
 import org.ouracademy.ovejafiel.event.repository.SubEventCheckInRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
+@Story(value = "Eventos › Inscripción", issue = 124)
 class CheckInRegistrationByTicketCommandHandlerImplTests {
 
   EventRegistrationRepository repository = mock(EventRegistrationRepository.class);
@@ -56,6 +59,7 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
           List.of());
 
   @Test
+  @DisplayName("escanear el ticket marca el ingreso de su inscripción")
   void scanningTheTicketChecksTheirSignUpIn() {
     var registration =
         registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
@@ -74,6 +78,7 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("escanear de nuevo dice que ya llegó, sin cambiar la hora")
   void scanningAgainSaysTheyAlreadyCameWithoutChangingTheTime() {
     var registration =
         registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
@@ -90,6 +95,7 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una inscripción cancelada no marca su ingreso")
   void aCancelledSignUpCannotCheckIn() {
     for (var status : List.of(RegistrationStatus.CANCELLED)) {
       var registration = registration(event, ticket(event, "General", 5), "lu@x.org", status);
@@ -107,6 +113,7 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un ticket de otro evento no se encuentra")
   void aTicketOfAnotherEventIsNotFound() {
     var registration =
         registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
@@ -122,6 +129,7 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el código para cancelar no sirve como ticket")
   void theCancelCodeIsNotATicket() {
     var registration =
         registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
@@ -143,6 +151,7 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el ticket del evento vale en un sub-evento que hereda y no toca la inscripción")
   void theContainersTicketIsValidInASubEventThatInheritsAndLeavesTheSignUpUntouched() {
     var child = subEvent(RegistrationMode.INHERIT);
     var registration =
@@ -163,6 +172,7 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("escanear de nuevo el ticket del evento en un sub-evento conserva la primera hora")
   void scanningTheContainersTicketAgainInASubEventKeepsTheFirstTime() {
     var child = subEvent(RegistrationMode.INHERIT);
     var registration =
@@ -183,6 +193,7 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento con inscripción propia no acepta el ticket del evento")
   void aSubEventWithItsOwnRegistrationDoesNotAcceptTheContainersTicket() {
     var child = subEvent(RegistrationMode.OWN);
     var registration =
@@ -199,6 +210,7 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento abierto no pide el ticket del evento")
   void anOpenSubEventDoesNotNeedTheContainersTicket() {
     var child = subEvent(RegistrationMode.OPEN);
     var registration =
@@ -215,6 +227,7 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una inscripción al evento cancelada no entra a un sub-evento")
   void aCancelledContainerSignUpDoesNotEnterASubEvent() {
     var child = subEvent(RegistrationMode.INHERIT);
     var registration =
@@ -231,6 +244,7 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un ticket de un evento ajeno tampoco sirve en un sub-evento")
   void aTicketOfAnUnrelatedEventStillDoesNotWorkInASubEvent() {
     var other =
         singleEvent(

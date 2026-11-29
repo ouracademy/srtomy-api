@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.AccessLevel;
 import org.ouracademy.ovejafiel.event.domain.Event;
@@ -36,9 +37,11 @@ import org.ouracademy.ovejafiel.event.repository.EventRepository;
 import org.ouracademy.ovejafiel.event.repository.TicketTypeRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.ouracademy.ovejafiel.user.query.UserResult;
 
+@Story(value = "Eventos › Inscripción", issue = 124)
 class GetSharedEventQueryHandlerImplTests {
 
   EventRepository events = mock(EventRepository.class);
@@ -83,12 +86,14 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento restringido no se abre para quien no tiene acceso")
   void aRestrictedEventDoesNotOpenForAVisitorWithoutAccess() {
     assertThat(handler.handle(new GetSharedEventQuery("slug", null))).isEmpty();
     assertThat(handler.handle(new GetSharedEventQuery("slug", "me"))).isEmpty();
   }
 
   @Test
+  @DisplayName("un enlace que no existe no devuelve nada")
   void anUnknownLinkIsEmpty() {
     when(events.findByShareSlug("nope")).thenReturn(Optional.empty());
 
@@ -96,6 +101,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un enlace abierto muestra el evento a cualquiera")
   void anOpenLinkShowsTheEventToAnyone() {
     event.shareVia(GeneralAccess.ANYONE_WITH_LINK);
 
@@ -112,6 +118,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quien puede ver el evento lo abre aunque sea restringido")
   void whoCanViewTheEventOpensItEvenIfItIsRestricted() {
     when(access.levelOn("me", event)).thenReturn(AccessLevel.VIEWER);
 
@@ -136,6 +143,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una inscripción abierta muestra sus tickets y deja inscribirse")
   void anOpenRegistrationShowsItsTicketsAndLetsTheVisitorSignUp() {
     courseWithRegistration(true, false);
 
@@ -149,6 +157,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("en una inscripción cerrada no se puede inscribir")
   void aClosedRegistrationCannotBeSignedUpFor() {
     courseWithRegistration(false, false);
 
@@ -159,6 +168,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una inscripción que pide cuenta la pide")
   void aRegistrationThatNeedsAnAccountAsksForOne() {
     courseWithRegistration(true, true);
 
@@ -172,6 +182,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("si ningún ticket tiene lugares, el evento está agotado")
   void whenNoTicketHasSeatsLeftTheEventIsSoldOut() {
     courseWithRegistration(true, false);
     when(seats.remaining(any(), any(), any())).thenReturn(0);
@@ -182,6 +193,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quien ya tiene lugar lo ve")
   void theVisitorSeesTheirPlaceIfTheyAlreadyHaveOne() {
     var course = courseWithRegistration(true, false);
     var user = new UserResult(UserId.generate(), "me", "lu@x.org", true);
@@ -207,6 +219,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento que se repite muestra cómo se repite")
   void aRepeatingEventShowsHowItRepeats() {
     var series = occurrenceOf(eventSeries(group), EventId.generate());
     series.shareVia(GeneralAccess.ANYONE_WITH_LINK);
@@ -226,6 +239,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento compuesto lista los sub-eventos que quien lo abre puede ver")
   void aMegaEventListsTheSubEventsTheVisitorCanOpen() {
     event.shareVia(GeneralAccess.ANYONE_WITH_LINK);
     var included = child("Taller", RegistrationMode.INHERIT, GeneralAccess.ANYONE_WITH_LINK);
@@ -244,6 +258,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento que hereda muestra la inscripción del evento pero no inscribe ahí")
   void aSubEventThatInheritsShowsTheContainersRegistrationButCannotSignUpThere() {
     event.shareVia(GeneralAccess.ANYONE_WITH_LINK);
     var workshop = child("Taller", RegistrationMode.INHERIT, GeneralAccess.ANYONE_WITH_LINK);
@@ -265,6 +280,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento con inscripción propia inscribe ahí")
   void aSubEventWithItsOwnRegistrationSignsUpThere() {
     event.shareVia(GeneralAccess.ANYONE_WITH_LINK);
     var dinner = child("Cena", RegistrationMode.OWN, GeneralAccess.ANYONE_WITH_LINK);
@@ -281,6 +297,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento abierto no muestra inscripción")
   void anOpenSubEventShowsNoRegistration() {
     event.shareVia(GeneralAccess.ANYONE_WITH_LINK);
     var open = child("Culto", RegistrationMode.OPEN, GeneralAccess.ANYONE_WITH_LINK);
@@ -294,6 +311,7 @@ class GetSharedEventQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el evento que lo contiene no se muestra a quien no puede abrirlo")
   void theContainerIsNotRevealedToWhoCannotOpenIt() {
     var workshop = child("Taller", RegistrationMode.INHERIT, GeneralAccess.ANYONE_WITH_LINK);
     when(events.findByShareSlug("taller")).thenReturn(Optional.of(workshop));

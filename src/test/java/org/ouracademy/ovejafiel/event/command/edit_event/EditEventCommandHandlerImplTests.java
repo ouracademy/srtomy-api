@@ -28,6 +28,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -53,10 +54,12 @@ import org.ouracademy.ovejafiel.notification.command.send_email.SendEmailCommand
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.person.query.find_people_by_ids.FindPeopleByIdsQueryHandler;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
+@Story(value = "Eventos › Edición", issue = 127)
 class EditEventCommandHandlerImplTests {
 
   static final ZoneId UTC = ZoneId.of("UTC");
@@ -186,6 +189,7 @@ class EditEventCommandHandlerImplTests {
   // ---- validation
 
   @Test
+  @DisplayName("un evento que no existe responde que no se encontró")
   void aMissingEventThrows() {
     var event = oneOff();
     when(eventRepository.findById(event.getId())).thenReturn(Optional.empty());
@@ -195,6 +199,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el nodo de un evento no cambia")
   void theNodeOfAnEventCannotChange() {
     var event = oneOff();
     given(event);
@@ -231,6 +236,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento no se vuelve curso")
   void anEventCannotBecomeACourse() {
     var event = oneOff();
     given(event);
@@ -259,6 +265,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el fin no puede ser antes del inicio")
   void theEndCannotBeBeforeTheStart() {
     var event = oneOff();
     given(event);
@@ -277,6 +284,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un ponente que no existe se rechaza")
   void aSpeakerThatDoesNotExistThrows() {
     var event = oneOff();
     given(event);
@@ -307,6 +315,8 @@ class EditEventCommandHandlerImplTests {
   // ---- one-off event
 
   @Test
+  @DisplayName(
+      "editar los datos de un evento suelto los guarda, y una descripción vacía no avisa a nadie")
   void editingTheDataOfAOneOffEventWritesItAndAnEmptyDescriptionEmailsNobody() {
     var event = oneOff();
     given(event);
@@ -338,6 +348,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un nombre o lugar nuevo avisa por correo a los inscritos")
   void aNewNameOrPlaceEmailsWhoSignedUp() {
     var event = oneOff();
     given(event);
@@ -357,6 +368,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("ponentes nuevos avisan a los inscritos con sus nombres")
   void newSpeakersEmailWhoSignedUpWithTheirNames() {
     var event = oneOff();
     given(event);
@@ -394,6 +406,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("no se avisa a nadie si no cambió nada que importe")
   void nobodyIsEmailedWhenNothingThatMattersChanged() {
     var event = oneOff();
     given(event);
@@ -422,6 +435,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("mover un evento suelto avisa una vez a los inscritos")
   void movingAOneOffEventEmailsWhoSignedUpOnce() {
     var event = oneOff();
     given(event);
@@ -454,6 +468,8 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName(
+      "un evento suelto al que se le da repetición pasa a ser la primera ocurrencia de una serie nueva")
   void aOneOffEventWithARecurrenceBecomesTheFirstOccurrenceOfANewSeries() {
     var event = oneOff();
     given(event);
@@ -486,6 +502,7 @@ class EditEventCommandHandlerImplTests {
   // ---- series: THIS_EVENT
 
   @Test
+  @DisplayName("«este evento» edita una ocurrencia y la saca de la serie")
   void thisEventEditsOneOccurrenceAndTakesItOutOfTheSeries() {
     var target = occurrences.get(1);
     given(target);
@@ -502,6 +519,7 @@ class EditEventCommandHandlerImplTests {
   // ---- series: in place
 
   @Test
+  @DisplayName("«todos los eventos» cambia la hora de los futuros y deja los pasados")
   void allEventsInPlaceChangesTheTimeOfTheFutureOnesAndKeepsThePastOnes() {
     var target = occurrences.get(2);
     given(target);
@@ -536,6 +554,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("«este y los siguientes» parte la serie en dos")
   void thisAndTheFollowingInPlaceSplitsTheSeriesInTwo() {
     var target = occurrences.get(2);
     given(target);
@@ -560,6 +579,7 @@ class EditEventCommandHandlerImplTests {
   // ---- series: regenerate
 
   @Test
+  @DisplayName("cambiar la regla conserva lo pasado o con personas y reemplaza el resto")
   void changingTheRuleKeepsWhatIsPastOrHasPeopleAndReplacesTheRest() {
     var target = occurrences.get(1);
     given(target);
@@ -613,6 +633,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("mover el día de todos los eventos corre la serie los mismos días")
   void movingTheDayOfAllEventsShiftsTheSeriesByTheSameDays() {
     var target = occurrences.get(1); // Wed 7 Jan
     given(target);
@@ -635,6 +656,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una regla que no da ninguna ocurrencia se rechaza")
   void aRuleThatMakesNoOccurrenceIsRejected() {
     var target = occurrences.get(1);
     given(target);
@@ -705,6 +727,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento se puede mover dentro de su evento")
   void aSubEventCanMoveInsideItsMegaEvent() {
     var mega = megaEvent();
     var child = subEventOf(mega, RegistrationMode.INHERIT);
@@ -716,6 +739,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento no puede salir de su evento")
   void aSubEventCannotLeaveItsMegaEvent() {
     var mega = megaEvent();
     var child = subEventOf(mega, RegistrationMode.INHERIT);
@@ -730,6 +754,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento puede crecer pero no dejar fuera a un sub-evento")
   void aMegaEventCanGrowButNotLeaveASubEventOut() {
     var mega = megaEvent();
     var child = subEventOf(mega, RegistrationMode.INHERIT);
@@ -748,6 +773,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento compuesto o un sub-evento no puede empezar a repetirse")
   void aMegaEventOrASubEventCannotStartRepeating() {
     var mega = megaEvent();
     var child = subEventOf(mega, RegistrationMode.INHERIT);
@@ -785,6 +811,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento no se pasa a otro evento")
   void aSubEventCannotBeMovedToAnotherEvent() {
     var mega = megaEvent();
     var child = subEventOf(mega, RegistrationMode.INHERIT);
@@ -807,6 +834,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el modo de inscripción de un sub-evento cambia; un evento suelto lo ignora")
   void theRegistrationModeOfASubEventChangesButAStandaloneEventIgnoresIt() {
     var mega = megaEvent();
     var child = subEventOf(mega, RegistrationMode.INHERIT);
@@ -829,6 +857,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("mover un sub-evento que hereda la inscripción avisa a los inscritos del evento")
   void movingASubEventThatInheritsEmailsThePeopleOfTheMegaEvent() {
     var mega = megaEvent();
     var child = subEventOf(mega, RegistrationMode.INHERIT);
@@ -850,6 +879,7 @@ class EditEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("mover un sub-evento abierto no avisa a nadie")
   void movingAnOpenSubEventEmailsNobody() {
     var mega = megaEvent();
     var child = subEventOf(mega, RegistrationMode.OPEN);

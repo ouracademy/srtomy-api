@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.event.domain.Event;
@@ -29,8 +30,10 @@ import org.ouracademy.ovejafiel.event.repository.EventRepository;
 import org.ouracademy.ovejafiel.event.repository.TicketTypeRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
+@Story(value = "Eventos › Inscripción", issue = 124)
 class SetEventRegistrationCommandHandlerImplTests {
 
   EventRepository events = mock(EventRepository.class);
@@ -65,6 +68,7 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("enciende la inscripción con sus tickets en orden")
   void turnsOnTheRegistrationWithItsTicketsInOrder() {
     handler.handle(command(newTicket("General", 0, 30), newTicket("VIP", 2000, 10)));
 
@@ -82,6 +86,7 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("cambia una inscripción existente y actualiza sus tickets")
   void changesAnExistingSetupAndUpdatesItsTickets() {
     var setup = registrationSetup(event);
     var general = ticket(event, "General", 5);
@@ -100,6 +105,7 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quita un ticket que nadie tiene")
   void removesATicketNobodyHolds() {
     var setup = registrationSetup(event);
     var kept = ticket(event, "General", 5);
@@ -117,6 +123,7 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un ticket con inscritos no se quita")
   void aTicketWithSignUpsCannotBeRemoved() {
     var setup = registrationSetup(event);
     var kept = ticket(event, "General", 5);
@@ -137,6 +144,7 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("pide al menos un ticket")
   void needsAtLeastOneTicket() {
     assertThatThrownBy(() -> handler.handle(command()))
         .isInstanceOf(DomainValidationException.class);
@@ -144,6 +152,7 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("los nombres de los tickets no se repiten, sin importar mayúsculas")
   void ticketNamesCannotRepeatIgnoringCase() {
     assertThatThrownBy(
             () -> handler.handle(command(newTicket("General", 0, 1), newTicket(" general", 0, 1))))
@@ -152,6 +161,7 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un ticket que no es de este evento no se encuentra")
   void aTicketThatIsNotOfThisEventIsNotFound() {
     assertThatThrownBy(
             () ->
@@ -163,6 +173,7 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un ticket inválido se rechaza")
   void anInvalidTicketIsRefused() {
     assertThatThrownBy(() -> handler.handle(command(newTicket(" ", 0, 1))))
         .isInstanceOf(DomainValidationException.class);
@@ -173,6 +184,7 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una inscripción cerrada no pasa a nadie de la espera")
   void aClosedRegistrationPromotesNobody() {
     var setup = registrationSetup(event);
     setup.setOpen(false);
@@ -184,6 +196,7 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("guardar la inscripción la deja abierta o cerrada como estaba")
   void savingTheSetupKeepsItOpenOrClosedAsItWas() {
     var setup = registrationSetup(event);
     when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
@@ -192,6 +205,7 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento que no existe no se encuentra")
   void anUnknownEventIsNotFound() {
     when(events.findById(id)).thenReturn(Optional.empty());
 

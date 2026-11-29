@@ -13,6 +13,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.attendance.command.add_visitor.AddVisitorCommand;
@@ -48,6 +49,7 @@ import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 import org.ouracademy.ovejafiel.user.domain.UserId;
@@ -66,6 +68,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(AttendanceCheckInController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class, EventAuthorization.class})
+@Story(value = "Eventos › Asistencia", issue = 124)
 class AttendanceCheckInControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -110,6 +113,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("el ujier recibe el código del QR")
   void theUsherGetsTheCodeForTheQr() {
     given(getAttendanceQrQueryHandler.handle(any()))
         .willReturn(new GetAttendanceQrResult("the-code", Instant.parse("2026-03-01T10:05:00Z")));
@@ -127,6 +131,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("todo lo que marca a otros pide el permiso de tomar asistencia")
   void everythingThatMarksOthersNeedsToTakeAttendance() {
     given(authorizeQueryHandler.handle(any())).willThrow(new AccessDeniedException("no"));
     var event = "/v1/events/" + id;
@@ -161,6 +166,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("escanear un ticket marca el ingreso y la asistencia de la persona de la cuenta")
   void scanningATicketChecksInAndMarksThePersonOfTheAccount() {
     var account = UserId.generate();
     given(checkInRegistrationByTicketCommandHandler.handle(any())).willReturn(checkedIn(account));
@@ -186,6 +192,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("un ticket sin cuenta solo marca el ingreso de la inscripción")
   void aTicketWithoutAnAccountOnlyChecksInTheSignUp() {
     given(checkInRegistrationByTicketCommandHandler.handle(any())).willReturn(checkedIn(null));
 
@@ -211,6 +218,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("el ticket del evento marca a la persona en el sub-evento sin tocar la inscripción")
   void theContainersTicketMarksThePersonInTheSubEventWithoutTouchingTheSignUp() {
     var account = UserId.generate();
     given(checkInRegistrationByTicketCommandHandler.handle(any()))
@@ -235,6 +243,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("escanear de nuevo el ticket del evento en el sub-evento dice que ya llegó")
   void scanningTheContainersTicketAgainInTheSubEventSaysTheyAlreadyCame() {
     var account = UserId.generate();
     given(checkInRegistrationByTicketCommandHandler.handle(any()))
@@ -255,6 +264,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("un ticket heredado se acepta con o sin cuenta o persona vinculada")
   void anInheritedTicketIsAcceptedWithOrWithoutAnAccountOrALinkedPerson() {
     // No account: nobody to mark in the attendance list, but the entry is recorded.
     given(checkInRegistrationByTicketCommandHandler.handle(any()))
@@ -286,6 +296,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("un ticket sin código o que no es de nada se rechaza")
   void aTicketWithoutCodeOrOfNothingIsRejected() {
     assertThat(
             mvc.post()
@@ -317,6 +328,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("marcar a mano una inscripción también marca a su persona; quitar la marca, no")
   void markingASignUpByHandAlsoMarksItsPersonButTakingTheMarkBackDoesNot() {
     var account = UserId.generate();
     var registrationId = UUID.randomUUID();
@@ -350,6 +362,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("agrega un visitante con solo el nombre obligatorio")
   void addsAVisitorWithOnlyTheFirstNameRequired() {
     var personId = PartyId.generate();
     given(addVisitorCommandHandler.handle(any())).willReturn(new AddVisitorResult(personId));
@@ -375,6 +388,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("un visitante pide nombre y un correo válido")
   void aVisitorNeedsAFirstNameAndAValidEmail() {
     for (var body :
         java.util.List.of(
@@ -391,6 +405,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("guarda el número de invitados sin nombre")
   void setsTheGuestsWithoutAName() {
     given(setAttendanceGuestsCommandHandler.handle(any()))
         .willReturn(new SetAttendanceGuestsResult(5));
@@ -417,6 +432,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("la bienvenida de un código escaneado no pide sesión")
   void theWelcomeOfAScannedCodeNeedsNoSession() {
     given(getAttendanceWelcomeQueryHandler.handle(new GetAttendanceWelcomeQuery("code")))
         .willReturn(
@@ -433,6 +449,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("un código que no hicimos no se encuentra")
   void aCodeWeDidNotMakeIsNotFound() {
     given(getAttendanceWelcomeQueryHandler.handle(any())).willReturn(Optional.empty());
 
@@ -440,6 +457,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("cualquiera escanea sin sesión y sin datos")
   void anyoneScansWithoutASessionAndWithoutABody() {
     given(markSelfAttendanceCommandHandler.handle(any()))
         .willReturn(new MarkSelfAttendanceResult(MarkSelfAttendanceResult.Kind.ANONYMOUS, false));
@@ -451,6 +469,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("con sesión se guarda la cuenta, y el nombre escrito se pasa")
   void aTokenKeepsTheAccountAndTheNameIsPassedAlong() {
     given(markSelfAttendanceCommandHandler.handle(any()))
         .willReturn(new MarkSelfAttendanceResult(MarkSelfAttendanceResult.Kind.VISITOR, false));
@@ -467,6 +486,7 @@ class AttendanceCheckInControllerTests {
   }
 
   @Test
+  @DisplayName("un código vencido o fuera de hora se rechaza, y uno falso no se encuentra")
   void anExpiredOrOutOfWindowScanIsABadRequestAndAForgedOneNotFound() {
     given(markSelfAttendanceCommandHandler.handle(any()))
         .willThrow(new DomainValidationException("venció"))

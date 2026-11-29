@@ -12,6 +12,7 @@ import static org.ouracademy.ovejafiel.organization.OrganizationFixtures.organiz
 
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.Event;
 import org.ouracademy.ovejafiel.event.domain.EventId;
@@ -21,8 +22,10 @@ import org.ouracademy.ovejafiel.event.repository.EventRegistrationSetupRepositor
 import org.ouracademy.ovejafiel.event.repository.TicketTypeRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
+@Story(value = "Eventos › Inscripción", issue = 124)
 class RemoveEventRegistrationCommandHandlerImplTests {
 
   EventRegistrationSetupRepository setups = mock(EventRegistrationSetupRepository.class);
@@ -40,6 +43,7 @@ class RemoveEventRegistrationCommandHandlerImplTests {
           List.of());
 
   @Test
+  @DisplayName("quitar la inscripción borra sus tickets y el historial de cancelados")
   void removesTheSetupItsTicketsAndTheCancelledHistory() {
     var setup = registrationSetup(event);
     var general = ticket(event, "General", 5);
@@ -56,6 +60,7 @@ class RemoveEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("mientras alguien tenga o espere un lugar no se puede quitar")
   void whileSomeoneHoldsOrAwaitsASeatItCannotBeRemoved() {
     when(setups.lockByEventId(id)).thenReturn(Optional.of(registrationSetup(event)));
     when(registrations.existsByEventIdAndStatusNot(id, RegistrationStatus.CANCELLED))
@@ -68,6 +73,7 @@ class RemoveEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quitar lo que no existe no es un error")
   void removingWhatDoesNotExistIsNotAnError() {
     when(setups.lockByEventId(id)).thenReturn(Optional.empty());
 

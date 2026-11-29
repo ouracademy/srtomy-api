@@ -11,6 +11,7 @@ import static org.ouracademy.ovejafiel.organization.OrganizationFixtures.organiz
 
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.CheckInSource;
 import org.ouracademy.ovejafiel.event.domain.Event;
@@ -19,8 +20,10 @@ import org.ouracademy.ovejafiel.event.domain.RegistrationStatus;
 import org.ouracademy.ovejafiel.event.repository.EventRegistrationRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.user.domain.UserId;
 
+@Story(value = "Eventos › Eventos compuestos", issue = 125)
 class CheckInUserRegistrationCommandHandlerImplTests {
 
   EventRegistrationRepository repository = mock(EventRegistrationRepository.class);
@@ -42,6 +45,7 @@ class CheckInUserRegistrationCommandHandlerImplTests {
   UserId userId = UserId.generate();
 
   @Test
+  @DisplayName("escanear el QR del evento marca el ingreso del lugar de esa cuenta")
   void scanningTheEventQrChecksInTheSeatOfThatAccount() {
     var registration =
         registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
@@ -57,6 +61,7 @@ class CheckInUserRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("si la inscripción no tenía cuenta, se busca por el correo verificado")
   void fallsBackToTheVerifiedEmailWhenTheSignUpHadNoAccount() {
     var registration =
         registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
@@ -73,6 +78,7 @@ class CheckInUserRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quien no tiene lugar no queda marcado")
   void whoHasNoSeatIsNotCheckedIn() {
     when(repository.findFirstByEventIdAndUserIdAndStatusNot(any(), any(), any()))
         .thenReturn(Optional.empty());
@@ -86,6 +92,8 @@ class CheckInUserRegistrationCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName(
+      "el QR de un sub-evento que hereda encuentra la inscripción al evento y marca el sub-evento")
   void theEventQrInASubEventThatInheritsFindsTheSignUpOfTheMegaEventAndMarksTheSubEvent() {
     var child =
         org.ouracademy.ovejafiel.event.EventFixtures.childOf(
