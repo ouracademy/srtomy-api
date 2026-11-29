@@ -8,6 +8,7 @@ import static org.ouracademy.ovejafiel.event.EventFixtures.ticket;
 import static org.ouracademy.ovejafiel.organization.OrganizationFixtures.organization;
 
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.CheckInSource;
 import org.ouracademy.ovejafiel.event.domain.EventId;
@@ -16,8 +17,10 @@ import org.ouracademy.ovejafiel.event.domain.RegistrationStatus;
 import org.ouracademy.ovejafiel.event.repository.EventRegistrationRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.user.domain.AppUser;
 
+@Story(value = "Eventos › Inscripción", issue = 124)
 class ListEventRegistrationsQueryHandlerImplTests {
 
   EventRegistrationRepository repository = mock(EventRegistrationRepository.class);
@@ -31,6 +34,7 @@ class ListEventRegistrationsQueryHandlerImplTests {
       new ListEventRegistrationsQueryHandlerImpl(repository, eventRepository, inheritedCheckIns);
 
   @Test
+  @DisplayName("lista a quienes tienen o esperan un lugar, con su ticket y su ingreso")
   void listsWhoHoldsOrAwaitsASeatWithTheirTicketAndCheckIn() {
     var id = EventId.generate();
     var event =
@@ -73,6 +77,7 @@ class ListEventRegistrationsQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento que hereda lista los inscritos del evento con sus propios ingresos")
   void aSubEventThatInheritsListsTheSignUpsOfItsMegaEventWithItsOwnEntries() {
     var mega =
         singleEvent(

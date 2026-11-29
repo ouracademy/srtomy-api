@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.attendance.query.AttendanceQrToken;
 import org.ouracademy.ovejafiel.event.domain.EventId;
@@ -19,7 +20,9 @@ import org.ouracademy.ovejafiel.event.query.find_event_by_id.FindEventByIdQuery;
 import org.ouracademy.ovejafiel.event.query.find_event_by_id.FindEventByIdQueryHandler;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 
+@Story(value = "Eventos › Asistencia", issue = 124)
 class GetAttendanceQrQueryHandlerImplTests {
 
   AttendanceQrToken token = new AttendanceQrToken("a-long-enough-test-secret");
@@ -29,6 +32,7 @@ class GetAttendanceQrQueryHandlerImplTests {
   EventId eventId = EventId.generate();
 
   @Test
+  @DisplayName("da un código del evento y cuándo pedir otro")
   void givesACodeForTheEventAndWhenToAskForAnother() {
     var event =
         singleEvent(
@@ -48,6 +52,7 @@ class GetAttendanceQrQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento que no existe no se encuentra")
   void anUnknownEventIsNotFound() {
     when(events.handle(new FindEventByIdQuery(eventId))).thenReturn(Optional.empty());
 

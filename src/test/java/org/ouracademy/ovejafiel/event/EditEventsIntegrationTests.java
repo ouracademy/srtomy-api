@@ -9,9 +9,11 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
@@ -33,6 +35,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
+@Story(value = "Eventos › Edición", issue = 127)
 class EditEventsIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -68,6 +71,7 @@ class EditEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("los datos de un evento suelto se editan")
   void theDataOfAOneOffEventIsEdited() {
     var day = nextDay(5);
     var id = createEvent("Retiro", day, null);
@@ -83,6 +87,7 @@ class EditEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("el nodo y el tipo de un evento no cambian")
   void theNodeAndTheKindOfAnEventCannotChange() {
     var day = nextDay(5);
     var id = createEvent("Retiro", day, null);
@@ -105,6 +110,7 @@ class EditEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("quien no es editor no edita")
   void whoIsNotAnEditorCannotEdit() {
     var day = nextDay(5);
     var id = createEvent("Retiro", day, null);
@@ -126,6 +132,7 @@ class EditEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("mover un evento conserva a los inscritos y les avisa")
   void movingAnEventKeepsWhoSignedUpAndEmailsThem() {
     var day = nextDay(5);
     var id = createEvent("Retiro", day, null);
@@ -148,6 +155,7 @@ class EditEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("un nombre o lugar nuevo avisa a los inscritos; los mismos datos no")
   void aNewNameOrPlaceEmailsWhoSignedUpButTheSameDataDoesNot() {
     var day = nextDay(5);
     var id = createEvent("Retiro", day, null);
@@ -182,6 +190,7 @@ class EditEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("«este evento» saca una ocurrencia de la serie")
   void thisEventTakesOneOccurrenceOutOfTheSeries() {
     var start = nextDay(10);
     createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":4"));
@@ -199,6 +208,7 @@ class EditEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("«este y los siguientes» parte la serie en dos")
   void thisAndTheFollowingSplitsTheSeriesInTwo() {
     var start = nextDay(10);
     createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
@@ -222,6 +232,7 @@ class EditEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("«todos los eventos» cambia la hora y conserva a todos los inscritos")
   void allEventsInPlaceChangesTheTimeAndKeepsEveryoneSignedUp() {
     var start = nextDay(10);
     createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":3"));
@@ -242,6 +253,7 @@ class EditEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("cambiar la regla conserva las ocurrencias con personas y reemplaza el resto")
   void changingTheRuleKeepsTheOccurrencesWithPeopleAndReplacesTheRest() {
     var start = nextDay(10);
     createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":4"));
@@ -278,6 +290,7 @@ class EditEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("un evento suelto puede empezar a repetirse")
   void aOneOffEventCanStartRepeating() {
     var day = nextDay(5);
     var id = createEvent("Retiro", day, null);

@@ -5,14 +5,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.ZonedDateTime;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.EventFixtures;
 import org.ouracademy.ovejafiel.organization.OrganizationFixtures;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
+@Story(value = "Eventos › Eventos compuestos", issue = 125)
 class EventCompositeTests {
 
   private static final ZonedDateTime FRIDAY = ZonedDateTime.parse("2026-08-28T00:00:00Z[UTC]");
@@ -34,6 +37,7 @@ class EventCompositeTests {
   }
 
   @Test
+  @DisplayName("un sub-evento dentro del evento pasa a ser suyo y hereda su acceso al crearse")
   void aChildInsideTheContainerBecomesItsChildAndInheritsItsAccessAtCreation() {
     conference.shareVia(GeneralAccess.CHURCH);
     var workshop = child(FRIDAY.plusDays(1).plusHours(9), FRIDAY.plusDays(1).plusHours(11));
@@ -48,6 +52,7 @@ class EventCompositeTests {
   }
 
   @Test
+  @DisplayName("un sub-evento no tiene sub-eventos")
   void aChildCannotHaveChildren() {
     var workshop = child(FRIDAY.plusHours(9), FRIDAY.plusHours(11));
     workshop.attachTo(conference);
@@ -58,6 +63,7 @@ class EventCompositeTests {
   }
 
   @Test
+  @DisplayName("un sub-evento tiene que caber en las fechas del evento")
   void aChildMustFitInsideTheContainerDates() {
     var before = child(FRIDAY.minusHours(1), FRIDAY.plusHours(1));
     var after = child(SUNDAY_END.minusHours(1), SUNDAY_END.plusHours(1));
@@ -69,6 +75,7 @@ class EventCompositeTests {
   }
 
   @Test
+  @DisplayName("los eventos compuestos no pueden ser ocurrencias de una serie")
   void compositeEventsCannotBeOccurrencesOfASeries() {
     var occurrence = child(FRIDAY.plusHours(9), FRIDAY.plusHours(11));
     ReflectionTestUtils.setField(occurrence, "series", EventFixtures.eventSeries(church));

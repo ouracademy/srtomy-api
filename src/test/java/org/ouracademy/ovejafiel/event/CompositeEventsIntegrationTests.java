@@ -6,11 +6,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.notification.TestEmailConfig;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommand;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommandHandler;
@@ -33,6 +35,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, TestEmailConfig.class})
+@Story(value = "Eventos › Eventos compuestos", issue = 125)
 class CompositeEventsIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -78,6 +81,7 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("un evento compuesto lista sus sub-eventos y cada uno sabe de cuál es")
   void aMegaEventListsItsSubEventsAndEachOneKnowsItsContainer() {
     var workshop = subEvent("Taller", "INHERIT");
     // After the workshop: two sub-events that start together have no order of their own.
@@ -114,6 +118,7 @@ class CompositeEventsIntegrationTests {
    * GlobalExceptionHandlerTests (the testing skill).
    */
   @Test
+  @DisplayName("un sub-evento fuera de las fechas del evento se rechaza")
   void aSubEventOutsideTheMegaEventIsRefused() {
     assertThat(
             createEventStatus("Fuera", "2030-01-08T10:00:00Z", "2030-01-08T11:00:00Z", conference))
@@ -121,6 +126,7 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("el programa de la página compartida dice qué incluye el ticket del evento")
   void theProgramOfTheSharedPageSaysWhatTheMegaTicketIncludes() {
     subEvent("Taller", "INHERIT");
     subEvent("Cena", "OWN");
@@ -137,6 +143,8 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "en un sub-evento que hereda o es abierto no hay inscripción propia; en uno con la suya, sí")
   void aSubEventThatInheritsOrIsOpenCannotBeSignedUpForButAnOwnOneCan() {
     var workshop = subEvent("Taller", "INHERIT");
     var open = subEvent("Culto", "OPEN");
@@ -155,6 +163,8 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "el ticket del evento marca a la persona en el sub-evento sin tocar su inscripción al evento")
   void theMegaTicketChecksThePersonInTheSubEventAndLeavesTheMegaSignUpUntouched() {
     var workshop = subEvent("Taller", "INHERIT");
     var dinner = subEvent("Cena", "OWN");
@@ -199,6 +209,8 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "el ticket del evento marca a alguien sin persona vinculada, y el sub-evento sabe a quién espera")
   void theMegaTicketChecksInSomeoneWithoutALinkedPersonAndTheSubEventKnowsWhoIsExpected() {
     // The database is shared between runs: names that cannot be mistaken for older ones.
     var run = UUID.randomUUID().toString().substring(0, 8);
@@ -271,6 +283,7 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("cambiar el acceso del evento llega a su programa solo si se pide")
   void changingTheAccessOfTheMegaEventReachesItsProgramOnlyWhenAskedTo() {
     var workshop = subEvent("Taller", "INHERIT");
     var access =
@@ -291,6 +304,7 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("un sub-evento dice a qué curso o sala pertenece, y editarlo lo cambia")
   void aSubEventSaysWhichCourseOrRoomItBelongsToAndEditingChangesIt() {
     var clase =
         read(body(
@@ -325,6 +339,7 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("un ticket que da acceso a algunos sub-eventos deja entrar solo a esos")
   void aTicketThatGivesAccessToSomeSubEventsLetsInOnlyThose() {
     var friday = subEvent("Viernes", "INHERIT");
     var saturday =
@@ -398,6 +413,7 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("un sub-evento extra puede pedir primero un lugar en el evento")
   void anExtraSubEventCanAskForAPlaceInTheMegaEventFirst() {
     var extra =
         read(body(
@@ -461,6 +477,8 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "los avisos de un evento salen en su página pública para quien la abra, con o sin cuenta")
   void theNoticesOfAnEventShowOnItsPublicPageForWhoeverOpensItWithOrWithoutAnAccount() {
     var workshop = subEvent("Taller", "INHERIT");
     var slug = slugOf(workshop);
@@ -507,6 +525,7 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("mis eventos listan los sub-eventos del evento para el que tengo ticket")
   void myEventsListTheSubEventsOfAMegaEventIHaveATicketFor() {
     var workshop = subEvent("Taller", "INHERIT");
     var dinner = subEvent("Cena", "OWN");
@@ -531,6 +550,7 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("eliminar el evento elimina sus sub-eventos; eliminar uno deja el evento")
   void deletingTheMegaEventDeletesItsSubEventsButDeletingOneLeavesTheMegaEvent() {
     var workshop = subEvent("Taller", "INHERIT");
     var dinner = subEvent("Cena", "OWN");
@@ -556,6 +576,7 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName("editar un sub-evento lo mantiene dentro de su evento y deja cambiar cómo se entra")
   void editingASubEventKeepsItInsideItsMegaEventAndLetsItChangeHowItIsEntered() {
     var workshop = subEvent("Taller", "INHERIT");
     var path = "/events/" + workshop;
@@ -586,6 +607,8 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "un evento no se edita dejando fuera a un sub-evento, ni se pasa a otro, ni se repite")
   void aMegaEventCannotBeEditedLeavingASubEventOutNorMovedToAnotherEventNorRepeat() {
     var workshop = subEvent("Taller", "INHERIT");
     var path = "/events/" + conference;
@@ -633,6 +656,8 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "mover un sub-evento avisa una vez a los inscritos del evento, y a nadie si es abierto")
   void movingASubEventEmailsThePeopleOfTheMegaEventOnceAndNobodyForAnOpenOne() {
     var workshop = subEvent("Taller", "INHERIT");
     var open = subEvent("Culto", "OPEN");
@@ -672,6 +697,8 @@ class CompositeEventsIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "eliminar un evento avisa a los inscritos, y pasar un sub-evento propio a heredado cancela sus inscripciones")
   void deletingAnEventTellsWhoSignedUpAndChangingAnOwnSubEventToInheritCancelsItsSignUps() {
     var dinner = subEvent("Cena", "OWN");
     var ticket = openRegistration(dinner);

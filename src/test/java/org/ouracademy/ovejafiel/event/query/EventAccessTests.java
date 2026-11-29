@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.AccessLevel;
 import org.ouracademy.ovejafiel.event.domain.Event;
@@ -29,10 +30,12 @@ import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.ouracademy.ovejafiel.user.query.UserResult;
 import org.ouracademy.ovejafiel.user.query.find_user_by_subject.FindUserBySubjectQueryHandler;
 
+@Story(value = "Eventos › Compartir", issue = 121)
 class EventAccessTests {
 
   GetEffectivePermissionsQueryHandler permissions = mock(GetEffectivePermissionsQueryHandler.class);
@@ -79,6 +82,7 @@ class EventAccessTests {
   }
 
   @Test
+  @DisplayName("alguien sin sesión no recibe nada de los permisos")
   void someoneNotSignedInGetsNothingFromThePermissions() {
     event.shareVia(GeneralAccess.CHURCH);
 
@@ -86,6 +90,7 @@ class EventAccessTests {
   }
 
   @Test
+  @DisplayName("el árbol de nodos da ver o gestionar")
   void theTreeGivesViewingOrManaging() {
     assertThat(access.levelOn("me", event)).isEqualTo(AccessLevel.NONE);
     permissionsAre(Permission.EVENTS_READ);
@@ -95,6 +100,7 @@ class EventAccessTests {
   }
 
   @Test
+  @DisplayName("compartir da su rol solo al correo verificado")
   void aShareGivesItsRoleToTheVerifiedEmailOnly() {
     userIs("ana@x.org", true);
     when(shares.findByEventIdAndEmailIgnoreCase(event.getId(), "ana@x.org"))
@@ -106,6 +112,7 @@ class EventAccessTests {
   }
 
   @Test
+  @DisplayName("gana lo más alto entre el árbol y lo compartido")
   void theHighestOfTheTreeAndTheShareWins() {
     permissionsAre(Permission.EVENTS_READ);
     userIs("ana@x.org", true);
@@ -116,6 +123,7 @@ class EventAccessTests {
   }
 
   @Test
+  @DisplayName("un evento de la iglesia lo ve quien es de la iglesia")
   void aChurchEventIsViewedByWhoBelongsToTheChurch() {
     event.shareVia(GeneralAccess.CHURCH);
     assertThat(access.levelOn("me", event)).isEqualTo(AccessLevel.NONE);
@@ -125,6 +133,7 @@ class EventAccessTests {
   }
 
   @Test
+  @DisplayName("un evento restringido no se abre a la iglesia")
   void aRestrictedEventIgnoresTheChurch() {
     inChurch();
 
@@ -132,6 +141,7 @@ class EventAccessTests {
   }
 
   @Test
+  @DisplayName("cualquiera con el enlace abre la página compartida")
   void anyoneWithTheLinkCanOpenTheSharedPage() {
     event.shareVia(GeneralAccess.ANYONE_WITH_LINK);
 
@@ -140,6 +150,7 @@ class EventAccessTests {
   }
 
   @Test
+  @DisplayName("un evento de la iglesia se abre solo para la iglesia")
   void aChurchEventOpensOnlyForTheChurch() {
     event.shareVia(GeneralAccess.CHURCH);
 
@@ -150,11 +161,13 @@ class EventAccessTests {
   }
 
   @Test
+  @DisplayName("un evento restringido se abre solo para quien ya tiene acceso")
   void aRestrictedEventOpensOnlyForWhoAlreadyHasAccess() {
     assertThat(access.canOpen("me", event)).isFalse();
   }
 
   @Test
+  @DisplayName("solo un usuario con correo verificado cuenta como tal")
   void onlyAVerifiedUserWithAnEmailCountsAsOne() {
     userIs("ana@x.org", true);
     assertThat(access.verifiedUser("me").email()).isEqualTo("ana@x.org");

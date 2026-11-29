@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.event.domain.Event;
@@ -40,12 +41,14 @@ import org.ouracademy.ovejafiel.event.repository.EventRepository;
 import org.ouracademy.ovejafiel.event.repository.TicketTypeRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 import org.ouracademy.ovejafiel.user.domain.AppUser;
 import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.ouracademy.ovejafiel.user.query.UserResult;
 import org.springframework.security.access.AccessDeniedException;
 
+@Story(value = "Eventos › Inscripción", issue = 124)
 class RegisterForEventCommandHandlerImplTests {
 
   EventRepository eventRepository = mock(EventRepository.class);
@@ -94,6 +97,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("guarda la inscripción con los datos limpios y un lugar")
   void savesTheSignUpWithCleanedValuesAndASeat() {
     var result = handler.handle(command(" Lucia@X.org "));
 
@@ -111,6 +115,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un usuario con sesión queda vinculado a su inscripción")
   void aSignedInUserIsLinkedToTheirSignUp() {
     var user = new UserResult(UserId.generate(), "me", "lucia@x.org", true);
     when(eventAccess.verifiedUser("me")).thenReturn(user);
@@ -128,6 +133,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el mismo correo dos veces no agrega otra y devuelve los códigos de la primera")
   void theSameEmailTwiceDoesNotAddAnotherAndReturnsTheCodesOfTheFirst() {
     var first = registration(event, general, "lucia@x.org", RegistrationStatus.CONFIRMED);
     when(registrations.findFirstByEventIdAndEmailIgnoreCaseAndStatusNot(
@@ -144,6 +150,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un ticket agotado se rechaza")
   void aFullTicketIsRefused() {
     when(seats.hasRoom(any(), any(), any())).thenReturn(false);
 
@@ -154,6 +161,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una inscripción cerrada se rechaza")
   void aClosedRegistrationIsRefused() {
     setup.setOpen(false);
 
@@ -163,6 +171,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento sin inscripción la rechaza")
   void anEventWithoutRegistrationIsRefused() {
     when(setups.lockByEventId(event.getId())).thenReturn(Optional.empty());
 
@@ -171,6 +180,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una inscripción que pide cuenta rechaza a quien no inició sesión")
   void aRegistrationThatNeedsAnAccountRefusesAnonymousVisitors() {
     setup.configure(true);
 
@@ -180,6 +190,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("quien no puede abrir el evento no se inscribe")
   void whoCannotOpenTheEventCannotSignUp() {
     when(eventAccess.canOpen(any(), any())).thenReturn(false);
 
@@ -188,6 +199,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un ticket de otro evento se rechaza")
   void aTicketOfAnotherEventIsRefused() {
     var other =
         singleEvent(
@@ -207,6 +219,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un ticket que no existe se rechaza")
   void anUnknownTicketIsRefused() {
     assertThatThrownBy(
             () ->
@@ -217,6 +230,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un ticket fuera de sus fechas de venta se rechaza")
   void aTicketOutsideItsSalesWindowIsRefused() {
     general.describe("General", 0, "PEN", 10, null, ZonedDateTime.now().minusDays(1));
 
@@ -226,6 +240,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el nombre, el apellido y el correo son obligatorios")
   void theNamesAndTheEmailAreRequired() {
     assertThatThrownBy(
             () ->
@@ -245,6 +260,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un enlace que no existe no se encuentra")
   void anUnknownLinkIsNotFound() {
     when(eventRepository.findByShareSlug("nope")).thenReturn(Optional.empty());
 
@@ -264,6 +280,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento que hereda lleva a la inscripción de su evento")
   void aSubEventThatInheritsPointsToTheContainersRegistration() {
     subEvent(RegistrationMode.INHERIT);
 
@@ -278,6 +295,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento abierto no tiene inscripción")
   void anOpenSubEventHasNoRegistration() {
     subEvent(RegistrationMode.OPEN);
 
@@ -291,6 +309,7 @@ class RegisterForEventCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un sub-evento con inscripción propia inscribe como cualquier evento")
   void aSubEventWithItsOwnRegistrationSignsUpAsAnyEvent() {
     var child = subEvent(RegistrationMode.OWN);
     var childSetup = registrationSetup(child);

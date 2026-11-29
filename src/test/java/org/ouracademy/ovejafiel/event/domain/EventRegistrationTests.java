@@ -9,11 +9,14 @@ import static org.ouracademy.ovejafiel.organization.OrganizationFixtures.organiz
 
 import java.time.ZonedDateTime;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
+@Story(value = "Eventos › Inscripción", issue = 124)
 class EventRegistrationTests {
 
   Event event =
@@ -24,6 +27,7 @@ class EventRegistrationTests {
           List.of());
 
   @Test
+  @DisplayName("un ticket limpia su nombre y usa la moneda por defecto")
   void aTicketCleansItsNameAndDefaultsTheCurrency() {
     var ticket = new TicketType(event, 0);
 
@@ -35,6 +39,7 @@ class EventRegistrationTests {
   }
 
   @Test
+  @DisplayName("un ticket tiene que tener sentido (precio, cupo y fechas válidos)")
   void aTicketMustMakeSense() {
     var ticket = new TicketType(event, 0);
     var now = ZonedDateTime.now();
@@ -50,6 +55,7 @@ class EventRegistrationTests {
   }
 
   @Test
+  @DisplayName("un ticket se vende solo dentro de sus fechas de venta")
   void aTicketIsOnSaleInsideItsWindowOnly() {
     var ticket = new TicketType(event, 0);
     var now = ZonedDateTime.parse("2026-03-01T12:00:00Z");
@@ -65,6 +71,7 @@ class EventRegistrationTests {
   }
 
   @Test
+  @DisplayName("una inscripción nueva nace abierta y se puede cerrar")
   void aNewSetupIsOpenAndCanBeClosed() {
     var setup = new EventRegistrationSetup(event);
 
@@ -77,6 +84,7 @@ class EventRegistrationTests {
   }
 
   @Test
+  @DisplayName("una inscripción nueva tiene códigos distintos para cancelar y para el ticket")
   void aNewSignUpHasDifferentCancelAndTicketCodes() {
     var first = registration(event, ticket(event, "A", 1), "a@x.org", RegistrationStatus.CONFIRMED);
     var second =
@@ -87,6 +95,7 @@ class EventRegistrationTests {
   }
 
   @Test
+  @DisplayName("marcar el ingreso dos veces no cambia nada y conserva cómo se marcó primero")
   void checkingInIsIdempotentAndKeepsTheFirstSource() {
     var registration =
         registration(event, ticket(event, "A", 1), "a@x.org", RegistrationStatus.CONFIRMED);
@@ -100,6 +109,7 @@ class EventRegistrationTests {
   }
 
   @Test
+  @DisplayName("solo una inscripción confirmada marca su ingreso")
   void onlyAConfirmedSignUpChecksIn() {
     var cancelled =
         registration(event, ticket(event, "A", 1), "a@x.org", RegistrationStatus.CANCELLED);
@@ -109,6 +119,7 @@ class EventRegistrationTests {
   }
 
   @Test
+  @DisplayName("cancelar borra el ingreso")
   void cancellingClearsTheCheckIn() {
     var registration =
         registration(event, ticket(event, "A", 1), "a@x.org", RegistrationStatus.CONFIRMED);

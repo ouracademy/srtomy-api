@@ -15,6 +15,7 @@ import java.time.ZonedDateTime;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.attendance.command.add_visitor.AddVisitorCommand;
@@ -38,12 +39,14 @@ import org.ouracademy.ovejafiel.event.query.find_event_by_id.FindEventByIdQuery;
 import org.ouracademy.ovejafiel.event.query.find_event_by_id.FindEventByIdQueryHandler;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.ouracademy.ovejafiel.user.query.UserResult;
 import org.ouracademy.ovejafiel.user.query.find_user_by_subject.FindUserBySubjectQuery;
 import org.ouracademy.ovejafiel.user.query.find_user_by_subject.FindUserBySubjectQueryHandler;
 
+@Story(value = "Eventos › Asistencia", issue = 124)
 class MarkSelfAttendanceCommandHandlerImplTests {
 
   AttendanceQrToken token = new AttendanceQrToken("a-long-enough-test-secret");
@@ -84,6 +87,7 @@ class MarkSelfAttendanceCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una cuenta vinculada a una persona marca a esa persona")
   void anAccountLinkedToAPersonMarksThatPerson() {
     var personId = PartyId.generate();
     when(markUser.handle(new MarkUserPresentCommand(eventId, userId, CheckInSource.QR_EVENT, null)))
@@ -97,6 +101,7 @@ class MarkSelfAttendanceCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("escanear de nuevo dice que ya está marcado")
   void scanningAgainSaysTheyAreAlreadyMarked() {
     when(markUser.handle(any()))
         .thenReturn(Optional.of(new MarkUserPresentResult(PartyId.generate(), true)));
@@ -106,6 +111,7 @@ class MarkSelfAttendanceCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("también se marca el ticket de la cuenta")
   void theTicketOfTheAccountIsCheckedInAsWell() {
     when(checkIn.handle(new CheckInUserRegistrationCommand(eventId, userId, "me@x.org")))
         .thenReturn(
@@ -120,6 +126,7 @@ class MarkSelfAttendanceCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un correo sin verificar no encuentra el ticket")
   void anUnverifiedEmailDoesNotFindTheTicket() {
     when(users.handle(new FindUserBySubjectQuery("me")))
         .thenReturn(Optional.of(new UserResult(userId, "me", "me@x.org", false)));
@@ -130,6 +137,7 @@ class MarkSelfAttendanceCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una cuenta sin persona y con nombre pasa a ser un visitante vinculado a ella")
   void anAccountWithoutAPersonAndWithANameBecomesAVisitorLinkedToIt() {
     when(addVisitor.handle(any())).thenReturn(new AddVisitorResult(PartyId.generate()));
 
@@ -146,6 +154,7 @@ class MarkSelfAttendanceCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("alguien sin cuenta y con nombre pasa a ser un visitante sin vincular")
   void someoneWithoutAnAccountAndWithANameBecomesAnUnlinkedVisitor() {
     when(addVisitor.handle(any())).thenReturn(new AddVisitorResult(PartyId.generate()));
 
@@ -161,6 +170,7 @@ class MarkSelfAttendanceCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("alguien sin cuenta ni nombre solo se cuenta")
   void someoneWithoutAnAccountOrANameIsJustCounted() {
     var result = handler.handle(new MarkSelfAttendanceCommand(code, null, "   "));
 
@@ -171,6 +181,7 @@ class MarkSelfAttendanceCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un código alterado no se encuentra")
   void anAlteredCodeIsNotFound() {
     assertThatThrownBy(() -> handler.handle(new MarkSelfAttendanceCommand(code + "x", null, null)))
         .isInstanceOf(NoSuchElementException.class);
@@ -179,6 +190,7 @@ class MarkSelfAttendanceCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un código vencido pide el actual")
   void anExpiredCodeAsksForTheCurrentOne() {
     var old = token.issue(eventId, Instant.now().minusSeconds(3600));
 
@@ -189,6 +201,7 @@ class MarkSelfAttendanceCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un evento que no es ahora no toma asistencia")
   void anEventNotOnNowDoesNotTakeAttendance() {
     eventAt(ZonedDateTime.now().plusDays(2), ZonedDateTime.now().plusDays(2).plusHours(2));
 
@@ -202,6 +215,7 @@ class MarkSelfAttendanceCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un código de un evento que ya no existe no se encuentra")
   void aCodeOfAnEventThatNoLongerExistsIsNotFound() {
     when(events.handle(new FindEventByIdQuery(eventId))).thenReturn(Optional.empty());
 

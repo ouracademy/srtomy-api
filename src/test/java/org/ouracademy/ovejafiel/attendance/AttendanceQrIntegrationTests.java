@@ -6,12 +6,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.notification.SentEmails;
 import org.ouracademy.ovejafiel.notification.TestEmailConfig;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommand;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommandHandler;
@@ -33,6 +35,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, TestEmailConfig.class})
+@Story(value = "Eventos › Asistencia", issue = 124)
 class AttendanceQrIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -82,6 +85,7 @@ class AttendanceQrIntegrationTests {
   // --- a service without registration
 
   @Test
+  @DisplayName("un culto sin inscripción marca personas, visitantes e invitados sin nombre")
   void aServiceWithoutRegistrationMarksPeopleVisitorsAndAnonymousGuests() {
     var visitor =
         read(
@@ -109,6 +113,8 @@ class AttendanceQrIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "un visitante nuevo empieza como visitante en el nodo del evento y su estado puede crecer")
   void aNewVisitorStartsAsAVisitorInTheNodeOfTheEventAndTheStateCanGrow() {
     var personId =
         read(body(
@@ -132,6 +138,7 @@ class AttendanceQrIntegrationTests {
   }
 
   @Test
+  @DisplayName("un cargo hace miembro a la persona, pida el estado que pida")
   void aPositionMakesAPersonAMemberWhateverTheStateAsked() {
     var position =
         read(body(
@@ -155,6 +162,7 @@ class AttendanceQrIntegrationTests {
   }
 
   @Test
+  @DisplayName("solo quien toma asistencia marca a otros o muestra el QR")
   void onlyWhoTakesAttendanceMarksOthersOrShowsTheQr() {
     holdAccess(bob, group, PredefinedRoles.MEMBER.value());
     var uri = "/events/" + serviceId + "/attendance";
@@ -172,6 +180,7 @@ class AttendanceQrIntegrationTests {
   // --- the QR of the event
 
   @Test
+  @DisplayName("el QR del evento marca a quien lo escanea, con o sin cuenta")
   void theQrOfTheEventMarksWhoScansItWithOrWithoutAnAccount() {
     holdAccess(bob, group, PredefinedRoles.MEMBER.value());
     var qr = qr(serviceId);
@@ -202,6 +211,7 @@ class AttendanceQrIntegrationTests {
   }
 
   @Test
+  @DisplayName("una cuenta sin persona pasa a ser el visitante que nombró y no cuenta dos veces")
   void anAccountWithoutAPersonBecomesTheVisitorItNamedAndIsNotCountedTwice() {
     var qr = qr(serviceId);
 
@@ -215,6 +225,7 @@ class AttendanceQrIntegrationTests {
   }
 
   @Test
+  @DisplayName("un código que no hicimos o de un evento que no es ahora se rechaza")
   void aCodeThatWasNotMadeByUsOrIsForAnEventNotOnNowIsRefused() {
     var qr = qr(serviceId);
 
@@ -235,6 +246,7 @@ class AttendanceQrIntegrationTests {
   // --- the QR of the ticket
 
   @Test
+  @DisplayName("el ujier escanea el ticket y la inscripción se marca una sola vez")
   void theUsherScansTheTicketAndTheSignUpIsCheckedInOnlyOnce() {
     holdAccess(bob, group, PredefinedRoles.MEMBER.value());
     var course = createEvent("Curso", true, onNow());
@@ -313,6 +325,7 @@ class AttendanceQrIntegrationTests {
   }
 
   @Test
+  @DisplayName("escanear el QR del evento también marca el ticket de la cuenta")
   void scanningTheQrOfTheEventAlsoChecksInTheTicketOfTheAccount() {
     var course = createEvent("Curso", true, onNow());
     var slug = json(alice, "/events/" + course + "/sharing").get("slug").asText();
@@ -341,6 +354,7 @@ class AttendanceQrIntegrationTests {
   }
 
   @Test
+  @DisplayName("un ujier marca a mano una inscripción y quita la marca")
   void anUsherMarksASignUpByHandAndTakesTheMarkBack() {
     var course = createEvent("Curso", true, onNow());
     var slug = json(alice, "/events/" + course + "/sharing").get("slug").asText();
