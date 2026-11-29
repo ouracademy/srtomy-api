@@ -23,7 +23,7 @@ Por qué: el producto guarda datos personales y la asistencia de los miembros de
 
 ### Lo que la app hace lo dicen las pruebas
 
-El plan vive en el issue de GitHub y lo que la app hace lo dicen las pruebas. Por eso cada `@story` cita su issue, se agrupa por «Módulo › Funcionalidad» (por ejemplo «Eventos › Inscripción») y cada caso es un escenario escrito en español, que se lee como el criterio de aceptación que prueba.
+Cada `@story` cita su issue, se agrupa por «Módulo › Funcionalidad» (por ejemplo «Eventos › Inscripción») y cada caso es un escenario escrito en español, que se lee como el criterio de aceptación que prueba.
 
 ### Los niveles
 
