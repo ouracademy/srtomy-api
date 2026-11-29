@@ -21,6 +21,7 @@ import com.tngtech.archunit.lang.CompositeArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.GeneralCodingRules;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -451,7 +452,7 @@ class ArchitectureTests {
               "each test of a story is a scenario, written in Spanish (see the testing skill)");
 
   private static ArchCondition<JavaClass> nameTheirModuleFeatureAndIssue() {
-    return new ArchCondition<>("name a listed module, a feature and an issue") {
+    return new ArchCondition<>("name a listed module, a feature and their issues") {
       @Override
       public void check(JavaClass javaClass, ConditionEvents events) {
         Story story = javaClass.getAnnotationOfType(Story.class);
@@ -461,8 +462,12 @@ class ArchitectureTests {
           problem = "is not titled «Module › Feature»";
         } else if (!STORY_MODULES.contains(title.group(1))) {
           problem = "has the module «" + title.group(1) + "», not one of " + STORY_MODULES;
-        } else if (story.issue() <= 0) {
-          problem = "cites the issue " + story.issue() + ", not a GitHub issue number";
+        } else if (story.issue().length == 0) {
+          problem = "cites no issue";
+        } else if (Arrays.stream(story.issue()).anyMatch(issue -> issue <= 0)) {
+          problem = "cites " + Arrays.toString(story.issue()) + ", not GitHub issue numbers";
+        } else if (Arrays.stream(story.issue()).distinct().count() != story.issue().length) {
+          problem = "cites the same issue twice in " + Arrays.toString(story.issue());
         } else {
           problem = null;
         }

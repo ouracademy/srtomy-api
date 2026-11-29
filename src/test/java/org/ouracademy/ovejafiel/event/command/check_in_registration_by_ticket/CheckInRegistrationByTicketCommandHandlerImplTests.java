@@ -34,7 +34,9 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
-@Story(value = "Eventos › Inscripción", issue = 124)
+@Story(
+    value = "Eventos › Inscripción",
+    issue = {124, 125})
 class CheckInRegistrationByTicketCommandHandlerImplTests {
 
   EventRegistrationRepository repository = mock(EventRegistrationRepository.class);

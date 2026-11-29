@@ -36,7 +36,9 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, TestEmailConfig.class})
-@Story(value = "Eventos › Compartir", issue = 121)
+@Story(
+    value = "Eventos › Compartir",
+    issue = {121, 124})
 class SharingIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();

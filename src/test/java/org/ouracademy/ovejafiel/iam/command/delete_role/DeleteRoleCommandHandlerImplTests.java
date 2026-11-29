@@ -17,7 +17,9 @@ import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
-@Story(value = "Accesos › Cargos y permisos", issue = 118)
+@Story(
+    value = "Accesos › Cargos y permisos",
+    issue = {118, 119})
 class DeleteRoleCommandHandlerImplTests {
 
   IamRoleRepository repository = mock(IamRoleRepository.class);

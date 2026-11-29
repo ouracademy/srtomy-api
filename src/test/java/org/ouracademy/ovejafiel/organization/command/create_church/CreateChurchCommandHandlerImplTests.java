@@ -46,7 +46,9 @@ import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.ouracademy.ovejafiel.user.query.UserResult;
 
 @ExtendWith(MockitoExtension.class)
-@Story(value = "Iglesia › Alta de iglesia", issue = 117)
+@Story(
+    value = "Iglesia › Alta de iglesia",
+    issue = {117, 119})
 class CreateChurchCommandHandlerImplTests {
 
   static final OrganizationInfo CHURCH_INFO = new OrganizationInfo("Iglesia", null, null, null);

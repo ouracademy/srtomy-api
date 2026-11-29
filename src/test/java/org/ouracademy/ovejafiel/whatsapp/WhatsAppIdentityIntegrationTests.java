@@ -44,7 +44,9 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
-@Story(value = "WhatsApp › Quién escribe", issue = 129)
+@Story(
+    value = "WhatsApp › Quién escribe",
+    issue = {129, 130})
 class WhatsAppIdentityIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
