@@ -370,7 +370,7 @@ class ArchitectureTests {
           .because("use the logger: Cloud Logging only structures what goes through it");
 
   /*
-   * The suffix of a test class is its level of the test pyramid (constitution, principle II), and
+   * The suffix of a test class is its level of the test pyramid (the `testing` skill), and
    * CI picks the classes of each stage by it: *Tests first, then *IntegrationTests, then
    * *SmokeTests. Only the last two may load the full context, and both must.
    */
@@ -396,7 +396,7 @@ class ArchitectureTests {
                   .allowEmptyShould(true))
           .because(
               "CI runs each level of the test pyramid in its own stage, chosen by the suffix"
-                  + " (see the test-pyramid skill)");
+                  + " (see the testing skill)");
 
   @ArchTest
   static final ArchRule no_java_util_logging =

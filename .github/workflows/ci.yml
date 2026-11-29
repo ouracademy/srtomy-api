@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The levels of the test pyramid (constitution, principle II) run in order, the fastest first,
+  # The levels of the test pyramid (the `testing` skill) run in order, the fastest first,
   # chosen by the suffix of the class: a failure in a fast level stops the run before the slow ones.
   #   1. *Tests: unit and component (@WebMvcTest), no database, with spotless and the JaCoCo floor
   #   2. *IntegrationTests: the full context against Postgres

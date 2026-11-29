@@ -37,3 +37,6 @@ build/
 
 ### SonarScanner ###
 .scannerwork/
+
+# Python bytecode cache
+__pycache__/

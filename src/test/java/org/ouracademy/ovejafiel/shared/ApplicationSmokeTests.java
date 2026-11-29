@@ -10,9 +10,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * Smoke level of the test pyramid (constitution, principle II): the application starts on a real
- * port and answers the basics. CI runs it last, after the unit and integration tests; anything more
- * than "it starts and answers" belongs in a lower level.
+ * Smoke level of the test pyramid (the `testing` skill): the application starts on a real port and
+ * answers the basics. CI runs it last, after the unit and integration tests; anything more than "it
+ * starts and answers" belongs in a lower level.
  */
 // Without TestSecurityConfig, SecurityConfig's real JwtDecoder bean would call out to Auth0's
 // live OIDC discovery endpoint on every context load — never acceptable in a test.
