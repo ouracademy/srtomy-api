@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """What the API does, read from its story test classes without compiling or running them (the
-testing skill): each class with @Story(value = "Módulo › Funcionalidad", issue = N) is a feature
+testing skill): each class with @Story(value = "Módulo › Funcionalidad", issue = N) (or issue =
+{N, M}) is a feature
 and the @DisplayName of each of its tests is a scenario. The same tree as `pnpm features` in
 srtomy-ui.
 
@@ -19,9 +20,11 @@ SEPARATOR = " › "
 LITERAL = r'"(?:\\.|[^"\\])*"'
 # A string written as one literal or as several joined with +, as google-java-format splits it.
 STRING = rf"((?:{LITERAL}\s*\+?\s*)+)"
+# One issue number, or several between braces.
+ISSUES = r"(\d+|\{[\d\s,]*\})"
 STORY = re.compile(
-    rf"@Story\(\s*(?:value\s*=\s*)?{STRING},\s*issue\s*=\s*(\d+)\s*\)"
-    rf"|@Story\(\s*issue\s*=\s*(\d+)\s*,\s*value\s*=\s*{STRING}\)"
+    rf"@Story\(\s*(?:value\s*=\s*)?{STRING},\s*issue\s*=\s*{ISSUES}\s*\)"
+    rf"|@Story\(\s*issue\s*=\s*{ISSUES}\s*,\s*value\s*=\s*{STRING}\)"
 )
 DISPLAY_NAME = re.compile(rf"@DisplayName\(\s*{STRING}\)")
 
@@ -33,7 +36,7 @@ def text_of(literals):
 
 
 def stories(source):
-    """The (title, issue, scenarios) of a test class, or None if it is not a story."""
+    """The (title, issues, scenarios) of a test class, or None if it is not a story."""
     found = STORY.search(source)
     if not found:
         return None
@@ -41,7 +44,7 @@ def stories(source):
         (found.group(1), found.group(2)) if found.group(1) else (found.group(4), found.group(3))
     )
     scenarios = [text_of(m.group(1)) for m in DISPLAY_NAME.finditer(source, found.end())]
-    return text_of(title), int(issue), scenarios
+    return text_of(title), [int(n) for n in re.findall(r"\d+", issue)], scenarios
 
 
 def catalog(sources):
@@ -51,14 +54,13 @@ def catalog(sources):
         story = stories(source)
         if story is None:
             continue
-        title, issue, scenarios = story
+        title, issues, scenarios = story
         module, _, feature = title.partition(SEPARATOR)
         entry = features.setdefault(
             (module, feature),
             {"module": module, "feature": feature, "issues": [], "scenarios": []},
         )
-        if issue not in entry["issues"]:
-            entry["issues"].append(issue)
+        entry["issues"].extend(n for n in issues if n not in entry["issues"])
         entry["scenarios"].extend(s for s in scenarios if s not in entry["scenarios"])
     return [features[key] for key in sorted(features, key=lambda k: (k[0].casefold(), k[1].casefold()))]
 

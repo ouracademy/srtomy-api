@@ -66,6 +66,17 @@ class Catalog(unittest.TestCase):
             ],
         )
 
+    def test_reads_a_class_that_cites_several_issues(self):
+        self.assertEqual(
+            features.catalog(
+                [
+                    story_class("Accesos › Niveles de los cargos", "{118, 119}", '"un cargo da su nivel"'),
+                    story_class("Accesos › Niveles de los cargos", 119, '"un nivel en uso no se borra"'),
+                ]
+            )[0]["issues"],
+            [118, 119],
+        )
+
     def test_ignores_classes_that_are_not_stories(self):
         self.assertEqual(
             features.catalog(['class FooTests {\n  @Test\n  @DisplayName("x")\n  void x() {}\n}\n']),

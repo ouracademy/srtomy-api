@@ -22,6 +22,10 @@ public @interface Story {
   /** The module and the feature, as {@code "Eventos › Inscripción"}. */
   String value();
 
-  /** The number of the GitHub issue of this repository that keeps the story. */
-  int issue();
+  /**
+   * The numbers of the GitHub issues of this repository that keep the story: one, as {@code issue =
+   * 124}, or several when the class covers scenarios of more than one, as {@code issue = {118,
+   * 119}}.
+   */
+  int[] issue();
 }

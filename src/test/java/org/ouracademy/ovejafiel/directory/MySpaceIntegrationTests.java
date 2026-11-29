@@ -35,7 +35,9 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
-@Story(value = "Mi espacio › Página de inicio", issue = 122)
+@Story(
+    value = "Mi espacio › Página de inicio",
+    issue = {122, 124})
 class MySpaceIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();

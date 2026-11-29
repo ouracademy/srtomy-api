@@ -36,7 +36,9 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
-@Story(value = "Accesos › Niveles de los cargos", issue = 119)
+@Story(
+    value = "Accesos › Niveles de los cargos",
+    issue = {118, 119})
 class IamAccessIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
