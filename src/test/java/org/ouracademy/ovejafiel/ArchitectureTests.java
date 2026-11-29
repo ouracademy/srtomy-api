@@ -23,6 +23,12 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.GeneralCodingRules;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.ouracademy.ovejafiel.shared.Story;
 
 /**
  * Executable source of truth for docs/code-style.md: module isolation, the layers inside a module
@@ -397,6 +403,78 @@ class ArchitectureTests {
           .because(
               "CI runs each level of the test pyramid in its own stage, chosen by the suffix"
                   + " (see the testing skill)");
+
+  /**
+   * The modules a {@link Story} can belong to: the sections of the portal and of GLOSSARY.md. The
+   * list is the same in srtomy-ui ({@code MODULES} in {@code scripts/test-levels.mts}); a new
+   * module is added in both.
+   */
+  private static final List<String> STORY_MODULES =
+      List.of(
+          "Iglesia",
+          "Personas",
+          "Accesos",
+          "Eventos",
+          "Mi espacio",
+          "WhatsApp",
+          "Asistente",
+          "Portal");
+
+  /** «Módulo › Funcionalidad»: two non-empty parts around a single separator. */
+  private static final Pattern STORY_TITLE = Pattern.compile("^([^›]*\\S) › (\\S[^›]*)$");
+
+  @ArchTest
+  static final ArchRule stories_name_their_module_feature_and_issue =
+      classes()
+          .that()
+          .areAnnotatedWith(Story.class)
+          .should(nameTheirModuleFeatureAndIssue())
+          .allowEmptyShould(true)
+          .because("what the API does is read from the story classes (see the testing skill)");
+
+  @ArchTest
+  static final ArchRule story_scenarios_have_a_display_name =
+      methods()
+          .that(
+              DescribedPredicate.describe(
+                  "are tests",
+                  (JavaMethod method) ->
+                      method.isAnnotatedWith(Test.class)
+                          || method.isAnnotatedWith(ParameterizedTest.class)))
+          .and()
+          .areDeclaredInClassesThat()
+          .areAnnotatedWith(Story.class)
+          .should()
+          .beAnnotatedWith(DisplayName.class)
+          .allowEmptyShould(true)
+          .because(
+              "each test of a story is a scenario, written in Spanish (see the testing skill)");
+
+  private static ArchCondition<JavaClass> nameTheirModuleFeatureAndIssue() {
+    return new ArchCondition<>("name a listed module, a feature and an issue") {
+      @Override
+      public void check(JavaClass javaClass, ConditionEvents events) {
+        Story story = javaClass.getAnnotationOfType(Story.class);
+        Matcher title = STORY_TITLE.matcher(story.value());
+        String problem;
+        if (!title.matches()) {
+          problem = "is not titled «Module › Feature»";
+        } else if (!STORY_MODULES.contains(title.group(1))) {
+          problem = "has the module «" + title.group(1) + "», not one of " + STORY_MODULES;
+        } else if (story.issue() <= 0) {
+          problem = "cites the issue " + story.issue() + ", not a GitHub issue number";
+        } else {
+          problem = null;
+        }
+        events.add(
+            new SimpleConditionEvent(
+                javaClass,
+                problem == null,
+                String.format(
+                    "@Story(\"%s\") of %s %s", story.value(), javaClass.getName(), problem)));
+      }
+    };
+  }
 
   @ArchTest
   static final ArchRule no_java_util_logging =
