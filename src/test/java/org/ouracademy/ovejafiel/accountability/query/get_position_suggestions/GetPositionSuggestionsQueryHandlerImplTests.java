@@ -7,13 +7,16 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.accountability.query.get_position_suggestions.PositionSuggestionsResult.Suggestion;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.iam.query.expand_permissions.ExpandPermissionsQuery;
 import org.ouracademy.ovejafiel.iam.query.expand_permissions.ExpandPermissionsQueryHandler;
 import org.ouracademy.ovejafiel.iam.query.expand_permissions.ExpandPermissionsResult;
+import org.ouracademy.ovejafiel.shared.Story;
 
+@Story(value = "Iglesia › Alta de iglesia", issue = 117)
 class GetPositionSuggestionsQueryHandlerImplTests {
 
   ExpandPermissionsQueryHandler expand = mock(ExpandPermissionsQueryHandler.class);
@@ -32,6 +35,7 @@ class GetPositionSuggestionsQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("sugiere nombres de cargos de distintas tradiciones")
   void suggestsNamesFromSeveralTraditions() {
     expandRolesToTheirIds();
 
@@ -46,6 +50,7 @@ class GetPositionSuggestionsQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("cada sugerencia trae los permisos de sus niveles base")
   void eachSuggestionCarriesThePermissionsOfItsBaseRoles() {
     expandRolesToTheirIds();
 
@@ -63,6 +68,7 @@ class GetPositionSuggestionsQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("una etiqueta no da permisos")
   void labelsGiveNothing() {
     expandRolesToTheirIds();
 
@@ -75,6 +81,7 @@ class GetPositionSuggestionsQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("nunca sugiere Propietario")
   void neverSuggestsOwner() {
     expandRolesToTheirIds();
 

@@ -13,6 +13,7 @@ import static org.ouracademy.ovejafiel.organization.OrganizationFixtures.organiz
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -35,6 +36,7 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.person.command.create_person.CreatePersonCommand;
 import org.ouracademy.ovejafiel.person.command.create_person.CreatePersonCommandHandler;
 import org.ouracademy.ovejafiel.person.command.create_person.CreatePersonResult;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommand;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommandHandler;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
@@ -44,6 +46,7 @@ import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.ouracademy.ovejafiel.user.query.UserResult;
 
 @ExtendWith(MockitoExtension.class)
+@Story(value = "Iglesia › Alta de iglesia", issue = 117)
 class CreateChurchCommandHandlerImplTests {
 
   static final OrganizationInfo CHURCH_INFO = new OrganizationInfo("Iglesia", null, null, null);
@@ -107,6 +110,8 @@ class CreateChurchCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName(
+      "el alta hace Propietario al creador, crea los cargos con su nivel y luego la ficha del creador")
   void ownerComesFirstThenPositionsWithTheirLevelThenTheCreatorsPerson() {
     var userId = UserId.generate();
     givenUserAndTree(userId);
@@ -155,6 +160,7 @@ class CreateChurchCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("el cargo del creador que no está en la lista se crea como etiqueta, sin permisos")
   void theCreatorsPositionThatIsNotInTheListIsCreatedAsALabel() {
     givenUserAndTree(UserId.generate());
     givenPositionsAreCreated();
@@ -173,6 +179,7 @@ class CreateChurchCommandHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un creador sin cargo no queda con ninguno")
   void aCreatorWithoutPositionHoldsNone() {
     givenUserAndTree(UserId.generate());
     when(createPersonCommandHandler.handle(any()))

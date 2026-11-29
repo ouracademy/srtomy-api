@@ -8,10 +8,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommand;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommandHandler;
@@ -33,6 +35,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
+@Story(value = "Mi espacio › Página de inicio", issue = 122)
 class MySpaceIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -85,6 +88,7 @@ class MySpaceIntegrationTests {
   }
 
   @Test
+  @DisplayName("una persona vinculada sin cargo es miembro de su nodo y de lo que cuelga de él")
   void aLinkedPersonWithoutPositionIsAMemberOfTheirNodeAndBelow() {
     assertThat(permissions(bob, group)).containsExactlyInAnyOrder("org.read", "events.read");
     assertThat(permissions(bob, subgroup)).containsExactlyInAnyOrder("org.read", "events.read");
@@ -99,6 +103,7 @@ class MySpaceIntegrationTests {
   }
 
   @Test
+  @DisplayName("una cuenta sin persona vinculada no tiene acceso")
   void anAccountWithoutALinkedPersonHasNoAccess() {
     assertThat(permissions(dan, group)).isEmpty();
     assertThat(json(dan, "/me/organizations")).isEmpty();
@@ -107,6 +112,7 @@ class MySpaceIntegrationTests {
   }
 
   @Test
+  @DisplayName("el nivel de miembro es el piso y nunca limita a un cargo")
   void theMemberLevelIsTheFloorAndNeverCapsAPosition() {
     var leaderPosition = createPosition("Líder de jóvenes", PredefinedRoles.LEADER.value());
     var person = createPerson("Carlos", group, leaderPosition);
@@ -117,6 +123,7 @@ class MySpaceIntegrationTests {
   }
 
   @Test
+  @DisplayName("la lista de accesos no muestra el nivel de miembro implícito")
   void theAccessListLeavesOutTheImplicitMemberLevel() {
     var emails = json(alice, "/organizations/" + group + "/access").findValuesAsText("email");
 
@@ -125,6 +132,7 @@ class MySpaceIntegrationTests {
   }
 
   @Test
+  @DisplayName("un miembro está en el árbol y en el directorio de su iglesia")
   void aMemberIsInTheTreeAndTheDirectoryOfTheirChurch() {
     var nodes = json(bob, "/me/organizations");
     var ids = new ArrayList<String>();
@@ -140,6 +148,7 @@ class MySpaceIntegrationTests {
   }
 
   @Test
+  @DisplayName("mis nodos son solo los de mi propia persona")
   void myNodesAreOnlyTheOnesOfMyOwnPerson() {
     var lucia = createPerson("Lucía", location);
     var led = createGroup("Misiones", location);
@@ -162,6 +171,7 @@ class MySpaceIntegrationTests {
   }
 
   @Test
+  @DisplayName("mis eventos son a los que fui o en los que me inscribí")
   void myEventsAreTheOnesIAttendedOrSignedUpFor() {
     var event = createEvent("Retiro", group);
     var otherPerson = createPerson("Otro", group);
@@ -193,6 +203,7 @@ class MySpaceIntegrationTests {
   }
 
   @Test
+  @DisplayName("una inscripción por correo solo cuenta con el correo verificado")
   void aSignUpByEmailOnlyCountsForAVerifiedEmail() {
     openCourse();
     register(null, email(dan));
@@ -206,6 +217,7 @@ class MySpaceIntegrationTests {
   }
 
   @Test
+  @DisplayName("Mi espacio pide sesión")
   void theEndpointsNeedASession() {
     assertThat(
             client.get().uri("/me/nodes").exchange().returnResult(String.class).getStatus().value())

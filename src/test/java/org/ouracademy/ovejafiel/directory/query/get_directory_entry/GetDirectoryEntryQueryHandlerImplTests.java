@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.directory.query.ChurchAccess;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader;
@@ -25,8 +26,10 @@ import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.springframework.security.access.AccessDeniedException;
 
+@Story(value = "Iglesia › Visibilidad", issue = 114)
 class GetDirectoryEntryQueryHandlerImplTests {
 
   ChurchAccess churchAccess = mock(ChurchAccess.class);
@@ -59,6 +62,7 @@ class GetDirectoryEntryQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("la información básica y los nodos hijos siempre se ven")
   void theBasicInformationAndTheChildrenAreAlwaysThere() {
     var result = entry(MemberVisibility.LEADERS);
 
@@ -70,6 +74,8 @@ class GetDirectoryEntryQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName(
+      "un nodo público o de toda la iglesia muestra sus personas a cualquiera de la iglesia")
   void publicAndChurchNodesShowTheirPeopleToAnyoneInTheChurch() {
     for (var visibility : List.of(MemberVisibility.PUBLIC, MemberVisibility.CHURCH)) {
       var result = entry(visibility);
@@ -80,6 +86,7 @@ class GetDirectoryEntryQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("solo miembros las muestra a sus miembros y a quien puede leer personas")
   void membersOnlyShowsThemToTheMembersAndToWhoCanReadPeople() {
     when(churchAccess.can("me", groupId, Permission.MEMBERS_READ)).thenReturn(false);
     when(churchAccess.isMemberOf("me", church, groupId)).thenReturn(false);
@@ -95,6 +102,8 @@ class GetDirectoryEntryQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName(
+      "solo líderes las muestra solo a quien puede leer personas, aunque otros sean miembros")
   void leadersOnlyShowsThemToWhoCanReadPeopleEvenIfTheyAreMembers() {
     when(churchAccess.isMemberOf("me", church, groupId)).thenReturn(true);
     when(churchAccess.can("me", groupId, Permission.MEMBERS_READ)).thenReturn(false);
@@ -107,6 +116,7 @@ class GetDirectoryEntryQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("las personas ocultas ni siquiera se leen")
   void hiddenPeopleAreNotEvenRead() {
     entry(MemberVisibility.LEADERS);
 
@@ -114,6 +124,7 @@ class GetDirectoryEntryQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("alguien de fuera de la iglesia recibe un rechazo")
   void someoneOutsideTheChurchIsDenied() {
     doThrow(new AccessDeniedException("no")).when(churchAccess).requireMember("me", church);
 
@@ -123,6 +134,7 @@ class GetDirectoryEntryQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("un nodo que no existe no se encuentra")
   void anUnknownNodeIsNotFound() {
     when(findChurch.handle(any())).thenReturn(Optional.empty());
 

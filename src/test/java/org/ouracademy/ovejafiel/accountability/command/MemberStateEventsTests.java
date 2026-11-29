@@ -5,12 +5,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.accountability.domain.MemberStateEvent;
 import org.ouracademy.ovejafiel.accountability.repository.MemberStateEventRepository;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 
+@Story(value = "Personas › Estados y crecimiento", issue = 126)
 class MemberStateEventsTests {
 
   MemberStateEventRepository repository = mock(MemberStateEventRepository.class);
@@ -25,6 +28,7 @@ class MemberStateEventsTests {
   }
 
   @Test
+  @DisplayName("llegar no tiene estado anterior")
   void joiningHasNoPreviousState() {
     events.joined(person, node, "VISITOR");
 
@@ -36,6 +40,7 @@ class MemberStateEventsTests {
   }
 
   @Test
+  @DisplayName("un cambio guarda el estado anterior y el nuevo")
   void aChangeKeepsBothStates() {
     events.changed(person, node, "VISITOR", "MEMBER");
 
@@ -45,6 +50,7 @@ class MemberStateEventsTests {
   }
 
   @Test
+  @DisplayName("irse no tiene estado nuevo")
   void leavingHasNoNewState() {
     events.left(person, node, "MEMBER");
 
@@ -54,6 +60,7 @@ class MemberStateEventsTests {
   }
 
   @Test
+  @DisplayName("mantener el mismo estado no es un cambio")
   void keepingTheSameStateIsNotAnEvent() {
     events.changed(person, node, "MEMBER", "MEMBER");
 

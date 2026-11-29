@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.accountability.query.get_member_growth.GetMemberGrowthQuery;
 import org.ouracademy.ovejafiel.accountability.query.get_member_growth.GetMemberGrowthQueryHandler;
@@ -51,6 +52,7 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.BucketUnit;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -65,6 +67,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(OrganizationController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
+@Story(value = "Iglesia › Alta de iglesia", issue = 117)
 class OrganizationControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -110,6 +113,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("el alta de iglesia se hace a nombre del usuario que inició sesión")
   void createBuildsTheChurchCommandForTheSignedInUser() {
     var id = PartyId.generate();
     var command =
@@ -151,6 +155,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("un alta sin cargos ni niveles los deja vacíos")
   void createWithoutPositionsNorPositionLevelsUsesEmptyOnes() {
     var id = PartyId.generate();
     var command =
@@ -207,6 +212,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("un alta sin sede se rechaza")
   void createWithoutALocationIsBadRequest() {
     assertThat(
             mvc.post()
@@ -219,6 +225,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("un alta con una red social inválida se rechaza")
   void createWithAnInvalidSocialLinkIsBadRequest() {
     assertThat(
             mvc.post()
@@ -234,6 +241,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("leer un nodo sin permiso se rechaza")
   void readingANodeWithoutPermissionIsForbidden() {
     var id = PartyId.generate();
     given(authorizeQueryHandler.handle(new AuthorizeQuery("test-user", id, Permission.ORG_READ)))
@@ -245,6 +253,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("crear un nodo hijo pide permiso de crear hijos en el padre")
   void creatingAChildNeedsCreateChildOnTheParent() {
     var parentId = PartyId.generate();
     given(
@@ -266,6 +275,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("eliminar un nodo pide su permiso de eliminar")
   void deletingNeedsOrgDelete() {
     var id = PartyId.generate();
     given(authorizeQueryHandler.handle(new AuthorizeQuery("test-user", id, Permission.ORG_DELETE)))
@@ -278,6 +288,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("un nodo que no existe no se encuentra")
   void findByIdOfAnUnknownOrganizationIsNotFound() {
     given(findOrganizationByIdQueryHandler.handle(any())).willReturn(Optional.empty());
 
@@ -289,6 +300,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("editar un nodo que no existe responde que no se encontró")
   void editOfAnUnknownOrganizationIsNotFound() {
     given(editOrganizationCommandHandler.handle(any())).willReturn(Optional.empty());
 
@@ -302,6 +314,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("una sede sin nodo padre se rechaza")
   void createLocationWithoutAParentIsBadRequest() {
     assertThat(
             mvc.post()
@@ -313,6 +326,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("editar una sede que no existe responde que no se encontró")
   void updateOfAnUnknownLocationIsNotFound() {
     given(updateLocationCommandHandler.handle(any())).willReturn(Optional.empty());
 
@@ -326,6 +340,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("editar un grupo que no existe responde que no se encontró")
   void updateOfAnUnknownGroupIsNotFound() {
     given(updateLocationChildCommandHandler.handle(any())).willReturn(Optional.empty());
 
@@ -339,6 +354,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("un grupo no se puede cambiar a iglesia ni a sede")
   void updateRejectsAChurchOrLocationType() {
     assertThat(
             mvc.put()
@@ -350,6 +366,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("el crecimiento trae los totales de hoy y los meses, con el rango acotado")
   void growthReturnsTheCurrentCountsAndTheMonthsAndClampsTheRange() {
     var id = PartyId.generate();
     var below = PartyId.generate();
@@ -380,6 +397,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("el crecimiento pide permiso de leer personas")
   void growthNeedsMembersRead() {
     org.mockito.Mockito.doThrow(new org.springframework.security.access.AccessDeniedException("no"))
         .when(authorizeQueryHandler)
@@ -394,6 +412,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("el crecimiento por rango trae los totales de hoy y cada periodo")
   void growthRangeReturnsTheCurrentCountsAndTheBuckets() {
     var id = PartyId.generate();
     var below = PartyId.generate();
@@ -446,6 +465,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("el crecimiento por rango pide permiso de leer personas")
   void growthRangeNeedsMembersRead() {
     doThrow(new org.springframework.security.access.AccessDeniedException("no"))
         .when(authorizeQueryHandler)
@@ -463,6 +483,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("un rango que empieza después de terminar se rechaza")
   void growthRangeWithStartAfterEndIsBadRequest() {
     var id = PartyId.generate();
 
@@ -478,6 +499,7 @@ class OrganizationControllerTests {
   }
 
   @Test
+  @DisplayName("eliminar un nodo responde según lo que pasó")
   void deleteMapsEachOutcomeToItsStatus() {
     var id = PartyId.generate();
     var uri = "/v1/organizations/" + id.value();

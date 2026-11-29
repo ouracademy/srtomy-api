@@ -10,6 +10,7 @@ import static org.ouracademy.ovejafiel.accountability.domain.SystemAccountabilit
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityTypeId;
 import org.ouracademy.ovejafiel.accountability.query.PositionResult;
@@ -19,12 +20,14 @@ import org.ouracademy.ovejafiel.iam.query.find_accessible_organizations.Accessib
 import org.ouracademy.ovejafiel.iam.query.find_accessible_organizations.FindAccessibleOrganizationsQueryHandler;
 import org.ouracademy.ovejafiel.organization.domain.Organization.Type;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.ouracademy.ovejafiel.user.query.UserResult;
 import org.ouracademy.ovejafiel.user.query.find_linked_person.FindLinkedPersonQueryHandler;
 import org.ouracademy.ovejafiel.user.query.find_linked_person.FindLinkedPersonResult;
 import org.ouracademy.ovejafiel.user.query.find_user_by_subject.FindUserBySubjectQueryHandler;
 
+@Story(value = "Mi espacio › Página de inicio", issue = 122)
 class GetMyNodesQueryHandlerImplTests {
 
   FindUserBySubjectQueryHandler users = mock(FindUserBySubjectQueryHandler.class);
@@ -64,6 +67,7 @@ class GetMyNodesQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("lista los nodos donde está la persona, ordenados por nombre")
   void listsTheNodesWhereThePersonIsOnTheListSortedByName() {
     signedIn();
     when(accountabilities.handle(any()))
@@ -76,6 +80,7 @@ class GetMyNodesQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("agrega los nombres de sus cargos e ignora otras relaciones del sistema")
   void addsThePositionNamesAndIgnoresOtherSystemAccountabilities() {
     signedIn();
     var position =
@@ -99,6 +104,7 @@ class GetMyNodesQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("salta los nodos que no están en el árbol del usuario")
   void skipsNodesThatAreNotInTheUsersTree() {
     signedIn();
     when(accountabilities.handle(any())).thenReturn(List.of(of(PartyId.generate(), IS_PART_OF)));
@@ -107,6 +113,7 @@ class GetMyNodesQueryHandlerImplTests {
   }
 
   @Test
+  @DisplayName("sin persona vinculada o con un usuario desconocido no hay nodos")
   void isEmptyWithoutALinkedPersonOrAnUnknownUser() {
     signedIn();
     when(linked.handle(any())).thenReturn(Optional.empty());
