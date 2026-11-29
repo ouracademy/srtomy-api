@@ -15,7 +15,7 @@ Rationale: gates only protect the codebase if they cannot be bypassed one except
 Every test MUST sit at the lowest level of the test pyramid that can catch the failure, and its name
 MUST say its level, so that CI runs the fast levels first and checks enforce the names. A bug fix
 MUST include a test that fails without the fix. The levels, names, test doubles and tools are the
-testing standard in the `test-pyramid` skill (`.claude/skills/test-pyramid/SKILL.md`); this
+testing standard in the `testing` skill (`.claude/skills/testing/SKILL.md`); this
 principle does not repeat them.
 Rationale: a test at a higher level than needed is slow and couples unrelated concerns together;
 failing on the fast tests first saves minutes and points at where the error is.

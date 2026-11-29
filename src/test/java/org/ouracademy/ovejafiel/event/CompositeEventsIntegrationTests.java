@@ -111,7 +111,7 @@ class CompositeEventsIntegrationTests {
    * Only that the rules of a sub-event are wired to the HTTP answer. Each rule is a unit test:
    * the dates, nesting and series in EventCompositeTests, repeating and a missing container in
    * CreateEventCommandHandlerImplTests, and the status of each exception in
-   * GlobalExceptionHandlerTests (the test-pyramid skill).
+   * GlobalExceptionHandlerTests (the testing skill).
    */
   @Test
   void aSubEventOutsideTheMegaEventIsRefused() {

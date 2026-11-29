@@ -1,15 +1,29 @@
 ---
-name: test-pyramid
-description: El estándar de pruebas de srtomy-api. Usar siempre que escribas, cambies, muevas o revises pruebas (JUnit, Mockito, @WebMvcTest, @SpringBootTest) o un doble de prueba, y al corregir un bug. Dice en qué nivel de la pirámide va cada prueba (unit, component, integration, smoke), cómo se llama la clase para que el CI la corra en su etapa y cuándo usar y verificar un doble de prueba.
+name: testing
+description: El estándar de pruebas de la casa en srtomy-api (niveles y nombres, cómo escribir cada prueba y los dobles). Complementa a la skill `tdd` de Matt Pocock (el ciclo rojo→verde); si se contradicen, gana esta. Usar siempre que escribas, cambies, muevas o revises pruebas (JUnit, Mockito, @WebMvcTest, @SpringBootTest) o un doble de prueba, y al corregir un bug. Dice en qué nivel de la pirámide va cada prueba (unit, component, integration, smoke), cómo se llama la clase para que el CI la corra en su etapa y cuándo usar y verificar un doble de prueba.
 ---
 
 # Estándar de pruebas de srtomy-api (Java, Spring Boot)
 
-Este skill es **el** estándar de pruebas del repo: la única fuente de los niveles, los nombres, los dobles y las herramientas. La constitución (`.specify/memory/constitution.md`, principio II) tiene la regla y su porqué; `AGENTS.md` y `docs/code-style.md` solo apuntan aquí.
+Este skill es **el** estándar de pruebas de la casa: la única fuente de los niveles, los nombres, los dobles y las herramientas. `AGENTS.md` y `docs/code-style.md` solo apuntan aquí.
 
 ## Común a los tres repos
 
 > Este bloque es **idéntico** en srtomy-api, srtomy-ui y srtomy-agent. Si lo cambias, cámbialo en los tres en el mismo momento. Lo propio de cada repo va en «En este repo», más abajo.
+
+### Con la skill `tdd`
+
+`tdd` (de Matt Pocock) dice _cuándo_ escribir la prueba: el ciclo rojo→verde→refactor. Este skill dice _cuál_ escribir y _cómo_: en qué nivel, con qué etiqueta, con qué dobles. Se usan juntas; si se contradicen, gana este, porque es el específico de la casa.
+
+### La regla y su porqué
+
+Cada prueba va en el nivel más bajo de la pirámide que detecta la falla, y su nombre o su etiqueta dice ese nivel, para que el CI corra primero lo rápido y los checks lo comprueben. Un e2e es un criterio de aceptación de un issue (`@story`) o un recorrido por varias funciones (`@journey`); una validación, un mensaje de error o un estado de carga nunca es e2e. **La corrección de un bug trae una prueba que falla sin ella.**
+
+Por qué: el producto guarda datos personales y la asistencia de los miembros de una iglesia, así que una regresión cuesta cara; una prueba más arriba de lo necesario es lenta y frágil, y fallar primero en las rápidas ahorra minutos y apunta a dónde está el error.
+
+### Lo que la app hace lo dicen las pruebas
+
+No se guardan specs, planes ni listas de tareas en el repo: el plan vive en el issue de GitHub y lo que la app hace lo dicen las pruebas. Por eso cada `@story` cita su issue, se agrupa por «Módulo › Funcionalidad» (por ejemplo «Eventos › Inscripción») y cada caso es un escenario escrito en español, que se lee como el criterio de aceptación que prueba.
 
 ### Los niveles
 
@@ -21,7 +35,7 @@ De abajo hacia arriba: muchas pruebas abajo, pocas arriba. El CI los corre en es
 | **component**      | Un módulo con sus bordes reemplazados por dobles: un controlador, una pantalla, una ruta HTTP.                                                | Muchas     |
 | **integration**    | Con infraestructura real: Postgres, el contexto completo, la cadena de seguridad, las migraciones.                                            | Pocas      |
 | **smoke**          | Que lo compilado arranca y responde lo básico. Menos de un minuto entre todas.                                                                | Un puñado  |
-| **e2e `@story`**   | Una historia de usuario: un criterio de aceptación de un spec (`specs/NNN-*`), en una pantalla, desde un estado preparado.                    | Pocas      |
+| **e2e `@story`**   | Una historia de usuario: un criterio de aceptación de su issue de GitHub, en una pantalla, desde un estado preparado.                         | Pocas      |
 | **e2e `@journey`** | El recorrido de una persona por varias funciones, de principio a fin («la iglesia crea un evento, alguien se inscribe, se marca su ingreso»). | Muy pocas  |
 
 Las pruebas de **contrato** entre repos son trabajo futuro (lista de deuda técnica de srtomy-ui).
@@ -32,7 +46,7 @@ Las pruebas de **contrato** entre repos son trabajo futuro (lista de deuda técn
 2. **Pregúntate qué se rompería** y escribe la prueba en el nivel más bajo que lo detecta. Una regla de negocio se rompe en una función: unit. Un mapeo HTTP se rompe en el controlador: component. Una consulta SQL se rompe contra Postgres: integration.
 3. **Una validación, un mensaje de error, un estado de carga o un permiso sobre un botón nunca son e2e.** Son unit o component.
 4. **No repitas arriba lo que ya prueba abajo.** El nivel de arriba prueba que las piezas se conectan (el camino feliz y un caso de error), no cada variante de la regla.
-5. **Un e2e es `@story` o `@journey`**, y lo dice en su etiqueta. Una `@story` cita su spec. Antes de agregar un e2e, comprueba que no basta con uno de component.
+5. **Un e2e es `@story` o `@journey`**, y lo dice en su etiqueta. Una `@story` cita su issue de GitHub. Antes de agregar un e2e, comprueba que no basta con uno de component.
 6. **Un bug se reproduce en el nivel más bajo posible**, con una prueba que falla sin la corrección.
 7. **Cada prueba dice su nivel** en el nombre del archivo o en su etiqueta (ver «En este repo»). El CI y los hooks lo usan para correrla en su etapa, y lo comprueban.
 8. **Prueba comportamiento, no implementación**, y sin red: lo que está fuera del repo se reemplaza por un doble.
@@ -65,6 +79,17 @@ Muévela en vez de borrarla: escribe la prueba nueva abajo, comprueba que falla 
 - **Una regla de dominio** (fechas que deben caer dentro de un evento, cupos, estados permitidos) se prueba en unit, sobre el dominio o el handler. En `*IntegrationTests` queda el camino feliz y un caso de error que muestre que la regla está conectada (el 400 llega), no cada variante de la regla.
 - **Un controlador** se prueba con `@WebMvcTest`: el mapeo, la validación del cuerpo, los códigos HTTP y el permiso que pide (`AuthorizeQueryHandler` simulado).
 - **`@SpringBootTest` solo cuando hace falta el contexto completo**: la cadena de filtros de seguridad de punta a punta, Flyway, transacciones que cruzan módulos, consultas JPA no triviales, el outbox.
+- **Las historias.** Una clase que prueba los criterios de aceptación de un issue llevará la anotación propia `@Story(value = "Módulo › Funcionalidad", issue = 123)`, que trae `@Tag("story")` adentro, y cada método un `@DisplayName` en español que se lee como el escenario. La anotación aún no existe: se implementa en la Fase C de la migración a las skills de Matt Pocock.
+
+  ```java
+  @Story(value = "Eventos › Inscripción", issue = 123)
+  class EventRegistrationIntegrationTests {
+    @Test
+    @DisplayName("al agotarse los cupos, una inscripción más se rechaza")
+    void rejectsRegistrationWhenFull() { /* … */ }
+  }
+  ```
+
 - Los datos de prueba se arman con los `*Fixtures` que ya existen en cada módulo; no copies inserts entre clases.
 
 ### Comandos
