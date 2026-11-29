@@ -25,6 +25,8 @@ Por qué: el producto guarda datos personales y la asistencia de los miembros de
 
 No se guardan specs, planes ni listas de tareas en el repo: el plan vive en el issue de GitHub y lo que la app hace lo dicen las pruebas. Por eso cada `@story` cita su issue, se agrupa por «Módulo › Funcionalidad» (por ejemplo «Eventos › Inscripción») y cada caso es un escenario escrito en español, que se lee como el criterio de aceptación que prueba.
 
+Las specs de antes (de spec-kit) están archivadas en issues con la etiqueta `archivo-speckit`, cada uno con la lista «Escenarios a cubrir con tests». Cuando una prueba nueva cubre uno de esos escenarios, marca su casilla en el issue al abrir el PR y cita la prueba (archivo y nombre del caso), aunque la prueba esté en otro repo; un escenario que ya no aplica se tacha y se dice por qué. Cuando no queda ninguna casilla abierta, el issue se cierra como hecho, y su carpeta en specs se borra solo con el visto bueno del dueño del producto.
+
 ### Los niveles
 
 De abajo hacia arriba: muchas pruebas abajo, pocas arriba. El CI los corre en este orden y se detiene en el primero que falla, así un error se ve en segundos y no después de los e2e.

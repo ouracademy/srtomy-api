@@ -48,7 +48,7 @@ The skills come from Matt Pocock's plugin (`mattpocock-skills`, enabled in `.cla
 | A very large feature                 | As above, and `/to-tickets` to split the spec into issues. Do not use `/implement-spec`.                                             |
 | Security or performance              | The matching addy skill: `security-and-hardening`, `performance-optimization`.                                                       |
 
-What the API does is told by its tests (the story test classes, see the `testing` skill), why it is that way by the ADRs (`docs/adr/`), and how it got there by the issues. Do not keep `plan.md`, `tasks.md` or new specs in the repo.
+What the API does is told by its tests (the story test classes, see the `testing` skill), why it is that way by the ADRs (`docs/adr/`), and how it got there by the issues. Do not keep `plan.md`, `tasks.md` or new specs in the repo. The specs written before with spec-kit are archived in issues labelled `archivo-speckit`, each keeps only its spec.md under specs, and the `testing` skill says how to finish one.
 
 **Recommend the flow first.** Every time someone asks for a change, before starting, tell them which flow you recommend and with which commands, and why: for example «this is small, use plan mode» or «this changes behaviour: let's start with `/grill-me` and then `/to-spec`». The command skills (`/grill-me`, `/to-spec`, `/to-tickets`, `/implement`) never run on their own: the person types them.
 
