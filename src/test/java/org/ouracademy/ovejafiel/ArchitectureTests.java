@@ -443,13 +443,53 @@ class ArchitectureTests {
                       method.isAnnotatedWith(Test.class)
                           || method.isAnnotatedWith(ParameterizedTest.class)))
           .and()
-          .areDeclaredInClassesThat()
-          .areAnnotatedWith(Story.class)
+          .areDeclaredInClassesThat(belongToAStory())
           .should()
           .beAnnotatedWith(DisplayName.class)
           .allowEmptyShould(true)
           .because(
               "each test of a story is a scenario, written in Spanish (see the testing skill)");
+
+  /**
+   * A class mixing features, or acceptance criteria with technical tests, gives each story its own
+   * {@code @Nested} class with its {@code @Story}, and leaves the technical tests outside, with no
+   * story. A story inside another would put its tests in two stories.
+   */
+  @ArchTest
+  static final ArchRule stories_are_not_nested_in_stories =
+      classes()
+          .that()
+          .areAnnotatedWith(Story.class)
+          .should(
+              new ArchCondition<>("not be nested in another story") {
+                @Override
+                public void check(JavaClass javaClass, ConditionEvents events) {
+                  javaClass
+                      .getEnclosingClass()
+                      .filter(ArchitectureTests::isInAStory)
+                      .ifPresent(
+                          outer ->
+                              events.add(
+                                  SimpleConditionEvent.violated(
+                                      javaClass,
+                                      String.format(
+                                          "@Story %s is nested in the story %s",
+                                          javaClass.getName(), outer.getName()))));
+                }
+              })
+          .allowEmptyShould(true)
+          .because("each test belongs to one story, the class of a single issue");
+
+  /** The class is a story, or is nested (at any depth) in one: its tests are scenarios. */
+  private static DescribedPredicate<JavaClass> belongToAStory() {
+    return DescribedPredicate.describe(
+        "are a @Story or are nested in one", ArchitectureTests::isInAStory);
+  }
+
+  private static boolean isInAStory(JavaClass javaClass) {
+    return javaClass.isAnnotatedWith(Story.class)
+        || javaClass.getEnclosingClass().map(ArchitectureTests::isInAStory).orElse(false);
+  }
 
   private static ArchCondition<JavaClass> nameTheirModuleFeatureAndIssue() {
     return new ArchCondition<>("name a listed module, a feature and their issues") {
