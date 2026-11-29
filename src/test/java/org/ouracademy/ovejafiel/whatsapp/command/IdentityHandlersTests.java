@@ -15,6 +15,7 @@ import java.security.interfaces.RSAPublicKey;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.organization.query.FindOrganizationResult;
 import org.ouracademy.ovejafiel.organization.query.find_organization_by_id.FindOrganizationByIdQuery;
@@ -27,6 +28,7 @@ import org.ouracademy.ovejafiel.person.query.find_people_by_phone.FindPeopleByPh
 import org.ouracademy.ovejafiel.person.query.find_people_by_phone.FindPeopleByPhoneResult;
 import org.ouracademy.ovejafiel.person.query.find_person_by_id.FindPersonByIdQueryHandler;
 import org.ouracademy.ovejafiel.shared.DelegatedTokens;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.user.command.resolve_whatsapp_user.ResolveWhatsAppUserCommand;
 import org.ouracademy.ovejafiel.user.command.resolve_whatsapp_user.ResolveWhatsAppUserCommandHandler;
 import org.ouracademy.ovejafiel.user.command.resolve_whatsapp_user.ResolveWhatsAppUserResult;
@@ -46,6 +48,7 @@ import org.ouracademy.ovejafiel.whatsapp.repository.WhatsAppLinkRepository;
 import org.springframework.beans.factory.ObjectProvider;
 
 /** Who writes, and who asks to stop: the two ways in for the WhatsApp agent. */
+@Story(value = "WhatsApp › Quién escribe", issue = 129)
 class IdentityHandlersTests {
 
   PartyId church = PartyId.generate();
@@ -144,6 +147,8 @@ class IdentityHandlersTests {
   // --- resolve identity
 
   @Test
+  @DisplayName(
+      "una persona conocida recibe un token corto para actuar como ella, con nivel de miembro")
   void aKnownPersonGetsAShortTokenToActAsThemAtMemberLevel() throws Exception {
     keyConfigured();
     connected();
@@ -165,6 +170,7 @@ class IdentityHandlersTests {
   }
 
   @Test
+  @DisplayName("un número que no es de una iglesia conectada no recibe nada")
   void aNumberThatIsNotAConnectedChurchGetsNothing() throws Exception {
     keyConfigured();
     when(connections.findByPhoneNumberId("pn-1")).thenReturn(Optional.empty());
@@ -178,6 +184,7 @@ class IdentityHandlersTests {
   }
 
   @Test
+  @DisplayName("un asistente en pausa no responde a nadie ni pregunta por la persona")
   void aPausedAssistantAnswersNobodyAndAsksNothingAboutThePerson() throws Exception {
     keyConfigured();
     var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.COEXISTENCE);
@@ -194,6 +201,7 @@ class IdentityHandlersTests {
   }
 
   @Test
+  @DisplayName("una iglesia desconectada no recibe nada")
   void aDisconnectedChurchGetsNothing() throws Exception {
     keyConfigured();
     var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.DEDICATED);
@@ -206,6 +214,7 @@ class IdentityHandlersTests {
   }
 
   @Test
+  @DisplayName("si nadie tiene ese teléfono, es desconocido y no se crea nada")
   void nobodyWithThatPhoneIsUnknownAndNothingIsCreated() throws Exception {
     keyConfigured();
     connected();
@@ -224,6 +233,7 @@ class IdentityHandlersTests {
   }
 
   @Test
+  @DisplayName("si varias personas tienen ese teléfono, es ambiguo y no se elige a nadie")
   void severalPeopleWithThatPhoneAreAmbiguousAndNoOneIsChosen() throws Exception {
     keyConfigured();
     connected();
@@ -241,6 +251,7 @@ class IdentityHandlersTests {
   }
 
   @Test
+  @DisplayName("una persona con cuenta real no recibe token solo por el teléfono")
   void aPersonWithARealAccountGetsNoTokenByPhoneAlone() throws Exception {
     keyConfigured();
     connected();
@@ -256,6 +267,7 @@ class IdentityHandlersTests {
   }
 
   @Test
+  @DisplayName("sin la clave de firma no se hace ningún token")
   void withoutTheSigningKeyNoTokenIsMade() throws Exception {
     connected();
     peopleWithThatPhone(new FindPeopleByPhoneResult.Match(ana, "Ana Díaz"));
@@ -269,6 +281,7 @@ class IdentityHandlersTests {
   // --- opt out
 
   @Test
+  @DisplayName("STOP apaga el consentimiento de todos los que tienen ese teléfono")
   void stopTurnsConsentOffForEveryoneWithThatPhone() throws Exception {
     connected();
     var luis = PartyId.generate();
@@ -291,6 +304,7 @@ class IdentityHandlersTests {
   }
 
   @Test
+  @DisplayName("ALTA vuelve a encender el consentimiento de todos los que tienen ese teléfono")
   void altaTurnsConsentBackOnForEveryoneWithThatPhone() throws Exception {
     connected();
     peopleWithThatPhone(new FindPeopleByPhoneResult.Match(ana, "Ana"));
@@ -302,6 +316,7 @@ class IdentityHandlersTests {
   }
 
   @Test
+  @DisplayName("ALTA desde el número de una iglesia desconocida no hace nada")
   void altaFromAnUnknownChurchNumberDoesNothing() throws Exception {
     when(connections.findByPhoneNumberId("pn-x")).thenReturn(Optional.empty());
 
@@ -310,6 +325,7 @@ class IdentityHandlersTests {
   }
 
   @Test
+  @DisplayName("STOP desde el número de una iglesia desconocida no hace nada")
   void stopFromAnUnknownChurchNumberDoesNothing() throws Exception {
     when(connections.findByPhoneNumberId("pn-x")).thenReturn(Optional.empty());
 

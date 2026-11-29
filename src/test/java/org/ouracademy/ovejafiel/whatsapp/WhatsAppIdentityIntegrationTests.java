@@ -10,11 +10,13 @@ import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.DelegatedTokens;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestPem;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommand;
@@ -42,6 +44,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
+@Story(value = "WhatsApp › Quién escribe", issue = 129)
 class WhatsAppIdentityIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -116,6 +119,7 @@ class WhatsAppIdentityIntegrationTests {
   // --- who may ask
 
   @Test
+  @DisplayName("solo la cuenta de servicio del asistente puede preguntar")
   void onlyTheAgentsServiceAccountCanAsk() {
     var body = "{\"phoneNumberId\":\"%s\",\"from\":\"51999111222\"}".formatted(phoneNumberId);
 
@@ -126,6 +130,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("el asistente no puede llamar a lo que llama el programador de tareas")
   void theAgentCannotCallWhatTheSchedulerCalls() {
     var status =
         client
@@ -143,6 +148,7 @@ class WhatsAppIdentityIntegrationTests {
   // --- who writes
 
   @Test
+  @DisplayName("un miembro sin cuenta actúa con nivel de miembro y nada más")
   void aMemberWithoutAccountActsAtMemberLevelAndNothingMore() {
     createPerson("Lucía", "999 111 222", group, null);
 
@@ -167,6 +173,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("un teléfono escrito en la ficha de un pastor nunca da los derechos del pastor")
   void aPhoneTypedOnTheRecordOfAPastorNeverGivesThePastorsRights() {
     var pastorType =
         jdbc.queryForObject(
@@ -208,6 +215,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("una persona con cuenta real no se vincula solo por el teléfono")
   void aPersonWithARealAccountIsNotLinkedByPhoneAlone() {
     jdbc.update(
         "update party set phone_number = '999 555 666' where id in"
@@ -221,6 +229,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("teléfonos desconocidos, ambiguos o de otros números no reciben token")
   void unknownAndAmbiguousPhonesAndOtherNumbersGetNoToken() {
     createPerson("Marta", "999 777 888", group, null);
     createPerson("Mario", "999 777 888", group, null);
@@ -234,6 +243,8 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "cualquiera, aunque sea desconocido, puede preguntar por la iglesia con su página pública")
   void anyoneEvenIfUnknownCanAskAboutTheChurchThroughItsPublicPage() {
     var identity = identity("51999000000");
 
@@ -257,6 +268,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("una iglesia desconectada no reconoce a nadie")
   void aDisconnectedChurchRecognizesNobody() {
     createPerson("Lucía", "999 111 222", group, null);
     jdbc.update(
@@ -269,6 +281,7 @@ class WhatsAppIdentityIntegrationTests {
   // --- the token
 
   @Test
+  @DisplayName("un token falsificado con otra clave o mal emitido se rechaza")
   void aTokenForgedWithAnotherKeyOrWronglyIssuedIsRefused() throws Exception {
     var other = new RSAKey.Builder(signingKey.toRSAPublicKey());
     var generator = KeyPairGenerator.getInstance("RSA");
@@ -290,6 +303,7 @@ class WhatsAppIdentityIntegrationTests {
   // --- stopping
 
   @Test
+  @DisplayName("STOP apaga los avisos para ese teléfono")
   void stopTurnsTheNoticesOffForThatPhone() {
     var lucia = createPerson("Lucía", "999 111 222", group, null);
 
@@ -311,6 +325,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("ALTA vuelve a encender los avisos, y solo el asistente puede pedirlo")
   void altaTurnsTheNoticesBackOnAndOnlyTheAgentCanAskForIt() {
     var lucia = createPerson("Lucía", "999 111 222", group, null);
     jdbc.update("update person set whatsapp_consent = false where id = ?::uuid", lucia);
@@ -345,6 +360,7 @@ class WhatsAppIdentityIntegrationTests {
   // --- a real account later
 
   @Test
+  @DisplayName("una cuenta real vinculada después reemplaza al usuario creado para WhatsApp")
   void aRealAccountLinkedLaterReplacesTheUserMadeForWhatsApp() {
     var lucia = createPerson("Lucía", "999 111 222", group, null);
     assertThat(identity("51999111222").get("status").asText()).isEqualTo("LINKED");
@@ -384,6 +400,7 @@ class WhatsAppIdentityIntegrationTests {
   // --- linking a number to an account with a code
 
   @Test
+  @DisplayName("una persona con sesión prueba su número y luego actúa con todos sus derechos")
   void aSignedInPersonProvesTheirNumberAndThenActsWithAllTheirRights() {
     var phone0 = freshPhone();
     var phone1 = freshPhone();
@@ -411,6 +428,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("un código equivocado no vincula nada, y demasiados bloquean incluso el correcto")
   void aWrongCodeLinksNothingAndTooManyBlockEvenTheRightOne() {
     var phone2 = freshPhone();
     var phone3 = freshPhone();
@@ -426,6 +444,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("un código vencido se rechaza")
   void anExpiredCodeIsRefused() {
     var phone4 = freshPhone();
     var code = linkCode(alice);
@@ -435,6 +454,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("un código de otra iglesia no sirve aquí")
   void aCodeOfAnotherChurchDoesNotWorkHere() {
     var code = linkCode(alice);
     var otherNumber = "pn-other-" + UUID.randomUUID();
@@ -472,6 +492,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("desvincular vuelve a reconocer la cuenta solo por el teléfono")
   void unlinkingTakesTheAccountBackToAGuess() {
     var phone5 = freshPhone();
     linkStatus(phone5, linkCode(alice));
@@ -483,6 +504,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("solo una persona de la iglesia recibe un código, y solo con sesión")
   void onlyAPersonOfTheChurchGetsACodeAndOnlyWhenSignedIn() {
     var bob = signUp("bob");
 
@@ -504,6 +526,7 @@ class WhatsAppIdentityIntegrationTests {
   }
 
   @Test
+  @DisplayName("el código no se guarda, y lo que usa el asistente está cerrado para los demás")
   void theCodeIsNotKeptAndTheEndpointOfTheAgentIsClosedToEveryoneElse() {
     var code = linkCode(alice);
 

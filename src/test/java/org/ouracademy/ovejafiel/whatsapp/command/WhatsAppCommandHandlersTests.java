@@ -13,12 +13,14 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.organization.query.FindOrganizationResult;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
 import org.ouracademy.ovejafiel.organization.query.find_organization_by_id.FindOrganizationByIdQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.whatsapp.command.confirm_connection.ConfirmConnectionCommand;
 import org.ouracademy.ovejafiel.whatsapp.command.confirm_connection.ConfirmConnectionCommandHandler;
 import org.ouracademy.ovejafiel.whatsapp.command.confirm_connection.ConfirmConnectionResult;
@@ -39,6 +41,7 @@ import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** The handlers of the module, with the repositories and the provider replaced by mocks. */
+@Story(value = "WhatsApp › Conexión y avisos", issue = 128)
 class WhatsAppCommandHandlersTests {
 
   private final PartyId church = PartyId.generate();
@@ -91,6 +94,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("el primer enlace crea el cliente de la iglesia y la deja pendiente")
   void theFirstLinkCreatesTheCustomerOfTheChurchAndKeepsItPending() {
     churchOf(branch);
     when(connections.findById(church)).thenReturn(Optional.empty());
@@ -115,6 +119,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("el enlace devuelve al pastor a la pantalla de WhatsApp de la iglesia")
   void theLinkSendsThePastorBackToTheWhatsappScreenOfTheChurch() {
     churchOf(branch);
     existing(ConnectionMode.COEXISTENCE);
@@ -131,6 +136,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("un enlace nuevo reutiliza el cliente y deja pendiente a una iglesia conectada")
   void aNewLinkReusesTheCustomerAndSendsAConnectedChurchBackToPending() {
     churchOf(church);
     var connection = existing(ConnectionMode.DEDICATED);
@@ -147,6 +153,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("un nodo que no existe no tiene enlace")
   void anUnknownNodeHasNoLink() {
     when(findChurch.handle(any())).thenReturn(Optional.empty());
 
@@ -194,6 +201,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("el webhook conecta la iglesia del cliente")
   void theWebhookConnectsTheChurchOfTheCustomer() {
     var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.DEDICATED);
     when(webhookEvents.markReceived(any(), any())).thenReturn(true);
@@ -209,6 +217,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("se guarda el número que ven las personas, y si no se puede leer la conexión sigue")
   void theNumberPeopleReadIsKeptAndAFailureToReadItDoesNotStopTheConnection() {
     var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.DEDICATED);
     when(webhookEvents.markReceived(any(), any())).thenReturn(true);
@@ -233,6 +242,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("se pregunta al proveedor antes de abrir la transacción")
   void theProviderIsAskedBeforeTheTransactionOpens() {
     var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.DEDICATED);
     when(webhookEvents.markReceived(any(), any())).thenReturn(true);
@@ -268,6 +278,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("un aviso repetido no cambia nada")
   void aRepeatedDeliveryChangesNothing() {
     when(webhookEvents.markReceived(any(), any())).thenReturn(false);
 
@@ -278,6 +289,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("un cliente que no es nuestro se ignora")
   void aCustomerThatIsNotOursIsIgnored() {
     when(webhookEvents.markReceived(any(), any())).thenReturn(true);
     when(connections.findByKapsoCustomerId("zzz")).thenReturn(Optional.empty());
@@ -289,6 +301,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("sin clave de idempotencia igual conecta")
   void withoutAnIdempotencyKeyItStillConnects() {
     var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.DEDICATED);
     when(connections.findByKapsoCustomerId("cus-1")).thenReturn(Optional.of(connection));
@@ -302,6 +315,7 @@ class WhatsAppCommandHandlersTests {
   // --- the webhook of messages of each number
 
   @Test
+  @DisplayName("un número nuevo manda sus mensajes al asistente")
   void aNewNumberGetsItsMessagesSentToTheAgent() {
     var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.COEXISTENCE);
     when(webhookEvents.markReceived(any(), any())).thenReturn(true);
@@ -314,6 +328,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("un aviso reintentado igual asegura que el número llegue al asistente")
   void aRetriedDeliveryStillMakesSureTheNumberReachesTheAgent() {
     when(webhookEvents.markReceived(any(), any())).thenReturn(false);
 
@@ -326,6 +341,8 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName(
+      "si no se puede crear el webhook, el error llega al proveedor para que avise de nuevo")
   void ifTheWebhookCannotBeMadeTheErrorReachesTheProviderSoItDeliversAgain() {
     var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.COEXISTENCE);
     when(webhookEvents.markReceived(any(), any())).thenReturn(true);
@@ -342,6 +359,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("un cliente de nadie o un asistente sin configurar no crea webhook")
   void aCustomerOfNobodyOrAnAgentNotConfiguredMakesNoWebhook() {
     when(webhookEvents.markReceived(any(), any())).thenReturn(true);
     when(connections.findByKapsoCustomerId("nobody")).thenReturn(Optional.empty());
@@ -366,6 +384,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("desconectar una conexión normal la marca y dice que estaba conectada")
   void disconnectingACommonConnectionMarksItAndSaysItWasConnected() {
     churchOf(branch);
     var connection = existing(ConnectionMode.DEDICATED);
@@ -379,6 +398,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("desconectar también quita el número del proveedor después de marcarla")
   void disconnectingAlsoRemovesTheNumberFromTheProviderAfterMarkingIt() {
     churchOf(church);
     var connection = existing(ConnectionMode.COEXISTENCE);
@@ -406,6 +426,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("si el proveedor no puede quitar el número, la iglesia queda desconectada igual")
   void ifTheProviderCannotRemoveTheNumberTheChurchIsDisconnectedAnyway() {
     churchOf(church);
     var connection = existing(ConnectionMode.COEXISTENCE);
@@ -421,6 +442,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("una iglesia que no estaba conectada no tiene nada que quitar en el proveedor")
   void aChurchThatWasNotConnectedHasNothingToRemoveAtTheProvider() {
     churchOf(church);
     existing(ConnectionMode.COEXISTENCE);
@@ -432,6 +454,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("una iglesia que nunca se conectó no se puede desconectar")
   void aChurchThatNeverConnectedCannotBeDisconnected() {
     churchOf(church);
     when(connections.findById(church)).thenReturn(Optional.empty());
@@ -452,6 +475,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("pausar deja a la iglesia conectada, y reanudar trae de vuelta al asistente")
   void pausingKeepsTheChurchConnectedAndResumingBringsTheAssistantBack() {
     churchOf(branch);
     var connection = existing(ConnectionMode.COEXISTENCE);
@@ -477,6 +501,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("una iglesia desconectada no se pausa, y una que nunca se conectó no tiene nada")
   void aChurchThatIsNotConnectedCannotBePausedAndOneThatNeverConnectedHasNothing() {
     churchOf(church);
     existing(ConnectionMode.COEXISTENCE);
@@ -502,6 +527,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("una sede ve la conexión de su iglesia como heredada")
   void aBranchSeesTheConnectionOfItsChurchAsInherited() {
     churchOf(branch);
     var connection = existing(ConnectionMode.COEXISTENCE);
@@ -516,6 +542,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("la iglesia misma no la hereda")
   void theChurchItselfIsNotInherited() {
     churchOf(church);
     existing(ConnectionMode.DEDICATED);
@@ -527,6 +554,7 @@ class WhatsAppCommandHandlersTests {
   }
 
   @Test
+  @DisplayName("una iglesia sin conexión no está conectada")
   void aChurchWithoutConnectionIsNotConnected() {
     churchOf(church);
     when(connections.findById(church)).thenReturn(Optional.empty());
