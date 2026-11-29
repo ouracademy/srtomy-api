@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.command.add_owner.AddOwnerCommand;
 import org.ouracademy.ovejafiel.iam.command.add_owner.AddOwnerCommandHandler;
@@ -57,7 +58,6 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(AccessController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
-@Story(value = "Accesos › Cargos y permisos", issue = 118)
 class AccessControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -124,42 +124,148 @@ class AccessControllerTests {
         .handle(new AuthorizeQuery("test-user", node, Permission.IAM_READ));
   }
 
-  @Test
-  @DisplayName("sin permiso de leer accesos la lista se rechaza")
-  void withoutIamReadTheAccessListIsForbidden() {
-    denyOn(node, Permission.IAM_READ);
+  @Nested
+  @Story(value = "Accesos › Cargos y permisos", issue = 118)
+  class AcceptanceCriteria {
 
-    assertThat(
-            mvc.get()
-                .uri("/v1/organizations/" + node.value() + "/access")
-                .header("Authorization", bearer()))
-        .hasStatus(403);
-    verifyNoInteractions(listAccessQueryHandler);
-  }
+    @Test
+    @DisplayName("sin permiso de leer accesos la lista se rechaza")
+    void withoutIamReadTheAccessListIsForbidden() {
+      denyOn(node, Permission.IAM_READ);
 
-  @Test
-  @DisplayName("agregar un Propietario pide permiso de gestionar accesos y registra quién lo hizo")
-  void addingAnOwnerNeedsIamManageAndPassesTheCallerSubject() {
-    given(addOwnerCommandHandler.handle(any())).willReturn(new AddOwnerResult(true));
-    var uri = "/v1/organizations/" + node.value() + "/owners";
+      assertThat(
+              mvc.get()
+                  .uri("/v1/organizations/" + node.value() + "/access")
+                  .header("Authorization", bearer()))
+          .hasStatus(403);
+      verifyNoInteractions(listAccessQueryHandler);
+    }
 
-    assertThat(
-            mvc.post()
-                .uri(uri)
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"a@x.org\"}"))
-        .hasStatus(201);
-    verify(addOwnerCommandHandler).handle(new AddOwnerCommand("test-user", "a@x.org", node));
+    @Test
+    @DisplayName(
+        "agregar un Propietario pide permiso de gestionar accesos y registra quién lo hizo")
+    void addingAnOwnerNeedsIamManageAndPassesTheCallerSubject() {
+      given(addOwnerCommandHandler.handle(any())).willReturn(new AddOwnerResult(true));
+      var uri = "/v1/organizations/" + node.value() + "/owners";
 
-    denyOn(node, Permission.IAM_MANAGE);
-    assertThat(
-            mvc.post()
-                .uri(uri)
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"a@x.org\"}"))
-        .hasStatus(403);
+      assertThat(
+              mvc.post()
+                  .uri(uri)
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"email\":\"a@x.org\"}"))
+          .hasStatus(201);
+      verify(addOwnerCommandHandler).handle(new AddOwnerCommand("test-user", "a@x.org", node));
+
+      denyOn(node, Permission.IAM_MANAGE);
+      assertThat(
+              mvc.post()
+                  .uri(uri)
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"email\":\"a@x.org\"}"))
+          .hasStatus(403);
+    }
+
+    @Test
+    @DisplayName("quitar un Propietario pide permiso de gestionar accesos")
+    void removingAnOwnerNeedsIamManage() {
+      var binding = RoleBindingId.generate();
+      var uri = "/v1/organizations/" + node.value() + "/owners/" + binding.value();
+
+      assertThat(mvc.delete().uri(uri).header("Authorization", bearer())).hasStatus(204);
+      verify(removeOwnerCommandHandler).handle(new RemoveOwnerCommand("test-user", binding, node));
+
+      denyOn(node, Permission.IAM_MANAGE);
+      assertThat(mvc.delete().uri(uri).header("Authorization", bearer())).hasStatus(403);
+    }
+
+    @Test
+    @DisplayName("los niveles predefinidos no incluyen Propietario")
+    void thePredefinedLevelsExcludeOwner() {
+      given(listPredefinedRolesQueryHandler.handle(any()))
+          .willReturn(
+              List.of(
+                  new RoleResult(
+                      PredefinedRoles.OWNER,
+                      "Propietario",
+                      null,
+                      List.of("org.read"),
+                      null,
+                      true,
+                      false),
+                  new RoleResult(
+                      PredefinedRoles.LEADER,
+                      "Líder",
+                      null,
+                      List.of("org.read"),
+                      null,
+                      true,
+                      true)));
+
+      assertThat(mvc.get().uri("/v1/iam/levels").header("Authorization", bearer()))
+          .hasStatusOk()
+          .bodyJson()
+          .extractingPath("$[*].name")
+          .isEqualTo(List.of("Líder"));
+    }
+
+    @Test
+    @DisplayName("un nivel propio se crea en la iglesia del nodo, con permiso de gestionar accesos")
+    void rolesAreCreatedOnTheChurchOfTheNodeWithIamManage() {
+      churchIs(church);
+      var id = IamRoleId.generate();
+      given(createRoleCommandHandler.handle(any()))
+          .willReturn(
+              new CreateRoleResult(
+                  new RoleResult(id, "Tesorero", null, List.of("org.read"), church, false, true)));
+
+      assertThat(
+              mvc.post()
+                  .uri("/v1/organizations/" + node.value() + "/roles")
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"name\":\"Tesorero\",\"permissions\":[\"org.read\"]}"))
+          .hasStatus(201)
+          .bodyJson()
+          .extractingPath("$.id")
+          .isEqualTo(id.value().toString());
+      verify(authorizeQueryHandler)
+          .handle(new AuthorizeQuery("test-user", church, Permission.IAM_MANAGE));
+      verify(createRoleCommandHandler)
+          .handle(
+              new CreateRoleCommand("test-user", church, "Tesorero", null, List.of("org.read")));
+
+      denyOn(church, Permission.IAM_MANAGE);
+      assertThat(
+              mvc.post()
+                  .uri("/v1/organizations/" + node.value() + "/roles")
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"name\":\"Otro\",\"permissions\":[\"org.read\"]}"))
+          .hasStatus(403);
+    }
+
+    @Test
+    @DisplayName("editar o borrar un nivel pide permiso de gestionar accesos en su iglesia")
+    void editingAndDeletingNeedIamManageOnTheRolesChurch() {
+      var id = IamRoleId.generate();
+      given(findRoleByIdQueryHandler.handle(any()))
+          .willReturn(
+              Optional.of(new RoleResult(id, "T", null, List.of("org.read"), church, false, true)));
+      denyOn(church, Permission.IAM_MANAGE);
+
+      assertThat(
+              mvc.put()
+                  .uri("/v1/roles/" + id.value())
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"name\":\"T\",\"permissions\":[\"org.read\"]}"))
+          .hasStatus(403);
+      assertThat(mvc.delete().uri("/v1/roles/" + id.value()).header("Authorization", bearer()))
+          .hasStatus(403);
+      verifyNoInteractions(updateRoleCommandHandler, deleteRoleCommandHandler);
+    }
   }
 
   @Test
@@ -175,78 +281,6 @@ class AccessControllerTests {
   }
 
   @Test
-  @DisplayName("quitar un Propietario pide permiso de gestionar accesos")
-  void removingAnOwnerNeedsIamManage() {
-    var binding = RoleBindingId.generate();
-    var uri = "/v1/organizations/" + node.value() + "/owners/" + binding.value();
-
-    assertThat(mvc.delete().uri(uri).header("Authorization", bearer())).hasStatus(204);
-    verify(removeOwnerCommandHandler).handle(new RemoveOwnerCommand("test-user", binding, node));
-
-    denyOn(node, Permission.IAM_MANAGE);
-    assertThat(mvc.delete().uri(uri).header("Authorization", bearer())).hasStatus(403);
-  }
-
-  @Test
-  @DisplayName("los niveles predefinidos no incluyen Propietario")
-  void thePredefinedLevelsExcludeOwner() {
-    given(listPredefinedRolesQueryHandler.handle(any()))
-        .willReturn(
-            List.of(
-                new RoleResult(
-                    PredefinedRoles.OWNER,
-                    "Propietario",
-                    null,
-                    List.of("org.read"),
-                    null,
-                    true,
-                    false),
-                new RoleResult(
-                    PredefinedRoles.LEADER, "Líder", null, List.of("org.read"), null, true, true)));
-
-    assertThat(mvc.get().uri("/v1/iam/levels").header("Authorization", bearer()))
-        .hasStatusOk()
-        .bodyJson()
-        .extractingPath("$[*].name")
-        .isEqualTo(List.of("Líder"));
-  }
-
-  @Test
-  @DisplayName("un nivel propio se crea en la iglesia del nodo, con permiso de gestionar accesos")
-  void rolesAreCreatedOnTheChurchOfTheNodeWithIamManage() {
-    churchIs(church);
-    var id = IamRoleId.generate();
-    given(createRoleCommandHandler.handle(any()))
-        .willReturn(
-            new CreateRoleResult(
-                new RoleResult(id, "Tesorero", null, List.of("org.read"), church, false, true)));
-
-    assertThat(
-            mvc.post()
-                .uri("/v1/organizations/" + node.value() + "/roles")
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Tesorero\",\"permissions\":[\"org.read\"]}"))
-        .hasStatus(201)
-        .bodyJson()
-        .extractingPath("$.id")
-        .isEqualTo(id.value().toString());
-    verify(authorizeQueryHandler)
-        .handle(new AuthorizeQuery("test-user", church, Permission.IAM_MANAGE));
-    verify(createRoleCommandHandler)
-        .handle(new CreateRoleCommand("test-user", church, "Tesorero", null, List.of("org.read")));
-
-    denyOn(church, Permission.IAM_MANAGE);
-    assertThat(
-            mvc.post()
-                .uri("/v1/organizations/" + node.value() + "/roles")
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Otro\",\"permissions\":[\"org.read\"]}"))
-        .hasStatus(403);
-  }
-
-  @Test
   @DisplayName("un nivel sin la lista de permisos se rechaza")
   void aRoleWithoutPermissionsFieldIsABadRequest() {
     churchIs(church);
@@ -258,27 +292,6 @@ class AccessControllerTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Otro\"}"))
         .hasStatus(400);
-  }
-
-  @Test
-  @DisplayName("editar o borrar un nivel pide permiso de gestionar accesos en su iglesia")
-  void editingAndDeletingNeedIamManageOnTheRolesChurch() {
-    var id = IamRoleId.generate();
-    given(findRoleByIdQueryHandler.handle(any()))
-        .willReturn(
-            Optional.of(new RoleResult(id, "T", null, List.of("org.read"), church, false, true)));
-    denyOn(church, Permission.IAM_MANAGE);
-
-    assertThat(
-            mvc.put()
-                .uri("/v1/roles/" + id.value())
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"T\",\"permissions\":[\"org.read\"]}"))
-        .hasStatus(403);
-    assertThat(mvc.delete().uri("/v1/roles/" + id.value()).header("Authorization", bearer()))
-        .hasStatus(403);
-    verifyNoInteractions(updateRoleCommandHandler, deleteRoleCommandHandler);
   }
 
   @Test

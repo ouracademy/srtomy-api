@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.invitation.domain.Invitation;
 import org.ouracademy.ovejafiel.invitation.domain.InvitationId;
@@ -19,7 +20,6 @@ import org.ouracademy.ovejafiel.outbox.command.cancel_message.CancelMessageComma
 import org.ouracademy.ovejafiel.outbox.domain.OutboxMessageId;
 import org.ouracademy.ovejafiel.shared.Story;
 
-@Story(value = "Accesos › Invitaciones", issue = 120)
 class RevokeInvitationCommandHandlerImplTests {
 
   InvitationRepository repository = mock(InvitationRepository.class);
@@ -27,30 +27,35 @@ class RevokeInvitationCommandHandlerImplTests {
   RevokeInvitationCommandHandlerImpl handler =
       new RevokeInvitationCommandHandlerImpl(repository, cancelMessage);
 
-  @Test
-  @DisplayName("revoca la invitación pendiente")
-  void revokesThePendingInvitation() {
-    var id = InvitationId.generate();
-    var invitation = mock(Invitation.class);
-    when(repository.findById(id)).thenReturn(Optional.of(invitation));
+  @Nested
+  @Story(value = "Accesos › Invitaciones", issue = 120)
+  class AcceptanceCriteria {
 
-    assertThat(handler.handle(new RevokeInvitationCommand(id))).isNotNull();
+    @Test
+    @DisplayName("revoca la invitación pendiente")
+    void revokesThePendingInvitation() {
+      var id = InvitationId.generate();
+      var invitation = mock(Invitation.class);
+      when(repository.findById(id)).thenReturn(Optional.of(invitation));
 
-    verify(invitation).revoke();
-  }
+      assertThat(handler.handle(new RevokeInvitationCommand(id))).isNotNull();
 
-  @Test
-  @DisplayName("el correo que todavía no salió se retira")
-  void theEmailThatHasNotLeftYetIsWithdrawn() {
-    var id = InvitationId.generate();
-    var messageId = OutboxMessageId.generate();
-    var invitation = mock(Invitation.class);
-    when(invitation.getEmailMessageId()).thenReturn(messageId);
-    when(repository.findById(id)).thenReturn(Optional.of(invitation));
+      verify(invitation).revoke();
+    }
 
-    handler.handle(new RevokeInvitationCommand(id));
+    @Test
+    @DisplayName("el correo que todavía no salió se retira")
+    void theEmailThatHasNotLeftYetIsWithdrawn() {
+      var id = InvitationId.generate();
+      var messageId = OutboxMessageId.generate();
+      var invitation = mock(Invitation.class);
+      when(invitation.getEmailMessageId()).thenReturn(messageId);
+      when(repository.findById(id)).thenReturn(Optional.of(invitation));
 
-    verify(cancelMessage).handle(new CancelMessageCommand(messageId));
+      handler.handle(new RevokeInvitationCommand(id));
+
+      verify(cancelMessage).handle(new CancelMessageCommand(messageId));
+    }
   }
 
   @Test

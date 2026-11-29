@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityType;
@@ -66,7 +67,6 @@ import org.ouracademy.ovejafiel.user.query.is_person_linked.IsPersonLinkedResult
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
-@Story(value = "Accesos › Invitaciones", issue = 120)
 class CreateInvitationCommandHandlerImplTests {
 
   InvitationRepository invitationRepository = mock(InvitationRepository.class);
@@ -159,259 +159,267 @@ class CreateInvitationCommandHandlerImplTests {
     return position;
   }
 
-  @Test
-  @DisplayName("crea la invitación pendiente y envía el enlace por correo")
-  void createsAPendingInvitationAndEmailsTheLink() {
-    var result = handler.handle(newPerson(" Beto@Example.org ", null));
+  @Nested
+  @Story(value = "Accesos › Invitaciones", issue = 120)
+  class AcceptanceCriteria {
 
-    var saved = ArgumentCaptor.forClass(Invitation.class);
-    verify(invitationRepository).save(saved.capture());
-    assertThat(saved.getValue().getEmail()).isEqualTo("beto@example.org");
-    assertThat(saved.getValue().getFirstName()).isEqualTo("Beto");
-    assertThat(saved.getValue().getExpiresAt())
-        .isBetween(LocalDateTime.now().plusDays(13), LocalDateTime.now().plusDays(15));
-    assertThat(result.emailMessageId()).isEqualTo(queued);
-    assertThat(saved.getValue().getEmailMessageId()).isEqualTo(queued);
-    assertThat(result.invitation().status()).isEqualTo(InvitationStatus.PENDING);
+    @Test
+    @DisplayName("crea la invitación pendiente y envía el enlace por correo")
+    void createsAPendingInvitationAndEmailsTheLink() {
+      var result = handler.handle(newPerson(" Beto@Example.org ", null));
 
-    var email = ArgumentCaptor.forClass(SendEmailCommand.class);
-    verify(sendEmail).handle(email.capture());
-    assertThat(email.getValue().to()).isEqualTo("beto@example.org");
-    assertThat(email.getValue().subject()).contains("Sede Norte");
-    assertThat(email.getValue().text())
-        .contains("pastor@example.org", "Sede Norte (Iglesia Central)")
-        .containsPattern("https://app\\.example\\.org/invitacion/[A-Za-z0-9_-]{43}");
-    // Only the hash is stored.
-    var token = email.getValue().text().replaceAll("(?s).*/invitacion/([A-Za-z0-9_-]{43}).*", "$1");
-    assertThat(saved.getValue().getTokenHash()).isEqualTo(InvitationTokens.hash(token));
-  }
+      var saved = ArgumentCaptor.forClass(Invitation.class);
+      verify(invitationRepository).save(saved.capture());
+      assertThat(saved.getValue().getEmail()).isEqualTo("beto@example.org");
+      assertThat(saved.getValue().getFirstName()).isEqualTo("Beto");
+      assertThat(saved.getValue().getExpiresAt())
+          .isBetween(LocalDateTime.now().plusDays(13), LocalDateTime.now().plusDays(15));
+      assertThat(result.emailMessageId()).isEqualTo(queued);
+      assertThat(saved.getValue().getEmailMessageId()).isEqualTo(queued);
+      assertThat(result.invitation().status()).isEqualTo(InvitationStatus.PENDING);
 
-  @Test
-  @DisplayName("invitar de nuevo revoca solo la invitación pendiente de ese correo")
-  void invitingAgainRevokesThePendingInvitationOfThatEmailOnly() {
-    var same = mock(Invitation.class);
-    var other = mock(Invitation.class);
-    when(same.isFor("beto@example.org")).thenReturn(true);
-    when(other.isFor("beto@example.org")).thenReturn(false);
-    when(invitationRepository.findByOrganizationIdAndStatusOrderByCreateDateDesc(
-            node, InvitationStatus.PENDING))
-        .thenReturn(List.of(same, other));
+      var email = ArgumentCaptor.forClass(SendEmailCommand.class);
+      verify(sendEmail).handle(email.capture());
+      assertThat(email.getValue().to()).isEqualTo("beto@example.org");
+      assertThat(email.getValue().subject()).contains("Sede Norte");
+      assertThat(email.getValue().text())
+          .contains("pastor@example.org", "Sede Norte (Iglesia Central)")
+          .containsPattern("https://app\\.example\\.org/invitacion/[A-Za-z0-9_-]{43}");
+      // Only the hash is stored.
+      var token =
+          email.getValue().text().replaceAll("(?s).*/invitacion/([A-Za-z0-9_-]{43}).*", "$1");
+      assertThat(saved.getValue().getTokenHash()).isEqualTo(InvitationTokens.hash(token));
+    }
 
-    handler.handle(newPerson("beto@example.org", null));
+    @Test
+    @DisplayName("invitar de nuevo revoca solo la invitación pendiente de ese correo")
+    void invitingAgainRevokesThePendingInvitationOfThatEmailOnly() {
+      var same = mock(Invitation.class);
+      var other = mock(Invitation.class);
+      when(same.isFor("beto@example.org")).thenReturn(true);
+      when(other.isFor("beto@example.org")).thenReturn(false);
+      when(invitationRepository.findByOrganizationIdAndStatusOrderByCreateDateDesc(
+              node, InvitationStatus.PENDING))
+          .thenReturn(List.of(same, other));
 
-    verify(same).revoke();
-    verify(other, never()).revoke();
-  }
+      handler.handle(newPerson("beto@example.org", null));
 
-  @Test
-  @DisplayName("el correo de la invitación reemplazada se retira, así su enlace muerto nunca sale")
-  void theEmailOfTheReplacedInvitationIsWithdrawnSoItsDeadLinkNeverGoesOut() {
-    var old = mock(Invitation.class);
-    var oldMessage = OutboxMessageId.generate();
-    when(old.isFor("beto@example.org")).thenReturn(true);
-    when(old.getEmailMessageId()).thenReturn(oldMessage);
-    when(invitationRepository.findByOrganizationIdAndStatusOrderByCreateDateDesc(
-            node, InvitationStatus.PENDING))
-        .thenReturn(List.of(old));
+      verify(same).revoke();
+      verify(other, never()).revoke();
+    }
 
-    handler.handle(newPerson("beto@example.org", null));
+    @Test
+    @DisplayName(
+        "el correo de la invitación reemplazada se retira, así su enlace muerto nunca sale")
+    void theEmailOfTheReplacedInvitationIsWithdrawnSoItsDeadLinkNeverGoesOut() {
+      var old = mock(Invitation.class);
+      var oldMessage = OutboxMessageId.generate();
+      when(old.isFor("beto@example.org")).thenReturn(true);
+      when(old.getEmailMessageId()).thenReturn(oldMessage);
+      when(invitationRepository.findByOrganizationIdAndStatusOrderByCreateDateDesc(
+              node, InvitationStatus.PENDING))
+          .thenReturn(List.of(old));
 
-    verify(cancelMessage).handle(new CancelMessageCommand(oldMessage));
-    verify(cancelMessage, never()).handle(new CancelMessageCommand(queued));
-  }
+      handler.handle(newPerson("beto@example.org", null));
 
-  @Test
-  @DisplayName("un cargo con acceso se revisa contra el permiso de invitar")
-  void aPositionWithAccessIsCheckedAgainstTheInvitationPermission() {
-    var position = position(church, Set.of(PredefinedRoles.COLLABORATOR), Set.of("events.read"));
+      verify(cancelMessage).handle(new CancelMessageCommand(oldMessage));
+      verify(cancelMessage, never()).handle(new CancelMessageCommand(queued));
+    }
 
-    handler.handle(newPerson("beto@example.org", position.id()));
+    @Test
+    @DisplayName("un cargo con acceso se revisa contra el permiso de invitar")
+    void aPositionWithAccessIsCheckedAgainstTheInvitationPermission() {
+      var position = position(church, Set.of(PredefinedRoles.COLLABORATOR), Set.of("events.read"));
 
-    verify(authorizeAccessGrant)
-        .handle(
-            new AuthorizeAccessGrantQuery(
-                "auth0|me",
-                Set.of(PredefinedRoles.COLLABORATOR),
-                Set.of("events.read"),
-                node,
-                Permission.INVITATIONS_SEND));
-    var email = ArgumentCaptor.forClass(SendEmailCommand.class);
-    verify(sendEmail).handle(email.capture());
-    assertThat(email.getValue().text()).contains(", como Ujier");
-  }
+      handler.handle(newPerson("beto@example.org", position.id()));
 
-  @Test
-  @DisplayName("un cargo que es solo etiqueta no pide revisar accesos")
-  void aLabelPositionNeedsNoAccessCheck() {
-    var position = position(church, Set.of(), Set.of());
+      verify(authorizeAccessGrant)
+          .handle(
+              new AuthorizeAccessGrantQuery(
+                  "auth0|me",
+                  Set.of(PredefinedRoles.COLLABORATOR),
+                  Set.of("events.read"),
+                  node,
+                  Permission.INVITATIONS_SEND));
+      var email = ArgumentCaptor.forClass(SendEmailCommand.class);
+      verify(sendEmail).handle(email.capture());
+      assertThat(email.getValue().text()).contains(", como Ujier");
+    }
 
-    handler.handle(newPerson("beto@example.org", position.id()));
+    @Test
+    @DisplayName("un cargo que es solo etiqueta no pide revisar accesos")
+    void aLabelPositionNeedsNoAccessCheck() {
+      var position = position(church, Set.of(), Set.of());
 
-    verifyNoInteractions(authorizeAccessGrant);
-  }
+      handler.handle(newPerson("beto@example.org", position.id()));
 
-  @Test
-  @DisplayName("quien no puede dar el cargo recibe un rechazo")
-  void aCallerWhoCannotGiveThePositionIsDenied() {
-    var position = position(church, Set.of(PredefinedRoles.ADMIN), Set.of());
-    when(authorizeAccessGrant.handle(any())).thenThrow(new AccessDeniedException("no"));
+      verifyNoInteractions(authorizeAccessGrant);
+    }
 
-    assertThatThrownBy(() -> handler.handle(newPerson("beto@example.org", position.id())))
-        .isInstanceOf(AccessDeniedException.class);
-    verify(invitationRepository, never()).save(any());
-    verifyNoInteractions(sendEmail);
-  }
+    @Test
+    @DisplayName("quien no puede dar el cargo recibe un rechazo")
+    void aCallerWhoCannotGiveThePositionIsDenied() {
+      var position = position(church, Set.of(PredefinedRoles.ADMIN), Set.of());
+      when(authorizeAccessGrant.handle(any())).thenThrow(new AccessDeniedException("no"));
 
-  @Test
-  @DisplayName("un cargo de otra iglesia se rechaza")
-  void aPositionOfAnotherChurchIsRejected() {
-    var position = position(PartyId.generate(), Set.of(), Set.of());
+      assertThatThrownBy(() -> handler.handle(newPerson("beto@example.org", position.id())))
+          .isInstanceOf(AccessDeniedException.class);
+      verify(invitationRepository, never()).save(any());
+      verifyNoInteractions(sendEmail);
+    }
 
-    assertThatThrownBy(() -> handler.handle(newPerson("beto@example.org", position.id())))
-        .isInstanceOf(DomainValidationException.class)
-        .hasMessageContaining("iglesia");
-    verify(invitationRepository, never()).save(any());
-  }
+    @Test
+    @DisplayName("un cargo de otra iglesia se rechaza")
+    void aPositionOfAnotherChurchIsRejected() {
+      var position = position(PartyId.generate(), Set.of(), Set.of());
 
-  @Test
-  @DisplayName("el nombre es opcional, porque quien acepta puede decirlo")
-  void theNameIsOptionalBecauseWhoAcceptsCanSayIt() {
-    var command =
-        new CreateInvitationCommand("auth0|me", "beto@example.org", node, null, null, null, " ");
+      assertThatThrownBy(() -> handler.handle(newPerson("beto@example.org", position.id())))
+          .isInstanceOf(DomainValidationException.class)
+          .hasMessageContaining("iglesia");
+      verify(invitationRepository, never()).save(any());
+    }
 
-    var result = handler.handle(command);
+    @Test
+    @DisplayName("el nombre es opcional, porque quien acepta puede decirlo")
+    void theNameIsOptionalBecauseWhoAcceptsCanSayIt() {
+      var command =
+          new CreateInvitationCommand("auth0|me", "beto@example.org", node, null, null, null, " ");
 
-    assertThat(result.invitation().needsName()).isTrue();
-    assertThat(result.invitation().personName()).isNull();
-  }
+      var result = handler.handle(command);
 
-  @Test
-  @DisplayName("la única persona del nodo con ese correo queda vinculada a la invitación")
-  void theOnlyPersonOfTheNodeWithThatEmailIsLinked() {
-    var personId = PartyId.generate();
-    when(findPeopleByEmail.handle(new FindPeopleByEmailQuery("beto@example.org", node)))
-        .thenReturn(new FindPeopleByEmailResult(List.of(personId)));
-    when(getPersonAccountabilities.handle(any())).thenReturn(List.of(held(node, null)));
-    when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(false));
-    when(entityManager.getReference(eq(Person.class), eq(personId))).thenReturn(new Person());
+      assertThat(result.invitation().needsName()).isTrue();
+      assertThat(result.invitation().personName()).isNull();
+    }
 
-    handler.handle(
-        new CreateInvitationCommand("auth0|me", " Beto@Example.org", node, null, null, null, null));
+    @Test
+    @DisplayName("la única persona del nodo con ese correo queda vinculada a la invitación")
+    void theOnlyPersonOfTheNodeWithThatEmailIsLinked() {
+      var personId = PartyId.generate();
+      when(findPeopleByEmail.handle(new FindPeopleByEmailQuery("beto@example.org", node)))
+          .thenReturn(new FindPeopleByEmailResult(List.of(personId)));
+      when(getPersonAccountabilities.handle(any())).thenReturn(List.of(held(node, null)));
+      when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(false));
+      when(entityManager.getReference(eq(Person.class), eq(personId))).thenReturn(new Person());
 
-    var saved = ArgumentCaptor.forClass(Invitation.class);
-    verify(invitationRepository).save(saved.capture());
-    assertThat(saved.getValue().getPerson()).isNotNull();
-    assertThat(saved.getValue().getFirstName()).isNull();
-    // That person already has the email, so nothing is filled in.
-    verify(fillPersonEmail, never()).handle(any());
-  }
+      handler.handle(
+          new CreateInvitationCommand(
+              "auth0|me", " Beto@Example.org", node, null, null, null, null));
 
-  @Test
-  @DisplayName("si varias personas tienen ese correo, pide elegir una")
-  void severalPeopleWithThatEmailAskToChooseOne() {
-    when(findPeopleByEmail.handle(any()))
-        .thenReturn(new FindPeopleByEmailResult(List.of(PartyId.generate(), PartyId.generate())));
+      var saved = ArgumentCaptor.forClass(Invitation.class);
+      verify(invitationRepository).save(saved.capture());
+      assertThat(saved.getValue().getPerson()).isNotNull();
+      assertThat(saved.getValue().getFirstName()).isNull();
+      // That person already has the email, so nothing is filled in.
+      verify(fillPersonEmail, never()).handle(any());
+    }
 
-    assertThatThrownBy(() -> handler.handle(newPerson("beto@example.org", null)))
-        .isInstanceOf(DomainValidationException.class)
-        .hasMessageContaining("varias personas");
-    verify(invitationRepository, never()).save(any());
-  }
+    @Test
+    @DisplayName("si varias personas tienen ese correo, pide elegir una")
+    void severalPeopleWithThatEmailAskToChooseOne() {
+      when(findPeopleByEmail.handle(any()))
+          .thenReturn(new FindPeopleByEmailResult(List.of(PartyId.generate(), PartyId.generate())));
 
-  @Test
-  @DisplayName("una persona con ese correo que ya tiene cuenta se rechaza")
-  void aMatchedPersonWhoAlreadyHasAnAccountIsRefused() {
-    var personId = PartyId.generate();
-    when(findPeopleByEmail.handle(any()))
-        .thenReturn(new FindPeopleByEmailResult(List.of(personId)));
-    when(getPersonAccountabilities.handle(any())).thenReturn(List.of(held(node, null)));
-    when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(true));
+      assertThatThrownBy(() -> handler.handle(newPerson("beto@example.org", null)))
+          .isInstanceOf(DomainValidationException.class)
+          .hasMessageContaining("varias personas");
+      verify(invitationRepository, never()).save(any());
+    }
 
-    assertThatThrownBy(() -> handler.handle(newPerson("beto@example.org", null)))
-        .isInstanceOf(DomainValidationException.class)
-        .hasMessageContaining("ya usa");
-  }
+    @Test
+    @DisplayName("una persona con ese correo que ya tiene cuenta se rechaza")
+    void aMatchedPersonWhoAlreadyHasAnAccountIsRefused() {
+      var personId = PartyId.generate();
+      when(findPeopleByEmail.handle(any()))
+          .thenReturn(new FindPeopleByEmailResult(List.of(personId)));
+      when(getPersonAccountabilities.handle(any())).thenReturn(List.of(held(node, null)));
+      when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(true));
 
-  @Test
-  @DisplayName("una persona elegida sin correo recibe el de la invitación")
-  void aNamedPersonWithoutEmailGetsTheInvitedOne() {
-    var personId = PartyId.generate();
-    var command =
-        new CreateInvitationCommand(
-            "auth0|me", "beto@example.org", node, null, personId, null, null);
-    when(getPersonAccountabilities.handle(any())).thenReturn(List.of(held(node, null)));
-    when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(false));
-    when(entityManager.getReference(eq(Person.class), eq(personId))).thenReturn(new Person());
+      assertThatThrownBy(() -> handler.handle(newPerson("beto@example.org", null)))
+          .isInstanceOf(DomainValidationException.class)
+          .hasMessageContaining("ya usa");
+    }
 
-    handler.handle(command);
+    @Test
+    @DisplayName("una persona elegida sin correo recibe el de la invitación")
+    void aNamedPersonWithoutEmailGetsTheInvitedOne() {
+      var personId = PartyId.generate();
+      var command =
+          new CreateInvitationCommand(
+              "auth0|me", "beto@example.org", node, null, personId, null, null);
+      when(getPersonAccountabilities.handle(any())).thenReturn(List.of(held(node, null)));
+      when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(false));
+      when(entityManager.getReference(eq(Person.class), eq(personId))).thenReturn(new Person());
 
-    verify(fillPersonEmail).handle(new FillPersonEmailCommand(personId, "beto@example.org"));
-  }
+      handler.handle(command);
 
-  @Test
-  @DisplayName("el correo tiene que tener forma de correo")
-  void theEmailMustLookLikeOne() {
-    assertThatThrownBy(() -> handler.handle(newPerson("beto", null)))
-        .isInstanceOf(DomainValidationException.class);
-    assertThatThrownBy(() -> handler.handle(newPerson(null, null)))
-        .isInstanceOf(DomainValidationException.class);
-  }
+      verify(fillPersonEmail).handle(new FillPersonEmailCommand(personId, "beto@example.org"));
+    }
 
-  @Test
-  @DisplayName("una persona elegida debe ser del nodo y no tener cuenta")
-  void anExistingPersonMustBelongToTheNodeAndHaveNoAccount() {
-    var personId = PartyId.generate();
-    var command =
-        new CreateInvitationCommand(
-            "auth0|me", "beto@example.org", node, null, personId, null, null);
-    when(entityManager.getReference(eq(Person.class), eq(personId))).thenReturn(new Person());
+    @Test
+    @DisplayName("el correo tiene que tener forma de correo")
+    void theEmailMustLookLikeOne() {
+      assertThatThrownBy(() -> handler.handle(newPerson("beto", null)))
+          .isInstanceOf(DomainValidationException.class);
+      assertThatThrownBy(() -> handler.handle(newPerson(null, null)))
+          .isInstanceOf(DomainValidationException.class);
+    }
 
-    when(getPersonAccountabilities.handle(any()))
-        .thenReturn(List.of(held(PartyId.generate(), null)));
-    assertThatThrownBy(() -> handler.handle(command))
-        .isInstanceOf(DomainValidationException.class)
-        .hasMessageContaining("no pertenece");
+    @Test
+    @DisplayName("una persona elegida debe ser del nodo y no tener cuenta")
+    void anExistingPersonMustBelongToTheNodeAndHaveNoAccount() {
+      var personId = PartyId.generate();
+      var command =
+          new CreateInvitationCommand(
+              "auth0|me", "beto@example.org", node, null, personId, null, null);
+      when(entityManager.getReference(eq(Person.class), eq(personId))).thenReturn(new Person());
 
-    when(getPersonAccountabilities.handle(any())).thenReturn(List.of(held(node, null)));
-    when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(true));
-    assertThatThrownBy(() -> handler.handle(command))
-        .isInstanceOf(DomainValidationException.class)
-        .hasMessageContaining("ya usa");
+      when(getPersonAccountabilities.handle(any()))
+          .thenReturn(List.of(held(PartyId.generate(), null)));
+      assertThatThrownBy(() -> handler.handle(command))
+          .isInstanceOf(DomainValidationException.class)
+          .hasMessageContaining("no pertenece");
 
-    when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(false));
-    var result = handler.handle(command);
-    assertThat(result.invitation().status()).isEqualTo(InvitationStatus.PENDING);
-  }
+      when(getPersonAccountabilities.handle(any())).thenReturn(List.of(held(node, null)));
+      when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(true));
+      assertThatThrownBy(() -> handler.handle(command))
+          .isInstanceOf(DomainValidationException.class)
+          .hasMessageContaining("ya usa");
 
-  @Test
-  @DisplayName("vincular a una persona con más acceso que quien invita se rechaza")
-  void linkingAPersonWhoAlreadyHoldsMoreAccessThanTheCallerIsDenied() {
-    var personId = PartyId.generate();
-    var command =
-        new CreateInvitationCommand(
-            "auth0|me", "beto@example.org", node, null, personId, null, null);
-    var pastor =
-        new PositionResult(
-            AccountabilityTypeId.generate(),
-            "Pastor",
-            church,
-            Set.of(PredefinedRoles.ADMIN),
-            Set.of());
-    when(getPersonAccountabilities.handle(any()))
-        .thenReturn(List.of(held(node, null), held(church, pastor)));
-    when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(false));
-    when(authorizeAccessGrant.handle(any())).thenThrow(new AccessDeniedException("no"));
+      when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(false));
+      var result = handler.handle(command);
+      assertThat(result.invitation().status()).isEqualTo(InvitationStatus.PENDING);
+    }
 
-    assertThatThrownBy(() -> handler.handle(command)).isInstanceOf(AccessDeniedException.class);
-    verify(authorizeAccessGrant)
-        .handle(
-            new AuthorizeAccessGrantQuery(
-                "auth0|me",
-                Set.of(PredefinedRoles.ADMIN),
-                Set.of(),
-                church,
-                Permission.INVITATIONS_SEND));
-    verify(invitationRepository, never()).save(any());
+    @Test
+    @DisplayName("vincular a una persona con más acceso que quien invita se rechaza")
+    void linkingAPersonWhoAlreadyHoldsMoreAccessThanTheCallerIsDenied() {
+      var personId = PartyId.generate();
+      var command =
+          new CreateInvitationCommand(
+              "auth0|me", "beto@example.org", node, null, personId, null, null);
+      var pastor =
+          new PositionResult(
+              AccountabilityTypeId.generate(),
+              "Pastor",
+              church,
+              Set.of(PredefinedRoles.ADMIN),
+              Set.of());
+      when(getPersonAccountabilities.handle(any()))
+          .thenReturn(List.of(held(node, null), held(church, pastor)));
+      when(isPersonLinked.handle(any())).thenReturn(new IsPersonLinkedResult(false));
+      when(authorizeAccessGrant.handle(any())).thenThrow(new AccessDeniedException("no"));
+
+      assertThatThrownBy(() -> handler.handle(command)).isInstanceOf(AccessDeniedException.class);
+      verify(authorizeAccessGrant)
+          .handle(
+              new AuthorizeAccessGrantQuery(
+                  "auth0|me",
+                  Set.of(PredefinedRoles.ADMIN),
+                  Set.of(),
+                  church,
+                  Permission.INVITATIONS_SEND));
+      verify(invitationRepository, never()).save(any());
+    }
   }
 
   PersonAccountabilityResult held(PartyId organizationId, PositionResult position) {
