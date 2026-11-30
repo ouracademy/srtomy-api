@@ -6,9 +6,14 @@ import static org.mockito.Mockito.mock;
 import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
+import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.context.request.WebRequest;
 
 /**
@@ -49,6 +54,21 @@ class GlobalExceptionHandlerTests {
     var body = (ProblemDetail) response.getBody();
     assertThat(body.getStatus()).isEqualTo(403);
     assertThat(body.getDetail()).isEqualTo("sin permiso");
+  }
+
+  @Test
+  void invalidBodyBecomesA400ProblemNamingEachFieldWithoutItsValue() throws Exception {
+    var errors = new BeanPropertyBindingResult(new Object(), "request");
+    errors.addError(new FieldError("request", "name", "secreto", false, null, null, "falta"));
+    var method = Object.class.getMethod("equals", Object.class);
+    var exception = new MethodArgumentNotValidException(new MethodParameter(method, 0), errors);
+
+    var response =
+        handler.handleMethodArgumentNotValid(
+            exception, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
+
+    var body = (ProblemDetail) response.getBody();
+    assertThat(body.getDetail()).isEqualTo("name: falta");
   }
 
   @Test

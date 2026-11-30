@@ -1,6 +1,7 @@
 package org.ouracademy.ovejafiel.shared;
 
 import java.util.NoSuchElementException;
+import java.util.stream.Collectors;
 import org.ouracademy.ovejafiel.shared.domain.ConflictException;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 import org.springframework.http.HttpHeaders;
@@ -9,6 +10,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -72,6 +74,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     problemDetail.setTitle("Internal Server Error");
     return handleExceptionInternal(
         ex, problemDetail, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
+  }
+
+  /**
+   * A request body that fails validation: {@code detail} names each field and what is wrong with
+   * it, so whoever sent it (a person, or the assistant on their behalf) can correct it. The
+   * rejected values are never repeated.
+   */
+  @Override
+  protected ResponseEntity<Object> handleMethodArgumentNotValid(
+      MethodArgumentNotValidException ex,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
+    var problemDetail = ex.getBody();
+    problemDetail.setDetail(
+        ex.getBindingResult().getFieldErrors().stream()
+            .map(error -> error.getField() + ": " + error.getDefaultMessage())
+            .sorted()
+            .collect(Collectors.joining("; ")));
+    return handleExceptionInternal(ex, problemDetail, headers, status, request);
   }
 
   @Override
