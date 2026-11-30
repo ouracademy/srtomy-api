@@ -13,6 +13,7 @@ import static org.ouracademy.ovejafiel.organization.OrganizationFixtures.organiz
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.Event;
 import org.ouracademy.ovejafiel.event.domain.EventId;
@@ -25,7 +26,6 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
-@Story(value = "Eventos › Inscripción", issue = 124)
 class RemoveEventRegistrationCommandHandlerImplTests {
 
   EventRegistrationSetupRepository setups = mock(EventRegistrationSetupRepository.class);
@@ -42,34 +42,39 @@ class RemoveEventRegistrationCommandHandlerImplTests {
           organization(PartyId.generate(), "Iglesia", Organization.Type.CHURCH),
           List.of());
 
-  @Test
-  @DisplayName("quitar la inscripción borra sus tickets y el historial de cancelados")
-  void removesTheSetupItsTicketsAndTheCancelledHistory() {
-    var setup = registrationSetup(event);
-    var general = ticket(event, "General", 5);
-    when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
-    when(registrations.existsByEventIdAndStatusNot(id, RegistrationStatus.CANCELLED))
-        .thenReturn(false);
-    when(tickets.findByEventIdOrderByPosition(id)).thenReturn(List.of(general));
+  @Nested
+  @Story(value = "Eventos › Inscripción", issue = 124)
+  class AcceptanceCriteria {
 
-    handler.handle(new RemoveEventRegistrationCommand(id));
+    @Test
+    @DisplayName("quitar la inscripción borra sus tickets y el historial de cancelados")
+    void removesTheSetupItsTicketsAndTheCancelledHistory() {
+      var setup = registrationSetup(event);
+      var general = ticket(event, "General", 5);
+      when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
+      when(registrations.existsByEventIdAndStatusNot(id, RegistrationStatus.CANCELLED))
+          .thenReturn(false);
+      when(tickets.findByEventIdOrderByPosition(id)).thenReturn(List.of(general));
 
-    verify(registrations).deleteByEventId(id);
-    verify(tickets).deleteAll(List.of(general));
-    verify(setups).delete(setup);
-  }
+      handler.handle(new RemoveEventRegistrationCommand(id));
 
-  @Test
-  @DisplayName("mientras alguien tenga o espere un lugar no se puede quitar")
-  void whileSomeoneHoldsOrAwaitsASeatItCannotBeRemoved() {
-    when(setups.lockByEventId(id)).thenReturn(Optional.of(registrationSetup(event)));
-    when(registrations.existsByEventIdAndStatusNot(id, RegistrationStatus.CANCELLED))
-        .thenReturn(true);
+      verify(registrations).deleteByEventId(id);
+      verify(tickets).deleteAll(List.of(general));
+      verify(setups).delete(setup);
+    }
 
-    assertThatThrownBy(() -> handler.handle(new RemoveEventRegistrationCommand(id)))
-        .isInstanceOf(DomainValidationException.class)
-        .hasMessageContaining("cierre");
-    verify(setups, never()).delete(org.mockito.ArgumentMatchers.any());
+    @Test
+    @DisplayName("mientras alguien tenga o espere un lugar no se puede quitar")
+    void whileSomeoneHoldsOrAwaitsASeatItCannotBeRemoved() {
+      when(setups.lockByEventId(id)).thenReturn(Optional.of(registrationSetup(event)));
+      when(registrations.existsByEventIdAndStatusNot(id, RegistrationStatus.CANCELLED))
+          .thenReturn(true);
+
+      assertThatThrownBy(() -> handler.handle(new RemoveEventRegistrationCommand(id)))
+          .isInstanceOf(DomainValidationException.class)
+          .hasMessageContaining("cierre");
+      verify(setups, never()).delete(org.mockito.ArgumentMatchers.any());
+    }
   }
 
   @Test

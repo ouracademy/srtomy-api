@@ -17,6 +17,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.event.domain.Event;
@@ -33,7 +34,6 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
-@Story(value = "Eventos › Inscripción", issue = 124)
 class SetEventRegistrationCommandHandlerImplTests {
 
   EventRepository events = mock(EventRepository.class);
@@ -67,97 +67,123 @@ class SetEventRegistrationCommandHandlerImplTests {
     return new SetEventRegistrationCommand(id, false, List.of(tickets));
   }
 
-  @Test
-  @DisplayName("enciende la inscripción con sus tickets en orden")
-  void turnsOnTheRegistrationWithItsTicketsInOrder() {
-    handler.handle(command(newTicket("General", 0, 30), newTicket("VIP", 2000, 10)));
+  @Nested
+  @Story(value = "Eventos › Inscripción", issue = 124)
+  class AcceptanceCriteria {
 
-    var setup = ArgumentCaptor.forClass(EventRegistrationSetup.class);
-    verify(setups).save(setup.capture());
-    assertThat(setup.getValue().isOpen()).isTrue();
-    assertThat(setup.getValue().isRequiresAccount()).isFalse();
-    var saved = ArgumentCaptor.forClass(TicketType.class);
-    verify(tickets, org.mockito.Mockito.times(2)).save(saved.capture());
-    assertThat(saved.getAllValues())
-        .extracting(TicketType::getName, TicketType::getPriceCents, TicketType::getPosition)
-        .containsExactly(
-            org.assertj.core.api.Assertions.tuple("General", 0, 0),
-            org.assertj.core.api.Assertions.tuple("VIP", 2000, 1));
-  }
+    @Test
+    @DisplayName("enciende la inscripción con sus tickets en orden")
+    void turnsOnTheRegistrationWithItsTicketsInOrder() {
+      handler.handle(command(newTicket("General", 0, 30), newTicket("VIP", 2000, 10)));
 
-  @Test
-  @DisplayName("cambia una inscripción existente y actualiza sus tickets")
-  void changesAnExistingSetupAndUpdatesItsTickets() {
-    var setup = registrationSetup(event);
-    var general = ticket(event, "General", 5);
-    when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
-    when(tickets.findByEventIdOrderByPosition(id)).thenReturn(List.of(general));
+      var setup = ArgumentCaptor.forClass(EventRegistrationSetup.class);
+      verify(setups).save(setup.capture());
+      assertThat(setup.getValue().isOpen()).isTrue();
+      assertThat(setup.getValue().isRequiresAccount()).isFalse();
+      var saved = ArgumentCaptor.forClass(TicketType.class);
+      verify(tickets, org.mockito.Mockito.times(2)).save(saved.capture());
+      assertThat(saved.getAllValues())
+          .extracting(TicketType::getName, TicketType::getPriceCents, TicketType::getPosition)
+          .containsExactly(
+              org.assertj.core.api.Assertions.tuple("General", 0, 0),
+              org.assertj.core.api.Assertions.tuple("VIP", 2000, 1));
+    }
 
-    handler.handle(
-        command(
-            new SetEventRegistrationCommand.Ticket(
-                general.getId(), "Entrada", 1500, "usd", 8, null, null)));
+    @Test
+    @DisplayName("cambia una inscripción existente y actualiza sus tickets")
+    void changesAnExistingSetupAndUpdatesItsTickets() {
+      var setup = registrationSetup(event);
+      var general = ticket(event, "General", 5);
+      when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
+      when(tickets.findByEventIdOrderByPosition(id)).thenReturn(List.of(general));
 
-    assertThat(general.getName()).isEqualTo("Entrada");
-    assertThat(general.getCurrency()).isEqualTo("USD");
-    assertThat(general.getQuantity()).isEqualTo(8);
-    verify(setups, never()).save(any());
-  }
+      handler.handle(
+          command(
+              new SetEventRegistrationCommand.Ticket(
+                  general.getId(), "Entrada", 1500, "usd", 8, null, null)));
 
-  @Test
-  @DisplayName("quita un ticket que nadie tiene")
-  void removesATicketNobodyHolds() {
-    var setup = registrationSetup(event);
-    var kept = ticket(event, "General", 5);
-    var dropped = ticket(event, "Antiguo", 5);
-    when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
-    when(tickets.findByEventIdOrderByPosition(id)).thenReturn(List.of(kept, dropped));
-    when(registrations.existsByTicketTypeId(dropped.getId())).thenReturn(false);
+      assertThat(general.getName()).isEqualTo("Entrada");
+      assertThat(general.getCurrency()).isEqualTo("USD");
+      assertThat(general.getQuantity()).isEqualTo(8);
+      verify(setups, never()).save(any());
+    }
 
-    handler.handle(
-        command(
-            new SetEventRegistrationCommand.Ticket(
-                kept.getId(), "General", 0, "PEN", 5, null, null)));
+    @Test
+    @DisplayName("quita un ticket que nadie tiene")
+    void removesATicketNobodyHolds() {
+      var setup = registrationSetup(event);
+      var kept = ticket(event, "General", 5);
+      var dropped = ticket(event, "Antiguo", 5);
+      when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
+      when(tickets.findByEventIdOrderByPosition(id)).thenReturn(List.of(kept, dropped));
+      when(registrations.existsByTicketTypeId(dropped.getId())).thenReturn(false);
 
-    verify(tickets).delete(dropped);
-  }
+      handler.handle(
+          command(
+              new SetEventRegistrationCommand.Ticket(
+                  kept.getId(), "General", 0, "PEN", 5, null, null)));
 
-  @Test
-  @DisplayName("un ticket con inscritos no se quita")
-  void aTicketWithSignUpsCannotBeRemoved() {
-    var setup = registrationSetup(event);
-    var kept = ticket(event, "General", 5);
-    var held = ticket(event, "VIP", 5);
-    when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
-    when(tickets.findByEventIdOrderByPosition(id)).thenReturn(List.of(kept, held));
-    when(registrations.existsByTicketTypeId(held.getId())).thenReturn(true);
+      verify(tickets).delete(dropped);
+    }
 
-    assertThatThrownBy(
-            () ->
-                handler.handle(
-                    command(
-                        new SetEventRegistrationCommand.Ticket(
-                            kept.getId(), "General", 0, "PEN", 5, null, null))))
-        .isInstanceOf(DomainValidationException.class)
-        .hasMessageContaining("VIP");
-    verify(tickets, never()).delete(held);
-  }
+    @Test
+    @DisplayName("un ticket con inscritos no se quita")
+    void aTicketWithSignUpsCannotBeRemoved() {
+      var setup = registrationSetup(event);
+      var kept = ticket(event, "General", 5);
+      var held = ticket(event, "VIP", 5);
+      when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
+      when(tickets.findByEventIdOrderByPosition(id)).thenReturn(List.of(kept, held));
+      when(registrations.existsByTicketTypeId(held.getId())).thenReturn(true);
 
-  @Test
-  @DisplayName("pide al menos un ticket")
-  void needsAtLeastOneTicket() {
-    assertThatThrownBy(() -> handler.handle(command()))
-        .isInstanceOf(DomainValidationException.class);
-    verify(setups, never()).save(any());
-  }
+      assertThatThrownBy(
+              () ->
+                  handler.handle(
+                      command(
+                          new SetEventRegistrationCommand.Ticket(
+                              kept.getId(), "General", 0, "PEN", 5, null, null))))
+          .isInstanceOf(DomainValidationException.class)
+          .hasMessageContaining("VIP");
+      verify(tickets, never()).delete(held);
+    }
 
-  @Test
-  @DisplayName("los nombres de los tickets no se repiten, sin importar mayúsculas")
-  void ticketNamesCannotRepeatIgnoringCase() {
-    assertThatThrownBy(
-            () -> handler.handle(command(newTicket("General", 0, 1), newTicket(" general", 0, 1))))
-        .isInstanceOf(DomainValidationException.class)
-        .hasMessageContaining("general");
+    @Test
+    @DisplayName("pide al menos un ticket")
+    void needsAtLeastOneTicket() {
+      assertThatThrownBy(() -> handler.handle(command()))
+          .isInstanceOf(DomainValidationException.class);
+      verify(setups, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("los nombres de los tickets no se repiten, sin importar mayúsculas")
+    void ticketNamesCannotRepeatIgnoringCase() {
+      assertThatThrownBy(
+              () ->
+                  handler.handle(command(newTicket("General", 0, 1), newTicket(" general", 0, 1))))
+          .isInstanceOf(DomainValidationException.class)
+          .hasMessageContaining("general");
+    }
+
+    @Test
+    @DisplayName("un ticket inválido se rechaza")
+    void anInvalidTicketIsRefused() {
+      assertThatThrownBy(() -> handler.handle(command(newTicket(" ", 0, 1))))
+          .isInstanceOf(DomainValidationException.class);
+      assertThatThrownBy(() -> handler.handle(command(newTicket("General", -1, 1))))
+          .isInstanceOf(DomainValidationException.class);
+      assertThatThrownBy(() -> handler.handle(command(newTicket("General", 0, 0))))
+          .isInstanceOf(DomainValidationException.class);
+    }
+
+    @Test
+    @DisplayName("guardar la inscripción la deja abierta o cerrada como estaba")
+    void savingTheSetupKeepsItOpenOrClosedAsItWas() {
+      var setup = registrationSetup(event);
+      when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
+      handler.handle(command(newTicket("General", 0, null)));
+      assertThat(setup.isOpen()).isTrue();
+    }
   }
 
   @Test
@@ -173,17 +199,6 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
-  @DisplayName("un ticket inválido se rechaza")
-  void anInvalidTicketIsRefused() {
-    assertThatThrownBy(() -> handler.handle(command(newTicket(" ", 0, 1))))
-        .isInstanceOf(DomainValidationException.class);
-    assertThatThrownBy(() -> handler.handle(command(newTicket("General", -1, 1))))
-        .isInstanceOf(DomainValidationException.class);
-    assertThatThrownBy(() -> handler.handle(command(newTicket("General", 0, 0))))
-        .isInstanceOf(DomainValidationException.class);
-  }
-
-  @Test
   @DisplayName("una inscripción cerrada no pasa a nadie de la espera")
   void aClosedRegistrationPromotesNobody() {
     var setup = registrationSetup(event);
@@ -193,15 +208,6 @@ class SetEventRegistrationCommandHandlerImplTests {
     handler.handle(command(newTicket("General", 0, null)));
 
     assertThat(setup.isOpen()).isFalse();
-  }
-
-  @Test
-  @DisplayName("guardar la inscripción la deja abierta o cerrada como estaba")
-  void savingTheSetupKeepsItOpenOrClosedAsItWas() {
-    var setup = registrationSetup(event);
-    when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
-    handler.handle(command(newTicket("General", 0, null)));
-    assertThat(setup.isOpen()).isTrue();
   }
 
   @Test

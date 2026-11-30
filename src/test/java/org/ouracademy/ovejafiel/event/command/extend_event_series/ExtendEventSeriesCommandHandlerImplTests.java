@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -25,38 +26,42 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.Story;
 
 @ExtendWith(MockitoExtension.class)
-@Story(value = "Eventos › Recurrencia", issue = 123)
 class ExtendEventSeriesCommandHandlerImplTests {
 
   @Mock EventSeriesRepository eventSeriesRepository;
   @Mock EventRepository eventRepository;
 
-  @Test
-  @DisplayName("crea las ocurrencias que faltan de las series que se acaban pronto")
-  void createsTheMissingOccurrencesOfTheSeriesThatRunOutSoon() {
-    var series =
-        new EventSeries(
-            "Oración",
-            LocalDateTime.of(2026, 1, 1, 6, 0),
-            Duration.ofHours(1),
-            ZoneId.of("UTC"),
-            Recurrence.of(
-                Recurrence.Frequency.DAILY, 1, null, null, Recurrence.EndType.NEVER, null, null));
-    series.setOrganization(organization(PartyId.generate(), "Iglesia", Organization.Type.CHURCH));
-    series.materialize(LocalDate.of(2026, 1, 10));
-    var today = LocalDate.of(2026, 1, 8);
-    when(eventSeriesRepository.findByFullyMaterializedFalseAndMaterializedUntilBefore(
-            LocalDate.of(2026, 7, 8)))
-        .thenReturn(List.of(series));
+  @Nested
+  @Story(value = "Eventos › Recurrencia", issue = 123)
+  class AcceptanceCriteria {
 
-    var result =
-        new ExtendEventSeriesCommandHandlerImpl(eventSeriesRepository, eventRepository)
-            .handle(new ExtendEventSeriesCommand(today));
+    @Test
+    @DisplayName("crea las ocurrencias que faltan de las series que se acaban pronto")
+    void createsTheMissingOccurrencesOfTheSeriesThatRunOutSoon() {
+      var series =
+          new EventSeries(
+              "Oración",
+              LocalDateTime.of(2026, 1, 1, 6, 0),
+              Duration.ofHours(1),
+              ZoneId.of("UTC"),
+              Recurrence.of(
+                  Recurrence.Frequency.DAILY, 1, null, null, Recurrence.EndType.NEVER, null, null));
+      series.setOrganization(organization(PartyId.generate(), "Iglesia", Organization.Type.CHURCH));
+      series.materialize(LocalDate.of(2026, 1, 10));
+      var today = LocalDate.of(2026, 1, 8);
+      when(eventSeriesRepository.findByFullyMaterializedFalseAndMaterializedUntilBefore(
+              LocalDate.of(2026, 7, 8)))
+          .thenReturn(List.of(series));
 
-    // From Jan 11, 2026 to Jan 8, 2027.
-    assertThat(result.createdEvents()).isEqualTo(363);
-    assertThat(series.getMaterializedUntil()).isEqualTo(LocalDate.of(2027, 1, 8));
-    verify(eventRepository).saveAll(any());
+      var result =
+          new ExtendEventSeriesCommandHandlerImpl(eventSeriesRepository, eventRepository)
+              .handle(new ExtendEventSeriesCommand(today));
+
+      // From Jan 11, 2026 to Jan 8, 2027.
+      assertThat(result.createdEvents()).isEqualTo(363);
+      assertThat(series.getMaterializedUntil()).isEqualTo(LocalDate.of(2027, 1, 8));
+      verify(eventRepository).saveAll(any());
+    }
   }
 
   @Test

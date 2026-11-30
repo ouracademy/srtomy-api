@@ -9,6 +9,7 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
@@ -33,7 +34,6 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
-@Story(value = "Eventos › Recurrencia", issue = 123)
 class RecurringEventsIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -67,160 +67,165 @@ class RecurringEventsIntegrationTests {
             .asText();
   }
 
-  @Test
-  @DisplayName("una serie semanal se crea con sus ocurrencias y su repetición")
-  void aWeeklySeriesIsCreatedWithItsOccurrencesAndTheRecurrence() {
-    var start = nextDay(10);
-    var firstId = createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
+  @Nested
+  @Story(value = "Eventos › Recurrencia", issue = 123)
+  class AcceptanceCriteria {
 
-    var events = eventsBetween(start.minusDays(1), start.plusDays(60));
+    @Test
+    @DisplayName("una serie semanal se crea con sus ocurrencias y su repetición")
+    void aWeeklySeriesIsCreatedWithItsOccurrencesAndTheRecurrence() {
+      var start = nextDay(10);
+      var firstId = createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
 
-    assertThat(events).hasSize(5);
-    assertThat(events.get(0).get("id").asText()).isEqualTo(firstId);
-    var recurrence = events.get(0).get("recurrence");
-    assertThat(recurrence.get("frequency").asText()).isEqualTo("WEEKLY");
-    assertThat(recurrence.get("endType").asText()).isEqualTo("COUNT");
-    assertThat(recurrence.get("count").asInt()).isEqualTo(5);
-    assertThat(recurrence.get("timeZone").asText()).isEqualTo("America/Lima");
-    assertThat(recurrence.get("seriesId").asText())
-        .isEqualTo(events.get(4).get("recurrence").get("seriesId").asText());
-  }
+      var events = eventsBetween(start.minusDays(1), start.plusDays(60));
 
-  @Test
-  @DisplayName("una serie que no termina tiene un año de ocurrencias")
-  void aSeriesThatNeverEndsHasAYearOfOccurrences() {
-    var start = nextDay(1);
-    createEvent("Oración", start, "{\"frequency\":\"DAILY\",\"endType\":\"NEVER\"}");
+      assertThat(events).hasSize(5);
+      assertThat(events.get(0).get("id").asText()).isEqualTo(firstId);
+      var recurrence = events.get(0).get("recurrence");
+      assertThat(recurrence.get("frequency").asText()).isEqualTo("WEEKLY");
+      assertThat(recurrence.get("endType").asText()).isEqualTo("COUNT");
+      assertThat(recurrence.get("count").asInt()).isEqualTo(5);
+      assertThat(recurrence.get("timeZone").asText()).isEqualTo("America/Lima");
+      assertThat(recurrence.get("seriesId").asText())
+          .isEqualTo(events.get(4).get("recurrence").get("seriesId").asText());
+    }
 
-    var events = eventsBetween(start.minusDays(1), start.plusDays(400));
+    @Test
+    @DisplayName("una serie que no termina tiene un año de ocurrencias")
+    void aSeriesThatNeverEndsHasAYearOfOccurrences() {
+      var start = nextDay(1);
+      createEvent("Oración", start, "{\"frequency\":\"DAILY\",\"endType\":\"NEVER\"}");
 
-    assertThat(events.size()).isBetween(365, 367);
-  }
+      var events = eventsBetween(start.minusDays(1), start.plusDays(400));
 
-  @Test
-  @DisplayName("un evento suelto no tiene repetición")
-  void aOneOffEventHasNoRecurrence() {
-    var start = nextDay(3);
-    createEvent("Retiro", start, null);
+      assertThat(events.size()).isBetween(365, 367);
+    }
 
-    var events = eventsBetween(start.minusDays(1), start.plusDays(1));
+    @Test
+    @DisplayName("un evento suelto no tiene repetición")
+    void aOneOffEventHasNoRecurrence() {
+      var start = nextDay(3);
+      createEvent("Retiro", start, null);
 
-    assertThat(events).hasSize(1);
-    assertThat(events.get(0).get("recurrence").isNull()).isTrue();
-  }
+      var events = eventsBetween(start.minusDays(1), start.plusDays(1));
 
-  @Test
-  @DisplayName("una repetición sin la fecha en que termina se rechaza")
-  void aRepeatWithoutTheDateItEndsOnIsRejected() {
-    var start = nextDay(3);
+      assertThat(events).hasSize(1);
+      assertThat(events.get(0).get("recurrence").isNull()).isTrue();
+    }
 
-    assertThat(
-            status(
-                alice,
-                HttpMethod.POST,
-                "/events",
-                eventBody("Servicio", start, "{\"frequency\":\"DAILY\",\"endType\":\"UNTIL\"}")))
-        .isEqualTo(400);
-  }
+    @Test
+    @DisplayName("una repetición sin la fecha en que termina se rechaza")
+    void aRepeatWithoutTheDateItEndsOnIsRejected() {
+      var start = nextDay(3);
 
-  @Test
-  @DisplayName("eliminar «este y los siguientes» deja los anteriores y termina la serie")
-  void deletingThisAndTheFollowingEventsKeepsTheEarlierOnesAndEndsTheSeries() {
-    var start = nextDay(10);
-    createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
-    var events = eventsBetween(start.minusDays(1), start.plusDays(60));
+      assertThat(
+              status(
+                  alice,
+                  HttpMethod.POST,
+                  "/events",
+                  eventBody("Servicio", start, "{\"frequency\":\"DAILY\",\"endType\":\"UNTIL\"}")))
+          .isEqualTo(400);
+    }
 
-    body(
-        alice,
-        HttpMethod.DELETE,
-        "/events/" + events.get(2).get("id").asText(),
-        "{\"option\":\"THIS_AND_THE_FOLLOWING_EVENTS\"}");
+    @Test
+    @DisplayName("eliminar «este y los siguientes» deja los anteriores y termina la serie")
+    void deletingThisAndTheFollowingEventsKeepsTheEarlierOnesAndEndsTheSeries() {
+      var start = nextDay(10);
+      createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
+      var events = eventsBetween(start.minusDays(1), start.plusDays(60));
 
-    assertThat(eventsBetween(start.minusDays(1), start.plusDays(60))).hasSize(2);
-  }
+      body(
+          alice,
+          HttpMethod.DELETE,
+          "/events/" + events.get(2).get("id").asText(),
+          "{\"option\":\"THIS_AND_THE_FOLLOWING_EVENTS\"}");
 
-  @Test
-  @DisplayName("eliminar «todos los eventos» quita la serie entera")
-  void deletingAllEventsRemovesTheWholeSeries() {
-    var start = nextDay(10);
-    createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
-    var events = eventsBetween(start.minusDays(1), start.plusDays(60));
+      assertThat(eventsBetween(start.minusDays(1), start.plusDays(60))).hasSize(2);
+    }
 
-    body(
-        alice,
-        HttpMethod.DELETE,
-        "/events/" + events.get(1).get("id").asText(),
-        "{\"option\":\"ALL_EVENTS\"}");
+    @Test
+    @DisplayName("eliminar «todos los eventos» quita la serie entera")
+    void deletingAllEventsRemovesTheWholeSeries() {
+      var start = nextDay(10);
+      createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
+      var events = eventsBetween(start.minusDays(1), start.plusDays(60));
 
-    assertThat(eventsBetween(start.minusDays(1), start.plusDays(60))).isEmpty();
-  }
+      body(
+          alice,
+          HttpMethod.DELETE,
+          "/events/" + events.get(1).get("id").asText(),
+          "{\"option\":\"ALL_EVENTS\"}");
 
-  @Test
-  @DisplayName("el calendario suscribible lista los eventos del usuario y no pide sesión")
-  void theCalendarFeedListsTheEventsOfTheUserAndNeedsNoSession() {
-    var start = nextDay(5);
-    createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":3"));
-    createEvent("Retiro", start.plusDays(1), null);
+      assertThat(eventsBetween(start.minusDays(1), start.plusDays(60))).isEmpty();
+    }
 
-    var path = feedPath(alice);
-    var response =
-        client
-            .get()
-            .uri(path.substring("/v1".length()))
-            .exchange()
-            .expectStatus()
-            .isOk()
-            .expectHeader()
-            .contentTypeCompatibleWith("text/calendar")
-            .expectBody(String.class)
-            .returnResult();
-    var calendar = response.getResponseBody();
+    @Test
+    @DisplayName("el calendario suscribible lista los eventos del usuario y no pide sesión")
+    void theCalendarFeedListsTheEventsOfTheUserAndNeedsNoSession() {
+      var start = nextDay(5);
+      createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":3"));
+      createEvent("Retiro", start.plusDays(1), null);
 
-    assertThat(calendar).startsWith("BEGIN:VCALENDAR\r\n").endsWith("END:VCALENDAR\r\n");
-    assertThat(calendar.split("BEGIN:VEVENT", -1)).hasSize(5); // 3 + 1 events
-    assertThat(calendar).contains("SUMMARY:Servicio · Jóvenes");
-    assertThat(calendar).contains("SUMMARY:Retiro · Jóvenes");
-    assertThat(calendar).contains("LOCATION:Av. 1");
-  }
+      var path = feedPath(alice);
+      var response =
+          client
+              .get()
+              .uri(path.substring("/v1".length()))
+              .exchange()
+              .expectStatus()
+              .isOk()
+              .expectHeader()
+              .contentTypeCompatibleWith("text/calendar")
+              .expectBody(String.class)
+              .returnResult();
+      var calendar = response.getResponseBody();
 
-  @Test
-  @DisplayName("un usuario sin acceso recibe un calendario vacío")
-  void aUserWithoutAccessGetsAnEmptyCalendar() {
-    createEvent("Servicio", nextDay(5), null);
+      assertThat(calendar).startsWith("BEGIN:VCALENDAR\r\n").endsWith("END:VCALENDAR\r\n");
+      assertThat(calendar.split("BEGIN:VEVENT", -1)).hasSize(5); // 3 + 1 events
+      assertThat(calendar).contains("SUMMARY:Servicio · Jóvenes");
+      assertThat(calendar).contains("SUMMARY:Retiro · Jóvenes");
+      assertThat(calendar).contains("LOCATION:Av. 1");
+    }
 
-    var calendar =
-        client
-            .get()
-            .uri(feedPath(carol).substring("/v1".length()))
-            .exchange()
-            .expectStatus()
-            .isOk()
-            .expectBody(String.class)
-            .returnResult()
-            .getResponseBody();
+    @Test
+    @DisplayName("un usuario sin acceso recibe un calendario vacío")
+    void aUserWithoutAccessGetsAnEmptyCalendar() {
+      createEvent("Servicio", nextDay(5), null);
 
-    assertThat(calendar).doesNotContain("BEGIN:VEVENT");
-  }
+      var calendar =
+          client
+              .get()
+              .uri(feedPath(carol).substring("/v1".length()))
+              .exchange()
+              .expectStatus()
+              .isOk()
+              .expectBody(String.class)
+              .returnResult()
+              .getResponseBody();
 
-  @Test
-  @DisplayName("la dirección del calendario es la misma hasta que se renueva")
-  void theFeedAddressIsTheSameUntilItIsRenewed() {
-    var first = feedPath(alice);
-    assertThat(feedPath(alice)).isEqualTo(first);
+      assertThat(calendar).doesNotContain("BEGIN:VEVENT");
+    }
 
-    var renewed =
-        read(body(alice, HttpMethod.POST, "/me/calendar-feed/renew", null)).get("path").asText();
+    @Test
+    @DisplayName("la dirección del calendario es la misma hasta que se renueva")
+    void theFeedAddressIsTheSameUntilItIsRenewed() {
+      var first = feedPath(alice);
+      assertThat(feedPath(alice)).isEqualTo(first);
 
-    assertThat(renewed).isNotEqualTo(first).startsWith("/v1/public/calendar/").endsWith(".ics");
-    assertThat(feedPath(alice)).isEqualTo(renewed);
-    client.get().uri(first.substring("/v1".length())).exchange().expectStatus().isNotFound();
-    client.get().uri(renewed.substring("/v1".length())).exchange().expectStatus().isOk();
-  }
+      var renewed =
+          read(body(alice, HttpMethod.POST, "/me/calendar-feed/renew", null)).get("path").asText();
 
-  @Test
-  @DisplayName("una dirección que no existe no se encuentra")
-  void anUnknownTokenIsNotFound() {
-    client.get().uri("/public/calendar/nope.ics").exchange().expectStatus().isNotFound();
+      assertThat(renewed).isNotEqualTo(first).startsWith("/v1/public/calendar/").endsWith(".ics");
+      assertThat(feedPath(alice)).isEqualTo(renewed);
+      client.get().uri(first.substring("/v1".length())).exchange().expectStatus().isNotFound();
+      client.get().uri(renewed.substring("/v1".length())).exchange().expectStatus().isOk();
+    }
+
+    @Test
+    @DisplayName("una dirección que no existe no se encuentra")
+    void anUnknownTokenIsNotFound() {
+      client.get().uri("/public/calendar/nope.ics").exchange().expectStatus().isNotFound();
+    }
   }
 
   @Test

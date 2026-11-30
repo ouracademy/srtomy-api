@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.attendance.query.AttendanceQrToken;
 import org.ouracademy.ovejafiel.event.domain.EventId;
@@ -22,7 +23,6 @@ import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.Story;
 
-@Story(value = "Eventos › Asistencia", issue = 124)
 class GetAttendanceQrQueryHandlerImplTests {
 
   AttendanceQrToken token = new AttendanceQrToken("a-long-enough-test-secret");
@@ -31,24 +31,29 @@ class GetAttendanceQrQueryHandlerImplTests {
 
   EventId eventId = EventId.generate();
 
-  @Test
-  @DisplayName("da un código del evento y cuándo pedir otro")
-  void givesACodeForTheEventAndWhenToAskForAnother() {
-    var event =
-        singleEvent(
-            eventId,
-            "Culto",
-            organization(PartyId.generate(), "Iglesia", Organization.Type.CHURCH),
-            List.of());
-    when(events.handle(new FindEventByIdQuery(eventId)))
-        .thenReturn(Optional.of(FindEventResult.from(event)));
+  @Nested
+  @Story(value = "Eventos › Asistencia", issue = 124)
+  class AcceptanceCriteria {
 
-    var result = handler.handle(new GetAttendanceQrQuery(eventId));
+    @Test
+    @DisplayName("da un código del evento y cuándo pedir otro")
+    void givesACodeForTheEventAndWhenToAskForAnother() {
+      var event =
+          singleEvent(
+              eventId,
+              "Culto",
+              organization(PartyId.generate(), "Iglesia", Organization.Type.CHURCH),
+              List.of());
+      when(events.handle(new FindEventByIdQuery(eventId)))
+          .thenReturn(Optional.of(FindEventResult.from(event)));
 
-    var verified = token.verify(result.token(), Instant.now()).orElseThrow();
-    assertThat(verified.eventId()).isEqualTo(eventId);
-    assertThat(verified.fresh()).isTrue();
-    assertThat(result.refreshAt()).isAfter(Instant.now());
+      var result = handler.handle(new GetAttendanceQrQuery(eventId));
+
+      var verified = token.verify(result.token(), Instant.now()).orElseThrow();
+      assertThat(verified.eventId()).isEqualTo(eventId);
+      assertThat(verified.fresh()).isTrue();
+      assertThat(result.refreshAt()).isAfter(Instant.now());
+    }
   }
 
   @Test

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.command.ensure_calendar_feed.EnsureCalendarFeedCommand;
 import org.ouracademy.ovejafiel.event.command.ensure_calendar_feed.EnsureCalendarFeedCommandHandler;
@@ -31,7 +32,6 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(CalendarFeedController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
-@Story(value = "Eventos › Recurrencia", issue = 123)
 class CalendarFeedControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -79,17 +79,23 @@ class CalendarFeedControllerTests {
     assertThat(mvc.get().uri("/v1/me/calendar-feed")).hasStatus(401);
   }
 
-  @Test
-  @DisplayName("el calendario se sirve sin sesión, en formato de calendario")
-  void theCalendarIsServedWithoutASessionAsTextCalendar() {
-    given(getCalendarFeedQueryHandler.handle(any()))
-        .willReturn(Optional.of(new GetCalendarFeedResult("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")));
+  @Nested
+  @Story(value = "Eventos › Recurrencia", issue = 123)
+  class AcceptanceCriteria {
 
-    var response = mvc.get().uri("/v1/public/calendar/tok123.ics");
+    @Test
+    @DisplayName("el calendario se sirve sin sesión, en formato de calendario")
+    void theCalendarIsServedWithoutASessionAsTextCalendar() {
+      given(getCalendarFeedQueryHandler.handle(any()))
+          .willReturn(
+              Optional.of(new GetCalendarFeedResult("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")));
 
-    assertThat(response).hasStatusOk();
-    assertThat(response).headers().hasValue("Content-Type", "text/calendar;charset=UTF-8");
-    assertThat(response).bodyText().startsWith("BEGIN:VCALENDAR");
+      var response = mvc.get().uri("/v1/public/calendar/tok123.ics");
+
+      assertThat(response).hasStatusOk();
+      assertThat(response).headers().hasValue("Content-Type", "text/calendar;charset=UTF-8");
+      assertThat(response).bodyText().startsWith("BEGIN:VCALENDAR");
+    }
   }
 
   @Test
