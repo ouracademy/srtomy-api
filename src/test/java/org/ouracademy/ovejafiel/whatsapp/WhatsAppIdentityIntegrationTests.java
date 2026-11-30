@@ -11,6 +11,7 @@ import java.security.interfaces.RSAPublicKey;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
@@ -44,9 +45,6 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
-@Story(
-    value = "WhatsApp › Quién escribe",
-    issue = {129, 130})
 class WhatsAppIdentityIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -120,437 +118,450 @@ class WhatsAppIdentityIntegrationTests {
 
   // --- who may ask
 
-  @Test
-  @DisplayName("solo la cuenta de servicio del asistente puede preguntar")
-  void onlyTheAgentsServiceAccountCanAsk() {
-    var body = "{\"phoneNumberId\":\"%s\",\"from\":\"51999111222\"}".formatted(phoneNumberId);
+  @Nested
+  @Story(value = "WhatsApp › Quién escribe", issue = 129)
+  class Identity {
 
-    assertThat(identityStatus(null, body)).isEqualTo(401);
-    assertThat(identityStatus(TestSecurityConfig.validToken(jwtEncoder), body)).isEqualTo(401);
-    assertThat(identityStatus(TestSecurityConfig.schedulerToken(jwtEncoder), body)).isEqualTo(403);
-    assertThat(identityStatus(TestSecurityConfig.agentToken(jwtEncoder), body)).isEqualTo(200);
+    @Test
+    @DisplayName("solo la cuenta de servicio del asistente puede preguntar")
+    void onlyTheAgentsServiceAccountCanAsk() {
+      var body = "{\"phoneNumberId\":\"%s\",\"from\":\"51999111222\"}".formatted(phoneNumberId);
+
+      assertThat(identityStatus(null, body)).isEqualTo(401);
+      assertThat(identityStatus(TestSecurityConfig.validToken(jwtEncoder), body)).isEqualTo(401);
+      assertThat(identityStatus(TestSecurityConfig.schedulerToken(jwtEncoder), body))
+          .isEqualTo(403);
+      assertThat(identityStatus(TestSecurityConfig.agentToken(jwtEncoder), body)).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("el asistente no puede llamar a lo que llama el programador de tareas")
+    void theAgentCannotCallWhatTheSchedulerCalls() {
+      var status =
+          client
+              .post()
+              .uri("/v1/internal/outbox/dispatch-pending")
+              .headers(h -> h.setBearerAuth(TestSecurityConfig.agentToken(jwtEncoder)))
+              .exchange()
+              .returnResult(String.class)
+              .getStatus()
+              .value();
+
+      assertThat(status).isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("un miembro sin cuenta actúa con nivel de miembro y nada más")
+    void aMemberWithoutAccountActsAtMemberLevelAndNothingMore() {
+      createPerson("Lucía", "999 111 222", group, null);
+
+      var identity = identity("51999111222");
+
+      assertThat(identity.get("status").asText()).isEqualTo("LINKED");
+      assertThat(identity.get("name").asText()).isEqualTo("Lucía Prueba");
+      var token = identity.get("token").asText();
+      // Member level: can read the group she belongs to ...
+      assertThat(status(token, HttpMethod.GET, "/v1/organizations/" + group)).isEqualTo(200);
+      // ... but not the people, nor write anything.
+      assertThat(status(token, HttpMethod.GET, "/v1/people?organizationId=" + churchId))
+          .isEqualTo(403);
+      assertThat(
+              status(
+                  token,
+                  HttpMethod.POST,
+                  "/v1/people",
+                  "{\"firstName\":\"X\",\"lastName\":\"Y\",\"organizationId\":\"%s\"}"
+                      .formatted(churchId)))
+          .isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("un teléfono escrito en la ficha de un pastor nunca da los derechos del pastor")
+    void aPhoneTypedOnTheRecordOfAPastorNeverGivesThePastorsRights() {
+      var pastorType =
+          jdbc.queryForObject(
+              "select id::text from accountability_type where party_id = ?::uuid"
+                  + " and name = 'Pastor' and category = 'POSITION'",
+              String.class,
+              churchId);
+      var carlos = createPerson("Carlos", "999 333 444", churchId, pastorType);
+
+      var identity = identity("51999333444");
+
+      assertThat(identity.get("status").asText()).isEqualTo("LINKED");
+      var token = identity.get("token").asText();
+      // The control: a real account holding the same kind of position does get its access ...
+      assertThat(
+              jdbc.queryForObject(
+                  "select count(*) from user_access ua join app_user u on u.id = ua.user_id"
+                      + " where u.auth0_sub = ? and ua.source = 'POSITION'",
+                  Integer.class,
+                  alice))
+          .isPositive();
+      // ... while his position is an Administrator, yet through his phone alone he is a Member.
+      assertThat(status(token, HttpMethod.GET, "/v1/people?organizationId=" + churchId))
+          .isEqualTo(403);
+      assertThat(
+              jdbc.queryForObject(
+                  "select count(*) from user_access ua join app_user u on u.id = ua.user_id"
+                      + " where u.auth0_sub = ? and ua.source = 'POSITION'",
+                  Integer.class,
+                  "whatsapp:" + carlos))
+          .isZero();
+      assertThat(
+              jdbc.queryForObject(
+                  "select count(*) from user_access ua join app_user u on u.id = ua.user_id"
+                      + " where u.auth0_sub = ? and ua.source = 'MEMBER'",
+                  Integer.class,
+                  "whatsapp:" + carlos))
+          .isPositive();
+    }
+
+    @Test
+    @DisplayName("una persona con cuenta real no se vincula solo por el teléfono")
+    void aPersonWithARealAccountIsNotLinkedByPhoneAlone() {
+      jdbc.update(
+          "update party set phone_number = '999 555 666' where id in"
+              + " (select person_id from user_person where church_id = ?::uuid)",
+          churchId);
+
+      var identity = identity("51999555666");
+
+      assertThat(identity.get("status").asText()).isEqualTo("NEEDS_VERIFICATION");
+      assertThat(identity.get("token").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("teléfonos desconocidos, ambiguos o de otros números no reciben token")
+    void unknownAndAmbiguousPhonesAndOtherNumbersGetNoToken() {
+      createPerson("Marta", "999 777 888", group, null);
+      createPerson("Mario", "999 777 888", group, null);
+
+      assertThat(identity("51999000000").get("status").asText()).isEqualTo("UNKNOWN");
+      assertThat(identity("51999777888").get("status").asText()).isEqualTo("AMBIGUOUS");
+      var other =
+          read(identityBody(TestSecurityConfig.agentToken(jwtEncoder), "pn-nobody", "51999777888"));
+      assertThat(other.get("status").asText()).isEqualTo("CHURCH_NOT_CONNECTED");
+      assertThat(other.get("token").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName(
+        "cualquiera, aunque sea desconocido, puede preguntar por la iglesia con su página pública")
+    void anyoneEvenIfUnknownCanAskAboutTheChurchThroughItsPublicPage() {
+      var identity = identity("51999000000");
+
+      assertThat(identity.get("status").asText()).isEqualTo("UNKNOWN");
+      assertThat(identity.get("token").isNull()).isTrue();
+      assertThat(identity.get("churchName").asText()).isEqualTo("Iglesia");
+      var slug = identity.get("churchSlug").asText();
+      // No token at all: what the church publishes is for everyone ...
+      var page = client.get().uri("/v1/public/organizations/" + slug).exchange();
+      assertThat(page.returnResult(String.class).getStatus().value()).isEqualTo(200);
+      // ... and nothing else is: people, groups and the like need a person.
+      assertThat(
+              client
+                  .get()
+                  .uri("/v1/people?organizationId=" + churchId)
+                  .exchange()
+                  .returnResult(String.class)
+                  .getStatus()
+                  .value())
+          .isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("una iglesia desconectada no reconoce a nadie")
+    void aDisconnectedChurchRecognizesNobody() {
+      createPerson("Lucía", "999 111 222", group, null);
+      jdbc.update(
+          "update whatsapp_connection set status = 'DISCONNECTED' where organization_id = ?::uuid",
+          churchId);
+
+      assertThat(identity("51999111222").get("status").asText()).isEqualTo("CHURCH_NOT_CONNECTED");
+    }
+
+    @Test
+    @DisplayName("un token falsificado con otra clave o mal emitido se rechaza")
+    void aTokenForgedWithAnotherKeyOrWronglyIssuedIsRefused() throws Exception {
+      var other = new RSAKey.Builder(signingKey.toRSAPublicKey());
+      var generator = KeyPairGenerator.getInstance("RSA");
+      generator.initialize(2048);
+      var pair = generator.generateKeyPair();
+      var forged =
+          DelegatedTokens.of(
+                  new RSAKey.Builder((RSAPublicKey) pair.getPublic())
+                      .privateKey((RSAPrivateKey) pair.getPrivate())
+                      .keyIDFromThumbprint()
+                      .build())
+              .issue(alice)
+              .token();
+
+      assertThat(other).isNotNull();
+      assertThat(status(forged, HttpMethod.GET, "/v1/organizations/" + churchId)).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("STOP apaga los avisos para ese teléfono")
+    void stopTurnsTheNoticesOffForThatPhone() {
+      var lucia = createPerson("Lucía", "999 111 222", group, null);
+
+      var status =
+          client
+              .post()
+              .uri("/v1/internal/whatsapp/opt-out")
+              .headers(h -> h.setBearerAuth(TestSecurityConfig.agentToken(jwtEncoder)))
+              .contentType(MediaType.APPLICATION_JSON)
+              .body("{\"phoneNumberId\":\"%s\",\"from\":\"51999111222\"}".formatted(phoneNumberId))
+              .exchange()
+              .returnResult(String.class);
+
+      assertThat(status.getStatus().value()).isEqualTo(200);
+      assertThat(
+              jdbc.queryForObject(
+                  "select whatsapp_consent from person where id = ?::uuid", Boolean.class, lucia))
+          .isFalse();
+    }
+
+    @Test
+    @DisplayName("ALTA vuelve a encender los avisos, y solo el asistente puede pedirlo")
+    void altaTurnsTheNoticesBackOnAndOnlyTheAgentCanAskForIt() {
+      var lucia = createPerson("Lucía", "999 111 222", group, null);
+      jdbc.update("update person set whatsapp_consent = false where id = ?::uuid", lucia);
+
+      var answer =
+          client
+              .post()
+              .uri("/v1/internal/whatsapp/opt-in")
+              .headers(h -> h.setBearerAuth(TestSecurityConfig.agentToken(jwtEncoder)))
+              .contentType(MediaType.APPLICATION_JSON)
+              .body("{\"phoneNumberId\":\"%s\",\"from\":\"51999111222\"}".formatted(phoneNumberId))
+              .exchange()
+              .returnResult(String.class);
+
+      assertThat(answer.getStatus().value()).isEqualTo(200);
+      assertThat(
+              jdbc.queryForObject(
+                  "select whatsapp_consent from person where id = ?::uuid", Boolean.class, lucia))
+          .isTrue();
+      var stranger =
+          client
+              .post()
+              .uri("/v1/internal/whatsapp/opt-in")
+              .headers(h -> h.setBearerAuth(TestSecurityConfig.schedulerToken(jwtEncoder)))
+              .contentType(MediaType.APPLICATION_JSON)
+              .body("{\"phoneNumberId\":\"%s\",\"from\":\"51999111222\"}".formatted(phoneNumberId))
+              .exchange()
+              .returnResult(String.class);
+      assertThat(stranger.getStatus().value()).isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("una cuenta real vinculada después reemplaza al usuario creado para WhatsApp")
+    void aRealAccountLinkedLaterReplacesTheUserMadeForWhatsApp() {
+      var lucia = createPerson("Lucía", "999 111 222", group, null);
+      assertThat(identity("51999111222").get("status").asText()).isEqualTo("LINKED");
+      var shadows =
+          jdbc.queryForObject(
+              "select count(*) from app_user where auth0_sub = ?",
+              Integer.class,
+              "whatsapp:" + lucia);
+      assertThat(shadows).isEqualTo(1);
+
+      var bobSubject = signUp("bob");
+      var bobId =
+          jdbc.queryForObject(
+              "select id::text from app_user where auth0_sub = ?", String.class, bobSubject);
+      linkUserToPersonCommandHandler.handle(
+          new LinkUserToPersonCommand(
+              new UserId(UUID.fromString(bobId)),
+              new PartyId(UUID.fromString(lucia)),
+              new PartyId(UUID.fromString(churchId))));
+
+      assertThat(
+              jdbc.queryForObject(
+                  "select count(*) from app_user where auth0_sub = ?",
+                  Integer.class,
+                  "whatsapp:" + lucia))
+          .isZero();
+      assertThat(
+              jdbc.queryForObject(
+                  "select user_id::text from user_person where person_id = ?::uuid",
+                  String.class,
+                  lucia))
+          .isEqualTo(bobId);
+      // From now on she has an account: the phone alone is not enough any more.
+      assertThat(identity("51999111222").get("status").asText()).isEqualTo("NEEDS_VERIFICATION");
+    }
   }
 
-  @Test
-  @DisplayName("el asistente no puede llamar a lo que llama el programador de tareas")
-  void theAgentCannotCallWhatTheSchedulerCalls() {
-    var status =
-        client
-            .post()
-            .uri("/v1/internal/outbox/dispatch-pending")
-            .headers(h -> h.setBearerAuth(TestSecurityConfig.agentToken(jwtEncoder)))
-            .exchange()
-            .returnResult(String.class)
-            .getStatus()
-            .value();
+  @Nested
+  @Story(value = "WhatsApp › Vincular la cuenta", issue = 130)
+  class LinkTheAccount {
 
-    assertThat(status).isEqualTo(403);
+    @Test
+    @DisplayName("una persona con sesión prueba su número y luego actúa con todos sus derechos")
+    void aSignedInPersonProvesTheirNumberAndThenActsWithAllTheirRights() {
+      var phone0 = freshPhone();
+      var phone1 = freshPhone();
+      var code = linkCode(alice);
+
+      assertThat(linkStatus(phone0, code.toLowerCase().replace("-", " "))).isEqualTo("LINKED");
+
+      var identity = identity(phone0);
+      assertThat(identity.get("status").asText()).isEqualTo("LINKED");
+      assertThat(identity.get("level").asText()).isEqualTo("ACCOUNT");
+      assertThat(identity.get("name").asText()).isEqualTo("Ana Diaz");
+      // Her account is an Administrator: through the proven number she can do what it can.
+      var token = identity.get("token").asText();
+      assertThat(status(token, HttpMethod.GET, "/v1/people?organizationId=" + churchId))
+          .isEqualTo(200);
+      // The code was used up.
+      assertThat(linkStatus(phone1, code)).isEqualTo("INVALID_CODE");
+      // The portal shows it linked, with the number hidden.
+      var link =
+          read(
+              call(
+                  alice, HttpMethod.GET, "/v1/organizations/" + churchId + "/whatsapp/link", null));
+      assertThat(link.get("linked").asBoolean()).isTrue();
+      assertThat(link.get("maskedPhone").asText())
+          .endsWith(phone0.substring(phone0.length() - 4))
+          .doesNotContain(phone0.substring(0, 8));
+    }
+
+    @Test
+    @DisplayName("un código equivocado no vincula nada, y demasiados bloquean incluso el correcto")
+    void aWrongCodeLinksNothingAndTooManyBlockEvenTheRightOne() {
+      var phone2 = freshPhone();
+      var phone3 = freshPhone();
+      var code = linkCode(alice);
+
+      for (var i = 0; i < 5; i++) {
+        assertThat(linkStatus(phone2, "ZZZZ-000" + i)).isEqualTo("INVALID_CODE");
+      }
+      assertThat(linkStatus(phone2, code)).isEqualTo("RATE_LIMITED");
+      assertThat(identity(phone2).get("level").isNull()).isTrue();
+      // Another number is not blocked by what the first one did.
+      assertThat(linkStatus(phone3, code)).isEqualTo("LINKED");
+    }
+
+    @Test
+    @DisplayName("un código vencido se rechaza")
+    void anExpiredCodeIsRefused() {
+      var phone4 = freshPhone();
+      var code = linkCode(alice);
+      jdbc.update("update whatsapp_link_code set expires_at = now() - interval '1 minute'");
+
+      assertThat(linkStatus(phone4, code)).isEqualTo("INVALID_CODE");
+    }
+
+    @Test
+    @DisplayName("un código de otra iglesia no sirve aquí")
+    void aCodeOfAnotherChurchDoesNotWorkHere() {
+      var code = linkCode(alice);
+      var otherNumber = "pn-other-" + UUID.randomUUID();
+      var otherChurch =
+          read(call(
+                  alice,
+                  HttpMethod.POST,
+                  "/v1/organizations",
+                  "{\"name\":\"Otra\",\"location\":{\"name\":\"Sede\"},\"positions\":[],"
+                      + "\"creator\":{\"firstName\":\"Ana\",\"lastName\":\"Otra\"}}"))
+              .get("id")
+              .asText();
+      jdbc.update(
+          "insert into whatsapp_connection(organization_id, kapso_customer_id, mode, status,"
+              + " phone_number_id, display_number, connected_at, create_date, last_modified_date)"
+              + " values (?::uuid, ?, 'DEDICATED', 'CONNECTED', ?, '+51 2', now(), now(), now())",
+          otherChurch,
+          "cus-" + UUID.randomUUID(),
+          otherNumber);
+
+      var body = "{\"phoneNumberId\":\"%s\",\"from\":\"%s\",\"code\":\"%s\"}";
+      var answer =
+          client
+              .post()
+              .uri("/v1/internal/whatsapp/link")
+              .headers(h -> h.setBearerAuth(TestSecurityConfig.agentToken(jwtEncoder)))
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(body.formatted(otherNumber, freshPhone(), code))
+              .exchange()
+              .expectBody(String.class)
+              .returnResult()
+              .getResponseBody();
+
+      assertThat(read(answer).get("status").asText()).isEqualTo("INVALID_CODE");
+    }
+
+    @Test
+    @DisplayName("desvincular vuelve a reconocer la cuenta solo por el teléfono")
+    void unlinkingTakesTheAccountBackToAGuess() {
+      var phone5 = freshPhone();
+      linkStatus(phone5, linkCode(alice));
+      assertThat(identity(phone5).get("level").asText()).isEqualTo("ACCOUNT");
+
+      call(alice, HttpMethod.DELETE, "/v1/organizations/" + churchId + "/whatsapp/link", null);
+
+      assertThat(identity(phone5).get("status").asText()).isEqualTo("UNKNOWN");
+    }
+
+    @Test
+    @DisplayName("solo una persona de la iglesia recibe un código, y solo con sesión")
+    void onlyAPersonOfTheChurchGetsACodeAndOnlyWhenSignedIn() {
+      var bob = signUp("bob");
+
+      assertThat(
+              status(
+                  TestSecurityConfig.validToken(jwtEncoder, bob),
+                  HttpMethod.POST,
+                  "/v1/organizations/" + churchId + "/whatsapp/link-code"))
+          .isEqualTo(400);
+      assertThat(
+              client
+                  .post()
+                  .uri("/v1/organizations/" + churchId + "/whatsapp/link-code")
+                  .exchange()
+                  .returnResult(String.class)
+                  .getStatus()
+                  .value())
+          .isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("el código no se guarda, y lo que usa el asistente está cerrado para los demás")
+    void theCodeIsNotKeptAndTheEndpointOfTheAgentIsClosedToEveryoneElse() {
+      var code = linkCode(alice);
+
+      assertThat(
+              jdbc.queryForObject(
+                  "select count(*) from whatsapp_link_code where code_hash like '%' || ? || '%'",
+                  Integer.class, code.replace("-", "")))
+          .isZero();
+      var body = "{\"phoneNumberId\":\"%s\",\"from\":\"%s\",\"code\":\"%s\"}";
+      var status =
+          client
+              .post()
+              .uri("/v1/internal/whatsapp/link")
+              .headers(h -> h.setBearerAuth(TestSecurityConfig.validToken(jwtEncoder, alice)))
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(body.formatted(phoneNumberId, freshPhone(), code))
+              .exchange()
+              .returnResult(String.class)
+              .getStatus()
+              .value();
+      assertThat(status).isEqualTo(401);
+    }
   }
 
   // --- who writes
 
-  @Test
-  @DisplayName("un miembro sin cuenta actúa con nivel de miembro y nada más")
-  void aMemberWithoutAccountActsAtMemberLevelAndNothingMore() {
-    createPerson("Lucía", "999 111 222", group, null);
-
-    var identity = identity("51999111222");
-
-    assertThat(identity.get("status").asText()).isEqualTo("LINKED");
-    assertThat(identity.get("name").asText()).isEqualTo("Lucía Prueba");
-    var token = identity.get("token").asText();
-    // Member level: can read the group she belongs to ...
-    assertThat(status(token, HttpMethod.GET, "/v1/organizations/" + group)).isEqualTo(200);
-    // ... but not the people, nor write anything.
-    assertThat(status(token, HttpMethod.GET, "/v1/people?organizationId=" + churchId))
-        .isEqualTo(403);
-    assertThat(
-            status(
-                token,
-                HttpMethod.POST,
-                "/v1/people",
-                "{\"firstName\":\"X\",\"lastName\":\"Y\",\"organizationId\":\"%s\"}"
-                    .formatted(churchId)))
-        .isEqualTo(403);
-  }
-
-  @Test
-  @DisplayName("un teléfono escrito en la ficha de un pastor nunca da los derechos del pastor")
-  void aPhoneTypedOnTheRecordOfAPastorNeverGivesThePastorsRights() {
-    var pastorType =
-        jdbc.queryForObject(
-            "select id::text from accountability_type where party_id = ?::uuid"
-                + " and name = 'Pastor' and category = 'POSITION'",
-            String.class,
-            churchId);
-    var carlos = createPerson("Carlos", "999 333 444", churchId, pastorType);
-
-    var identity = identity("51999333444");
-
-    assertThat(identity.get("status").asText()).isEqualTo("LINKED");
-    var token = identity.get("token").asText();
-    // The control: a real account holding the same kind of position does get its access ...
-    assertThat(
-            jdbc.queryForObject(
-                "select count(*) from user_access ua join app_user u on u.id = ua.user_id"
-                    + " where u.auth0_sub = ? and ua.source = 'POSITION'",
-                Integer.class,
-                alice))
-        .isPositive();
-    // ... while his position is an Administrator, yet through his phone alone he is a Member.
-    assertThat(status(token, HttpMethod.GET, "/v1/people?organizationId=" + churchId))
-        .isEqualTo(403);
-    assertThat(
-            jdbc.queryForObject(
-                "select count(*) from user_access ua join app_user u on u.id = ua.user_id"
-                    + " where u.auth0_sub = ? and ua.source = 'POSITION'",
-                Integer.class,
-                "whatsapp:" + carlos))
-        .isZero();
-    assertThat(
-            jdbc.queryForObject(
-                "select count(*) from user_access ua join app_user u on u.id = ua.user_id"
-                    + " where u.auth0_sub = ? and ua.source = 'MEMBER'",
-                Integer.class,
-                "whatsapp:" + carlos))
-        .isPositive();
-  }
-
-  @Test
-  @DisplayName("una persona con cuenta real no se vincula solo por el teléfono")
-  void aPersonWithARealAccountIsNotLinkedByPhoneAlone() {
-    jdbc.update(
-        "update party set phone_number = '999 555 666' where id in"
-            + " (select person_id from user_person where church_id = ?::uuid)",
-        churchId);
-
-    var identity = identity("51999555666");
-
-    assertThat(identity.get("status").asText()).isEqualTo("NEEDS_VERIFICATION");
-    assertThat(identity.get("token").isNull()).isTrue();
-  }
-
-  @Test
-  @DisplayName("teléfonos desconocidos, ambiguos o de otros números no reciben token")
-  void unknownAndAmbiguousPhonesAndOtherNumbersGetNoToken() {
-    createPerson("Marta", "999 777 888", group, null);
-    createPerson("Mario", "999 777 888", group, null);
-
-    assertThat(identity("51999000000").get("status").asText()).isEqualTo("UNKNOWN");
-    assertThat(identity("51999777888").get("status").asText()).isEqualTo("AMBIGUOUS");
-    var other =
-        read(identityBody(TestSecurityConfig.agentToken(jwtEncoder), "pn-nobody", "51999777888"));
-    assertThat(other.get("status").asText()).isEqualTo("CHURCH_NOT_CONNECTED");
-    assertThat(other.get("token").isNull()).isTrue();
-  }
-
-  @Test
-  @DisplayName(
-      "cualquiera, aunque sea desconocido, puede preguntar por la iglesia con su página pública")
-  void anyoneEvenIfUnknownCanAskAboutTheChurchThroughItsPublicPage() {
-    var identity = identity("51999000000");
-
-    assertThat(identity.get("status").asText()).isEqualTo("UNKNOWN");
-    assertThat(identity.get("token").isNull()).isTrue();
-    assertThat(identity.get("churchName").asText()).isEqualTo("Iglesia");
-    var slug = identity.get("churchSlug").asText();
-    // No token at all: what the church publishes is for everyone ...
-    var page = client.get().uri("/v1/public/organizations/" + slug).exchange();
-    assertThat(page.returnResult(String.class).getStatus().value()).isEqualTo(200);
-    // ... and nothing else is: people, groups and the like need a person.
-    assertThat(
-            client
-                .get()
-                .uri("/v1/people?organizationId=" + churchId)
-                .exchange()
-                .returnResult(String.class)
-                .getStatus()
-                .value())
-        .isEqualTo(401);
-  }
-
-  @Test
-  @DisplayName("una iglesia desconectada no reconoce a nadie")
-  void aDisconnectedChurchRecognizesNobody() {
-    createPerson("Lucía", "999 111 222", group, null);
-    jdbc.update(
-        "update whatsapp_connection set status = 'DISCONNECTED' where organization_id = ?::uuid",
-        churchId);
-
-    assertThat(identity("51999111222").get("status").asText()).isEqualTo("CHURCH_NOT_CONNECTED");
-  }
-
   // --- the token
-
-  @Test
-  @DisplayName("un token falsificado con otra clave o mal emitido se rechaza")
-  void aTokenForgedWithAnotherKeyOrWronglyIssuedIsRefused() throws Exception {
-    var other = new RSAKey.Builder(signingKey.toRSAPublicKey());
-    var generator = KeyPairGenerator.getInstance("RSA");
-    generator.initialize(2048);
-    var pair = generator.generateKeyPair();
-    var forged =
-        DelegatedTokens.of(
-                new RSAKey.Builder((RSAPublicKey) pair.getPublic())
-                    .privateKey((RSAPrivateKey) pair.getPrivate())
-                    .keyIDFromThumbprint()
-                    .build())
-            .issue(alice)
-            .token();
-
-    assertThat(other).isNotNull();
-    assertThat(status(forged, HttpMethod.GET, "/v1/organizations/" + churchId)).isEqualTo(401);
-  }
 
   // --- stopping
 
-  @Test
-  @DisplayName("STOP apaga los avisos para ese teléfono")
-  void stopTurnsTheNoticesOffForThatPhone() {
-    var lucia = createPerson("Lucía", "999 111 222", group, null);
-
-    var status =
-        client
-            .post()
-            .uri("/v1/internal/whatsapp/opt-out")
-            .headers(h -> h.setBearerAuth(TestSecurityConfig.agentToken(jwtEncoder)))
-            .contentType(MediaType.APPLICATION_JSON)
-            .body("{\"phoneNumberId\":\"%s\",\"from\":\"51999111222\"}".formatted(phoneNumberId))
-            .exchange()
-            .returnResult(String.class);
-
-    assertThat(status.getStatus().value()).isEqualTo(200);
-    assertThat(
-            jdbc.queryForObject(
-                "select whatsapp_consent from person where id = ?::uuid", Boolean.class, lucia))
-        .isFalse();
-  }
-
-  @Test
-  @DisplayName("ALTA vuelve a encender los avisos, y solo el asistente puede pedirlo")
-  void altaTurnsTheNoticesBackOnAndOnlyTheAgentCanAskForIt() {
-    var lucia = createPerson("Lucía", "999 111 222", group, null);
-    jdbc.update("update person set whatsapp_consent = false where id = ?::uuid", lucia);
-
-    var answer =
-        client
-            .post()
-            .uri("/v1/internal/whatsapp/opt-in")
-            .headers(h -> h.setBearerAuth(TestSecurityConfig.agentToken(jwtEncoder)))
-            .contentType(MediaType.APPLICATION_JSON)
-            .body("{\"phoneNumberId\":\"%s\",\"from\":\"51999111222\"}".formatted(phoneNumberId))
-            .exchange()
-            .returnResult(String.class);
-
-    assertThat(answer.getStatus().value()).isEqualTo(200);
-    assertThat(
-            jdbc.queryForObject(
-                "select whatsapp_consent from person where id = ?::uuid", Boolean.class, lucia))
-        .isTrue();
-    var stranger =
-        client
-            .post()
-            .uri("/v1/internal/whatsapp/opt-in")
-            .headers(h -> h.setBearerAuth(TestSecurityConfig.schedulerToken(jwtEncoder)))
-            .contentType(MediaType.APPLICATION_JSON)
-            .body("{\"phoneNumberId\":\"%s\",\"from\":\"51999111222\"}".formatted(phoneNumberId))
-            .exchange()
-            .returnResult(String.class);
-    assertThat(stranger.getStatus().value()).isEqualTo(403);
-  }
-
   // --- a real account later
 
-  @Test
-  @DisplayName("una cuenta real vinculada después reemplaza al usuario creado para WhatsApp")
-  void aRealAccountLinkedLaterReplacesTheUserMadeForWhatsApp() {
-    var lucia = createPerson("Lucía", "999 111 222", group, null);
-    assertThat(identity("51999111222").get("status").asText()).isEqualTo("LINKED");
-    var shadows =
-        jdbc.queryForObject(
-            "select count(*) from app_user where auth0_sub = ?",
-            Integer.class,
-            "whatsapp:" + lucia);
-    assertThat(shadows).isEqualTo(1);
-
-    var bobSubject = signUp("bob");
-    var bobId =
-        jdbc.queryForObject(
-            "select id::text from app_user where auth0_sub = ?", String.class, bobSubject);
-    linkUserToPersonCommandHandler.handle(
-        new LinkUserToPersonCommand(
-            new UserId(UUID.fromString(bobId)),
-            new PartyId(UUID.fromString(lucia)),
-            new PartyId(UUID.fromString(churchId))));
-
-    assertThat(
-            jdbc.queryForObject(
-                "select count(*) from app_user where auth0_sub = ?",
-                Integer.class,
-                "whatsapp:" + lucia))
-        .isZero();
-    assertThat(
-            jdbc.queryForObject(
-                "select user_id::text from user_person where person_id = ?::uuid",
-                String.class,
-                lucia))
-        .isEqualTo(bobId);
-    // From now on she has an account: the phone alone is not enough any more.
-    assertThat(identity("51999111222").get("status").asText()).isEqualTo("NEEDS_VERIFICATION");
-  }
-
   // --- linking a number to an account with a code
-
-  @Test
-  @DisplayName("una persona con sesión prueba su número y luego actúa con todos sus derechos")
-  void aSignedInPersonProvesTheirNumberAndThenActsWithAllTheirRights() {
-    var phone0 = freshPhone();
-    var phone1 = freshPhone();
-    var code = linkCode(alice);
-
-    assertThat(linkStatus(phone0, code.toLowerCase().replace("-", " "))).isEqualTo("LINKED");
-
-    var identity = identity(phone0);
-    assertThat(identity.get("status").asText()).isEqualTo("LINKED");
-    assertThat(identity.get("level").asText()).isEqualTo("ACCOUNT");
-    assertThat(identity.get("name").asText()).isEqualTo("Ana Diaz");
-    // Her account is an Administrator: through the proven number she can do what it can.
-    var token = identity.get("token").asText();
-    assertThat(status(token, HttpMethod.GET, "/v1/people?organizationId=" + churchId))
-        .isEqualTo(200);
-    // The code was used up.
-    assertThat(linkStatus(phone1, code)).isEqualTo("INVALID_CODE");
-    // The portal shows it linked, with the number hidden.
-    var link =
-        read(call(alice, HttpMethod.GET, "/v1/organizations/" + churchId + "/whatsapp/link", null));
-    assertThat(link.get("linked").asBoolean()).isTrue();
-    assertThat(link.get("maskedPhone").asText())
-        .endsWith(phone0.substring(phone0.length() - 4))
-        .doesNotContain(phone0.substring(0, 8));
-  }
-
-  @Test
-  @DisplayName("un código equivocado no vincula nada, y demasiados bloquean incluso el correcto")
-  void aWrongCodeLinksNothingAndTooManyBlockEvenTheRightOne() {
-    var phone2 = freshPhone();
-    var phone3 = freshPhone();
-    var code = linkCode(alice);
-
-    for (var i = 0; i < 5; i++) {
-      assertThat(linkStatus(phone2, "ZZZZ-000" + i)).isEqualTo("INVALID_CODE");
-    }
-    assertThat(linkStatus(phone2, code)).isEqualTo("RATE_LIMITED");
-    assertThat(identity(phone2).get("level").isNull()).isTrue();
-    // Another number is not blocked by what the first one did.
-    assertThat(linkStatus(phone3, code)).isEqualTo("LINKED");
-  }
-
-  @Test
-  @DisplayName("un código vencido se rechaza")
-  void anExpiredCodeIsRefused() {
-    var phone4 = freshPhone();
-    var code = linkCode(alice);
-    jdbc.update("update whatsapp_link_code set expires_at = now() - interval '1 minute'");
-
-    assertThat(linkStatus(phone4, code)).isEqualTo("INVALID_CODE");
-  }
-
-  @Test
-  @DisplayName("un código de otra iglesia no sirve aquí")
-  void aCodeOfAnotherChurchDoesNotWorkHere() {
-    var code = linkCode(alice);
-    var otherNumber = "pn-other-" + UUID.randomUUID();
-    var otherChurch =
-        read(call(
-                alice,
-                HttpMethod.POST,
-                "/v1/organizations",
-                "{\"name\":\"Otra\",\"location\":{\"name\":\"Sede\"},\"positions\":[],"
-                    + "\"creator\":{\"firstName\":\"Ana\",\"lastName\":\"Otra\"}}"))
-            .get("id")
-            .asText();
-    jdbc.update(
-        "insert into whatsapp_connection(organization_id, kapso_customer_id, mode, status,"
-            + " phone_number_id, display_number, connected_at, create_date, last_modified_date)"
-            + " values (?::uuid, ?, 'DEDICATED', 'CONNECTED', ?, '+51 2', now(), now(), now())",
-        otherChurch,
-        "cus-" + UUID.randomUUID(),
-        otherNumber);
-
-    var body = "{\"phoneNumberId\":\"%s\",\"from\":\"%s\",\"code\":\"%s\"}";
-    var answer =
-        client
-            .post()
-            .uri("/v1/internal/whatsapp/link")
-            .headers(h -> h.setBearerAuth(TestSecurityConfig.agentToken(jwtEncoder)))
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(body.formatted(otherNumber, freshPhone(), code))
-            .exchange()
-            .expectBody(String.class)
-            .returnResult()
-            .getResponseBody();
-
-    assertThat(read(answer).get("status").asText()).isEqualTo("INVALID_CODE");
-  }
-
-  @Test
-  @DisplayName("desvincular vuelve a reconocer la cuenta solo por el teléfono")
-  void unlinkingTakesTheAccountBackToAGuess() {
-    var phone5 = freshPhone();
-    linkStatus(phone5, linkCode(alice));
-    assertThat(identity(phone5).get("level").asText()).isEqualTo("ACCOUNT");
-
-    call(alice, HttpMethod.DELETE, "/v1/organizations/" + churchId + "/whatsapp/link", null);
-
-    assertThat(identity(phone5).get("status").asText()).isEqualTo("UNKNOWN");
-  }
-
-  @Test
-  @DisplayName("solo una persona de la iglesia recibe un código, y solo con sesión")
-  void onlyAPersonOfTheChurchGetsACodeAndOnlyWhenSignedIn() {
-    var bob = signUp("bob");
-
-    assertThat(
-            status(
-                TestSecurityConfig.validToken(jwtEncoder, bob),
-                HttpMethod.POST,
-                "/v1/organizations/" + churchId + "/whatsapp/link-code"))
-        .isEqualTo(400);
-    assertThat(
-            client
-                .post()
-                .uri("/v1/organizations/" + churchId + "/whatsapp/link-code")
-                .exchange()
-                .returnResult(String.class)
-                .getStatus()
-                .value())
-        .isEqualTo(401);
-  }
-
-  @Test
-  @DisplayName("el código no se guarda, y lo que usa el asistente está cerrado para los demás")
-  void theCodeIsNotKeptAndTheEndpointOfTheAgentIsClosedToEveryoneElse() {
-    var code = linkCode(alice);
-
-    assertThat(
-            jdbc.queryForObject(
-                "select count(*) from whatsapp_link_code where code_hash like '%' || ? || '%'",
-                Integer.class, code.replace("-", "")))
-        .isZero();
-    var body = "{\"phoneNumberId\":\"%s\",\"from\":\"%s\",\"code\":\"%s\"}";
-    var status =
-        client
-            .post()
-            .uri("/v1/internal/whatsapp/link")
-            .headers(h -> h.setBearerAuth(TestSecurityConfig.validToken(jwtEncoder, alice)))
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(body.formatted(phoneNumberId, freshPhone(), code))
-            .exchange()
-            .returnResult(String.class)
-            .getStatus()
-            .value();
-    assertThat(status).isEqualTo(401);
-  }
 
   // --- helpers
 
