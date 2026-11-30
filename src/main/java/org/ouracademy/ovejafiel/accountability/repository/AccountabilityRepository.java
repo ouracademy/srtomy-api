@@ -20,7 +20,17 @@ public interface AccountabilityRepository extends JpaRepository<Accountability, 
   List<Accountability> findByParentIdAndTypeIdIn(
       PartyId parentId, Collection<AccountabilityTypeId> typeIds);
 
-  void deleteAllByType(AccountabilityType roleToDelete);
+  /**
+   * Closes the open accountabilities of a type (who held a deleted position): they stay as history,
+   * and queries no longer see them. Returns how many.
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      """
+      update Accountability a set a.deletedTime = :endedAt
+      where a.type = :type and a.deletedTime is null
+      """)
+  int endAllByType(AccountabilityType type, LocalDateTime endedAt);
 
   List<Accountability> findByParentIdAndChildId(PartyId parentId, PartyId childId);
 

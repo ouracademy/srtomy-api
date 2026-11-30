@@ -3,12 +3,14 @@ package org.ouracademy.ovejafiel.accountability.command.delete_position;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.ouracademy.ovejafiel.accountability.AccountabilityFixtures.party;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -36,14 +38,14 @@ class DeletePositionCommandHandlerImplTests {
   @InjectMocks DeletePositionCommandHandlerImpl handler;
 
   @Test
-  void unassignsAndDeletesThePosition() {
+  void closesTheAssignmentsAndDeletesThePosition() {
     var position =
         new AccountabilityType("Ujier", party(PartyId.generate(), "Iglesia"), Category.POSITION);
     when(accountabilityTypeRepository.findById(position.getId())).thenReturn(Optional.of(position));
 
     assertThat(handler.handle(new DeletePositionCommand("me", position.getId())).deleted())
         .isTrue();
-    verify(accountabilityRepository).deleteAllByType(position);
+    verify(accountabilityRepository).endAllByType(eq(position), any(LocalDateTime.class));
     verify(accountabilityTypeRepository).delete(position);
   }
 

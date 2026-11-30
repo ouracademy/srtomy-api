@@ -1,5 +1,6 @@
 package org.ouracademy.ovejafiel.accountability.command.delete_position;
 
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityType;
 import org.ouracademy.ovejafiel.accountability.repository.AccountabilityRepository;
@@ -36,7 +37,8 @@ class DeletePositionCommandHandlerImpl implements DeletePositionCommandHandler {
                         type.getParty().getId())));
     position.ifPresent(
         type -> {
-          accountabilityRepository.deleteAllByType(type);
+          // Who held it stays as history; the position itself is soft deleted (@SQLDelete).
+          accountabilityRepository.endAllByType(type, LocalDateTime.now());
           accountabilityTypeRepository.delete(type);
         });
     return new DeletePositionResult(position.isPresent());
