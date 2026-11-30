@@ -87,6 +87,23 @@ class MySpaceIntegrationTests {
     link(bob, bobsPerson);
   }
 
+  @Test
+  @DisplayName("Mi espacio pide sesión")
+  void theEndpointsNeedASession() {
+    assertThat(
+            client.get().uri("/me/nodes").exchange().returnResult(String.class).getStatus().value())
+        .isEqualTo(401);
+    assertThat(
+            client
+                .get()
+                .uri("/me/events")
+                .exchange()
+                .returnResult(String.class)
+                .getStatus()
+                .value())
+        .isEqualTo(401);
+  }
+
   @Nested
   @Story(value = "Mi espacio › Página de inicio", issue = 122)
   class MemberLevel {
@@ -172,29 +189,6 @@ class MySpaceIntegrationTests {
       var byId = new java.util.HashMap<String, JsonNode>();
       carols.forEach(node -> byId.put(node.get("id").asText(), node));
       assertThat(byId.keySet()).containsExactlyInAnyOrder(location, led);
-    }
-
-    @Test
-    @DisplayName("Mi espacio pide sesión")
-    void theEndpointsNeedASession() {
-      assertThat(
-              client
-                  .get()
-                  .uri("/me/nodes")
-                  .exchange()
-                  .returnResult(String.class)
-                  .getStatus()
-                  .value())
-          .isEqualTo(401);
-      assertThat(
-              client
-                  .get()
-                  .uri("/me/events")
-                  .exchange()
-                  .returnResult(String.class)
-                  .getStatus()
-                  .value())
-          .isEqualTo(401);
     }
   }
 

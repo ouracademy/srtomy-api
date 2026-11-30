@@ -86,6 +86,20 @@ class SharingIntegrationTests {
     courseId = createEvent("Curso de discipulado", true);
   }
 
+  @Test
+  @DisplayName("un código de cancelar que no existe no se encuentra")
+  void anUnknownCancelCodeIsNotFound() {
+    assertThat(
+            client
+                .delete()
+                .uri("/public/registrations/not-a-code")
+                .exchange()
+                .returnResult(String.class)
+                .getStatus()
+                .value())
+        .isEqualTo(404);
+  }
+
   @Nested
   @Story(value = "Eventos › Compartir", issue = 121)
   class Share {
@@ -590,20 +604,6 @@ class SharingIntegrationTests {
           .isEqualTo(204);
       assertThat(json(alice, "/events/" + courseId + "/registration").get("enabled").asBoolean())
           .isFalse();
-    }
-
-    @Test
-    @DisplayName("un código de cancelar que no existe no se encuentra")
-    void anUnknownCancelCodeIsNotFound() {
-      assertThat(
-              client
-                  .delete()
-                  .uri("/public/registrations/not-a-code")
-                  .exchange()
-                  .returnResult(String.class)
-                  .getStatus()
-                  .value())
-          .isEqualTo(404);
     }
   }
 
