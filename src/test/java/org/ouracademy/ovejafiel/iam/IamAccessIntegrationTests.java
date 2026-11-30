@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
@@ -36,9 +37,6 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
-@Story(
-    value = "Accesos › Niveles de los cargos",
-    issue = {118, 119})
 class IamAccessIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -61,370 +59,385 @@ class IamAccessIntegrationTests {
     carol = signUp("carol");
   }
 
-  @Test
-  @DisplayName("un cargo da su nivel al usuario vinculado, en el nodo y en lo que cuelga de él")
-  void aPositionGivesItsLevelToTheLinkedUserOnTheNodeAndBelow() {
-    var church = createChurch(alice);
-    var group = createGroup(alice, church.location);
-    var subgroup = createGroup(alice, group);
-    holdPosition(bob, church, group, PredefinedRoles.LEADER.value());
+  @Nested
+  @Story(value = "Accesos › Niveles de los cargos", issue = 119)
+  class PositionLevels {
 
-    assertThat(status(bob, HttpMethod.GET, "/organizations/" + subgroup, null)).isEqualTo(200);
-    assertThat(permissions(bob, subgroup)).contains("members.write").doesNotContain("iam.manage");
-    // The position was given on the group, so its location stays out of reach.
-    assertThat(status(bob, HttpMethod.GET, "/organizations/" + church.location, null))
-        .isEqualTo(403);
+    @Test
+    @DisplayName("un cargo da su nivel al usuario vinculado, en el nodo y en lo que cuelga de él")
+    void aPositionGivesItsLevelToTheLinkedUserOnTheNodeAndBelow() {
+      var church = createChurch(alice);
+      var group = createGroup(alice, church.location);
+      var subgroup = createGroup(alice, group);
+      holdPosition(bob, church, group, PredefinedRoles.LEADER.value());
+
+      assertThat(status(bob, HttpMethod.GET, "/organizations/" + subgroup, null)).isEqualTo(200);
+      assertThat(permissions(bob, subgroup)).contains("members.write").doesNotContain("iam.manage");
+      // The position was given on the group, so its location stays out of reach.
+      assertThat(status(bob, HttpMethod.GET, "/organizations/" + church.location, null))
+          .isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("un cargo sin usuario vinculado o sin nivel no da acceso")
+    void aPositionWithoutLinkedUserOrWithoutLevelGivesNoAccess() {
+      var church = createChurch(alice);
+      var group = createGroup(alice, church.location);
+      var withLevel =
+          createPosition(alice, church.id, "Tesorero", PredefinedRoles.COLLABORATOR.value());
+      var label = createPosition(alice, church.id, "Hermano", null);
+
+      // Bob has a person with the position, but no user link yet: only a label for the app.
+      createPerson(alice, "Bob", group, withLevel);
+      assertThat(status(bob, HttpMethod.GET, "/organizations/" + group, null)).isEqualTo(403);
+
+      // Linked, but holding a position without level: only the Member level, read-only.
+      var other = signUp("other");
+      link(other, church.id, createPerson(alice, "Otro", group, label));
+      assertThat(status(other, HttpMethod.GET, "/organizations/" + group, null)).isEqualTo(200);
+      assertThat(permissions(other, group)).containsExactlyInAnyOrder("org.read", "events.read");
+    }
+
+    @Test
+    @DisplayName("quitar el cargo o cambiar su nivel vale de inmediato")
+    void removingThePositionOrChangingItsLevelTakesEffectAtOnce() {
+      var church = createChurch(alice);
+      var position =
+          createPosition(alice, church.id, "Tesorero", PredefinedRoles.COLLABORATOR.value());
+      var personId = createPerson(alice, "Bob", church.location, position);
+      link(bob, church.id, personId);
+      assertThat(permissions(bob, church.location)).contains("attendance.write");
+
+      // Lowering the level changes the permissions of whoever holds the position.
+      assertThat(
+              status(
+                  alice,
+                  HttpMethod.PUT,
+                  "/positions/" + position + "/access",
+                  "{\"roleIds\":[\"%s\"]}".formatted(PredefinedRoles.MEMBER.value())))
+          .isEqualTo(200);
+      assertThat(permissions(bob, church.location))
+          .containsExactlyInAnyOrder("org.read", "events.read");
+
+      // Taking the level away leaves the position as a label: the Member level stays as the floor.
+      assertThat(status(alice, HttpMethod.PUT, "/positions/" + position + "/access", "{}"))
+          .isEqualTo(200);
+      assertThat(permissions(bob, church.location))
+          .containsExactlyInAnyOrder("org.read", "events.read");
+
+      // Giving it back and then removing the position from the person drops the access too.
+      status(
+          alice,
+          HttpMethod.PUT,
+          "/positions/" + position + "/access",
+          "{\"roleIds\":[\"%s\"]}".formatted(PredefinedRoles.COLLABORATOR.value()));
+      assertThat(status(bob, HttpMethod.GET, "/organizations/" + church.location, null))
+          .isEqualTo(200);
+      updatePerson(alice, personId, "Bob", church.location, null);
+      // Without the position only the Member level of the location remains.
+      assertThat(permissions(bob, church.location))
+          .containsExactlyInAnyOrder("org.read", "events.read");
+    }
+
+    @Test
+    @DisplayName("la lista de accesos dice de dónde viene cada uno")
+    void theAccessListSaysWhereEachAccessComesFrom() {
+      var church = createChurch(alice);
+      var group = createGroup(alice, church.location);
+      holdPosition(bob, church, group, PredefinedRoles.LEADER.value());
+
+      var access = json(alice, "/organizations/" + group + "/access");
+
+      // Alice has two accesses: Owner (direct) and the level of her own Pastor position.
+      var owner = find(access, "Propietario", "roleName");
+      assertThat(owner.get("email").asText()).isEqualTo(email(alice));
+      assertThat(owner.get("source").asText()).isEqualTo("DIRECT");
+      var pastor = find(access, "Pastor", "positionName");
+      assertThat(pastor.get("source").asText()).isEqualTo("POSITION");
+      assertThat(pastor.get("roleId").isNull()).isTrue();
+      assertThat(pastor.get("permissionCount").asInt()).isEqualTo(18);
+      assertThat(owner.get("inherited").asBoolean()).isTrue();
+      assertThat(owner.get("organizationId").asText()).isEqualTo(church.id);
+      var leader = find(access, email(bob));
+      assertThat(leader.get("source").asText()).isEqualTo("POSITION");
+      assertThat(leader.get("positionName").asText()).startsWith("Cargo ");
+      assertThat(leader.get("inherited").asBoolean()).isFalse();
+      assertThat(leader.get("bindingId").isNull()).isTrue();
+      assertThat(leader.get("organizationId").asText()).isEqualTo(group);
+
+      // A leader reads the list (iam.read) but is not allowed to add Owners (iam.manage).
+      assertThat(json(bob, "/organizations/" + group + "/access")).isNotEmpty();
+      assertThat(addOwner(bob, group, email(carol))).isEqualTo(403);
+      // Someone with no access on the node cannot even read it.
+      assertThat(status(carol, HttpMethod.GET, "/organizations/" + group + "/access", null))
+          .isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("el creador con un cargo conserva Propietario aparte")
+    void aUserWhoseCreatorPersonHoldsAPositionKeepsOwnerSeparately() {
+      var church = createChurch(alice);
+
+      var access = json(alice, "/organizations/" + church.location + "/access");
+
+      // Alice is the Owner (direct) and her own position (Pastor, Administrator) as well.
+      assertThat(access).extracting(n -> n.get("source").asText()).contains("DIRECT", "POSITION");
+      var positions = json(alice, "/organizations/" + church.id + "/positions");
+      var pastor = find(positions, "Pastor", "name");
+      assertThat(pastor.get("holders")).hasSize(1);
+      assertThat(pastor.get("holders").get(0).get("name").asText()).isEqualTo("Ana Diaz");
+      assertThat(pastor.get("holders").get(0).get("email").asText()).isEqualTo(email(alice));
+      assertThat(pastor.get("effectivePermissions")).hasSize(18);
+    }
+
+    @Test
+    @DisplayName("un cargo da sus niveles más sus permisos sueltos")
+    void aPositionGivesTheUnionOfItsRolesAndItsLoosePermissions() {
+      var church = createChurch(alice);
+      var position =
+          read(body(
+                  alice,
+                  HttpMethod.POST,
+                  "/organizations/" + church.id + "/positions",
+                  """
+                      {"name":"Tesorero","roleIds":["%s"],"permissions":["events.write"]}
+                      """
+                      .formatted(PredefinedRoles.VIEW_PEOPLE.value())))
+              .get("id")
+              .asText();
+      link(bob, church.id, createPerson(alice, "Bob", church.location, position));
+
+      assertThat(permissions(bob, church.location))
+          .containsExactlyInAnyOrder("org.read", "members.read", "events.read", "events.write");
+      var summary =
+          find(json(alice, "/organizations/" + church.id + "/positions"), "Tesorero", "name");
+      assertThat(values(summary.get("effectivePermissions")))
+          .containsExactly("events.write", "members.read", "org.read");
+
+      // Editing the role changes the position that uses it; the loose permission stays.
+      assertThat(
+              status(
+                  alice,
+                  HttpMethod.PUT,
+                  "/positions/" + position + "/access",
+                  "{\"permissions\":[\"events.write\"]}"))
+          .isEqualTo(200);
+      assertThat(permissions(bob, church.location))
+          .containsExactlyInAnyOrder("org.read", "events.read", "events.write");
+    }
+
+    @Test
+    @DisplayName("nadie da a un cargo más acceso que el que tiene")
+    void nobodyGivesAPositionWithMoreAccessThanTheyHold() {
+      var church = createChurch(alice);
+      var pastor =
+          find(json(alice, "/organizations/" + church.id + "/positions"), "Pastor", "name")
+              .get("id")
+              .asText();
+      var usher = createPosition(alice, church.id, "Ujier", PredefinedRoles.COLLABORATOR.value());
+      // Bob leads the location and may manage positions and people, but is no administrator.
+      var manager =
+          createRole(alice, church.id, "Gestor", "org.read", "members.write", "positions.manage");
+      holdPosition(bob, church, church.id, manager);
+      var friend = createPerson(alice, "Amigo", church.location);
+
+      // He cannot give the Pastor position (Administrator level), nor create one like it.
+      assertThat(
+              status(
+                  bob,
+                  HttpMethod.PUT,
+                  "/people/" + friend,
+                  personBody("Amigo", church.location, pastor)))
+          .isEqualTo(403);
+      assertThat(
+              status(
+                  bob,
+                  HttpMethod.POST,
+                  "/organizations/" + church.id + "/positions",
+                  "{\"name\":\"Obispo\",\"roleIds\":[\"%s\"]}"
+                      .formatted(PredefinedRoles.ADMIN.value())))
+          .isEqualTo(403);
+      // Nor raise the level of an existing position, or delete one that gives access.
+      assertThat(
+              status(
+                  bob,
+                  HttpMethod.PUT,
+                  "/positions/" + usher + "/access",
+                  "{\"roleIds\":[\"%s\"]}".formatted(PredefinedRoles.ADMIN.value())))
+          .isEqualTo(403);
+      assertThat(status(bob, HttpMethod.DELETE, "/positions/" + pastor, null)).isEqualTo(403);
+      // Labels are free for him to create and to hand out.
+      var label = createPosition(bob, church.id, "Hermano", null);
+      assertThat(
+              status(
+                  bob,
+                  HttpMethod.PUT,
+                  "/people/" + friend,
+                  personBody("Amigo", church.location, label)))
+          .isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("un Administrador no agrega ni quita Propietarios")
+    void anAdministratorCannotAddOrRemoveOwners() {
+      var church = createChurch(alice);
+      holdPosition(bob, church, church.id, PredefinedRoles.ADMIN.value());
+      var ownerBinding = bindingOf(alice, church.id, email(alice));
+
+      assertThat(addOwner(bob, church.id, email(carol))).isEqualTo(403);
+      assertThat(
+              status(
+                  bob,
+                  HttpMethod.DELETE,
+                  "/organizations/" + church.id + "/owners/" + ownerBinding))
+          .isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("el último Propietario no se puede quitar")
+    void theLastOwnerCannotBeRemoved() {
+      var church = createChurch(alice);
+      var own = bindingOf(alice, church.id, email(alice));
+      var path = "/organizations/" + church.id + "/owners/";
+
+      assertThat(status(alice, HttpMethod.DELETE, path + own)).isEqualTo(400);
+
+      assertThat(addOwner(alice, church.id, email(bob))).isEqualTo(201);
+      assertThat(status(alice, HttpMethod.DELETE, path + own)).isEqualTo(204);
+      // Bob is now the only Owner and cannot remove himself either.
+      var bobs = bindingOf(bob, church.id, email(bob));
+      assertThat(status(bob, HttpMethod.DELETE, path + bobs)).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("un Propietario de la otra iglesia no se encuentra")
+    void anOwnerOfTheOtherChurchIsNotFound() {
+      var church = createChurch(alice);
+      var other = createChurch(bob);
+      var bobs = bindingOf(bob, other.id, email(bob));
+
+      assertThat(
+              status(alice, HttpMethod.DELETE, "/organizations/" + church.id + "/owners/" + bobs))
+          .isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName(
+        "los niveles propios se crean y se editan, y solo se borran si ningún cargo los usa")
+    void customLevelsAreCreatedEditedAndOnlyDeletedWhenNoPositionUsesThem() {
+      var church = createChurch(alice);
+      var path = "/organizations/" + church.id + "/roles";
+
+      var treasurer = createRole(alice, church.id, "Tesorero", "org.read", "events.write");
+      var position = createPosition(alice, church.id, "Tesorero", treasurer);
+      link(bob, church.id, createPerson(alice, "Bob", church.location, position));
+      assertThat(permissions(bob, church.location))
+          .containsExactlyInAnyOrder("org.read", "events.read", "events.write");
+
+      // Validation: unknown permission, no permissions, duplicate name (any case), predefined name.
+      assertThat(status(alice, HttpMethod.POST, path, role("Otro", "org.fly"))).isEqualTo(400);
+      assertThat(status(alice, HttpMethod.POST, path, role("Otro"))).isEqualTo(400);
+      assertThat(status(alice, HttpMethod.POST, path, role("tesorero", "org.read"))).isEqualTo(400);
+      assertThat(status(alice, HttpMethod.POST, path, role("líder", "org.read"))).isEqualTo(400);
+
+      // Editing changes the effective permissions of everyone whose position uses the level.
+      assertThat(
+              status(alice, HttpMethod.PUT, "/roles/" + treasurer, role("Tesorero", "events.read")))
+          .isEqualTo(200);
+      assertThat(permissions(bob, church.location))
+          .containsExactlyInAnyOrder("org.read", "events.read");
+
+      // It shows next to the predefined ones.
+      var roles = json(alice, path);
+      assertThat(values(roles, "name")).contains("Propietario", "Líder", "Tesorero");
+      assertThat(find(roles, "Tesorero", "name").get("predefined").asBoolean()).isFalse();
+      assertThat(find(roles, "Propietario", "name").get("assignable").asBoolean()).isFalse();
+
+      // Predefined levels can be neither edited nor deleted.
+      var leader = "/roles/" + PredefinedRoles.LEADER.value();
+      assertThat(status(alice, HttpMethod.PUT, leader, role("X", "org.read"))).isEqualTo(400);
+      assertThat(status(alice, HttpMethod.DELETE, leader)).isEqualTo(400);
+
+      // In use: cannot be deleted. After changing the position's level it can.
+      assertThat(status(alice, HttpMethod.DELETE, "/roles/" + treasurer)).isEqualTo(400);
+      status(alice, HttpMethod.PUT, "/positions/" + position + "/access", "{}");
+      assertThat(status(alice, HttpMethod.DELETE, "/roles/" + treasurer)).isEqualTo(204);
+      assertThat(values(json(alice, path), "name")).doesNotContain("Tesorero");
+      // The name is free again.
+      assertThat(status(alice, HttpMethod.POST, path, role("Tesorero", "org.read"))).isEqualTo(201);
+    }
+
+    @Test
+    @DisplayName("Propietario nunca es el nivel de un cargo")
+    void ownerIsNeverAPositionLevel() {
+      var church = createChurch(alice);
+
+      assertThat(
+              status(
+                  alice,
+                  HttpMethod.POST,
+                  "/organizations/" + church.id + "/positions",
+                  "{\"name\":\"Dueño\",\"roleIds\":[\"%s\"]}"
+                      .formatted(PredefinedRoles.OWNER.value())))
+          .isEqualTo(400);
+      assertThat(values(json(alice, "/iam/levels"), "name"))
+          .containsExactlyInAnyOrder(
+              "Administrador",
+              "Líder",
+              "Colaborador",
+              "Miembro",
+              "Ver personas",
+              "Gestor de personas",
+              "Gestor de eventos",
+              "Asistencia",
+              "Gestor de estructura");
+    }
   }
 
-  @Test
-  @DisplayName("un cargo sin usuario vinculado o sin nivel no da acceso")
-  void aPositionWithoutLinkedUserOrWithoutLevelGivesNoAccess() {
-    var church = createChurch(alice);
-    var group = createGroup(alice, church.location);
-    var withLevel =
-        createPosition(alice, church.id, "Tesorero", PredefinedRoles.COLLABORATOR.value());
-    var label = createPosition(alice, church.id, "Hermano", null);
+  @Nested
+  @Story(value = "Accesos › Cargos y permisos", issue = 118)
+  class CustomLevels {
 
-    // Bob has a person with the position, but no user link yet: only a label for the app.
-    createPerson(alice, "Bob", group, withLevel);
-    assertThat(status(bob, HttpMethod.GET, "/organizations/" + group, null)).isEqualTo(403);
+    @Test
+    @DisplayName("un correo que no existe se rechaza")
+    void anUnknownEmailIsRejected() {
+      var church = createChurch(alice);
+      assertThat(addOwner(alice, church.id, "nobody-" + UUID.randomUUID() + "@x.org"))
+          .isEqualTo(400);
+    }
 
-    // Linked, but holding a position without level: only the Member level, read-only.
-    var other = signUp("other");
-    link(other, church.id, createPerson(alice, "Otro", group, label));
-    assertThat(status(other, HttpMethod.GET, "/organizations/" + group, null)).isEqualTo(200);
-    assertThat(permissions(other, group)).containsExactlyInAnyOrder("org.read", "events.read");
-  }
+    @Test
+    @DisplayName("los niveles propios son solo de su iglesia")
+    void customLevelsBelongToTheirChurch() {
+      var mine = createChurch(alice);
+      var theirs = createChurch(bob);
+      var treasurer = createRole(alice, mine.id, "Tesorero", "org.read");
 
-  @Test
-  @DisplayName("quitar el cargo o cambiar su nivel vale de inmediato")
-  void removingThePositionOrChangingItsLevelTakesEffectAtOnce() {
-    var church = createChurch(alice);
-    var position =
-        createPosition(alice, church.id, "Tesorero", PredefinedRoles.COLLABORATOR.value());
-    var personId = createPerson(alice, "Bob", church.location, position);
-    link(bob, church.id, personId);
-    assertThat(permissions(bob, church.location)).contains("attendance.write");
+      // Bob cannot manage Alice's level, nor use it for a position of his own church.
+      assertThat(status(bob, HttpMethod.PUT, "/roles/" + treasurer, role("Mío", "org.read")))
+          .isEqualTo(403);
+      assertThat(status(bob, HttpMethod.DELETE, "/roles/" + treasurer)).isEqualTo(403);
+      assertThat(
+              status(
+                  bob,
+                  HttpMethod.POST,
+                  "/organizations/" + theirs.id + "/positions",
+                  "{\"name\":\"X\",\"roleIds\":[\"%s\"]}".formatted(treasurer)))
+          .isEqualTo(400);
+      assertThat(values(json(bob, "/organizations/" + theirs.id + "/roles"), "name"))
+          .doesNotContain("Tesorero");
+    }
 
-    // Lowering the level changes the permissions of whoever holds the position.
-    assertThat(
-            status(
-                alice,
-                HttpMethod.PUT,
-                "/positions/" + position + "/access",
-                "{\"roleIds\":[\"%s\"]}".formatted(PredefinedRoles.MEMBER.value())))
-        .isEqualTo(200);
-    assertThat(permissions(bob, church.location))
-        .containsExactlyInAnyOrder("org.read", "events.read");
+    @Test
+    @DisplayName("el catálogo de permisos viene agrupado por módulo")
+    void thePermissionCatalogIsGroupedByResource() {
+      var catalog = json(alice, "/iam/permissions");
 
-    // Taking the level away leaves the position as a label: the Member level stays as the floor.
-    assertThat(status(alice, HttpMethod.PUT, "/positions/" + position + "/access", "{}"))
-        .isEqualTo(200);
-    assertThat(permissions(bob, church.location))
-        .containsExactlyInAnyOrder("org.read", "events.read");
-
-    // Giving it back and then removing the position from the person drops the access too.
-    status(
-        alice,
-        HttpMethod.PUT,
-        "/positions/" + position + "/access",
-        "{\"roleIds\":[\"%s\"]}".formatted(PredefinedRoles.COLLABORATOR.value()));
-    assertThat(status(bob, HttpMethod.GET, "/organizations/" + church.location, null))
-        .isEqualTo(200);
-    updatePerson(alice, personId, "Bob", church.location, null);
-    // Without the position only the Member level of the location remains.
-    assertThat(permissions(bob, church.location))
-        .containsExactlyInAnyOrder("org.read", "events.read");
-  }
-
-  @Test
-  @DisplayName("la lista de accesos dice de dónde viene cada uno")
-  void theAccessListSaysWhereEachAccessComesFrom() {
-    var church = createChurch(alice);
-    var group = createGroup(alice, church.location);
-    holdPosition(bob, church, group, PredefinedRoles.LEADER.value());
-
-    var access = json(alice, "/organizations/" + group + "/access");
-
-    // Alice has two accesses: Owner (direct) and the level of her own Pastor position.
-    var owner = find(access, "Propietario", "roleName");
-    assertThat(owner.get("email").asText()).isEqualTo(email(alice));
-    assertThat(owner.get("source").asText()).isEqualTo("DIRECT");
-    var pastor = find(access, "Pastor", "positionName");
-    assertThat(pastor.get("source").asText()).isEqualTo("POSITION");
-    assertThat(pastor.get("roleId").isNull()).isTrue();
-    assertThat(pastor.get("permissionCount").asInt()).isEqualTo(18);
-    assertThat(owner.get("inherited").asBoolean()).isTrue();
-    assertThat(owner.get("organizationId").asText()).isEqualTo(church.id);
-    var leader = find(access, email(bob));
-    assertThat(leader.get("source").asText()).isEqualTo("POSITION");
-    assertThat(leader.get("positionName").asText()).startsWith("Cargo ");
-    assertThat(leader.get("inherited").asBoolean()).isFalse();
-    assertThat(leader.get("bindingId").isNull()).isTrue();
-    assertThat(leader.get("organizationId").asText()).isEqualTo(group);
-
-    // A leader reads the list (iam.read) but is not allowed to add Owners (iam.manage).
-    assertThat(json(bob, "/organizations/" + group + "/access")).isNotEmpty();
-    assertThat(addOwner(bob, group, email(carol))).isEqualTo(403);
-    // Someone with no access on the node cannot even read it.
-    assertThat(status(carol, HttpMethod.GET, "/organizations/" + group + "/access", null))
-        .isEqualTo(403);
-  }
-
-  @Test
-  @DisplayName("el creador con un cargo conserva Propietario aparte")
-  void aUserWhoseCreatorPersonHoldsAPositionKeepsOwnerSeparately() {
-    var church = createChurch(alice);
-
-    var access = json(alice, "/organizations/" + church.location + "/access");
-
-    // Alice is the Owner (direct) and her own position (Pastor, Administrator) as well.
-    assertThat(access).extracting(n -> n.get("source").asText()).contains("DIRECT", "POSITION");
-    var positions = json(alice, "/organizations/" + church.id + "/positions");
-    var pastor = find(positions, "Pastor", "name");
-    assertThat(pastor.get("holders")).hasSize(1);
-    assertThat(pastor.get("holders").get(0).get("name").asText()).isEqualTo("Ana Diaz");
-    assertThat(pastor.get("holders").get(0).get("email").asText()).isEqualTo(email(alice));
-    assertThat(pastor.get("effectivePermissions")).hasSize(18);
-  }
-
-  @Test
-  @DisplayName("un cargo da sus niveles más sus permisos sueltos")
-  void aPositionGivesTheUnionOfItsRolesAndItsLoosePermissions() {
-    var church = createChurch(alice);
-    var position =
-        read(body(
-                alice,
-                HttpMethod.POST,
-                "/organizations/" + church.id + "/positions",
-                """
-                    {"name":"Tesorero","roleIds":["%s"],"permissions":["events.write"]}
-                    """
-                    .formatted(PredefinedRoles.VIEW_PEOPLE.value())))
-            .get("id")
-            .asText();
-    link(bob, church.id, createPerson(alice, "Bob", church.location, position));
-
-    assertThat(permissions(bob, church.location))
-        .containsExactlyInAnyOrder("org.read", "members.read", "events.read", "events.write");
-    var summary =
-        find(json(alice, "/organizations/" + church.id + "/positions"), "Tesorero", "name");
-    assertThat(values(summary.get("effectivePermissions")))
-        .containsExactly("events.write", "members.read", "org.read");
-
-    // Editing the role changes the position that uses it; the loose permission stays.
-    assertThat(
-            status(
-                alice,
-                HttpMethod.PUT,
-                "/positions/" + position + "/access",
-                "{\"permissions\":[\"events.write\"]}"))
-        .isEqualTo(200);
-    assertThat(permissions(bob, church.location))
-        .containsExactlyInAnyOrder("org.read", "events.read", "events.write");
-  }
-
-  @Test
-  @DisplayName("nadie da a un cargo más acceso que el que tiene")
-  void nobodyGivesAPositionWithMoreAccessThanTheyHold() {
-    var church = createChurch(alice);
-    var pastor =
-        find(json(alice, "/organizations/" + church.id + "/positions"), "Pastor", "name")
-            .get("id")
-            .asText();
-    var usher = createPosition(alice, church.id, "Ujier", PredefinedRoles.COLLABORATOR.value());
-    // Bob leads the location and may manage positions and people, but is no administrator.
-    var manager =
-        createRole(alice, church.id, "Gestor", "org.read", "members.write", "positions.manage");
-    holdPosition(bob, church, church.id, manager);
-    var friend = createPerson(alice, "Amigo", church.location);
-
-    // He cannot give the Pastor position (Administrator level), nor create one like it.
-    assertThat(
-            status(
-                bob,
-                HttpMethod.PUT,
-                "/people/" + friend,
-                personBody("Amigo", church.location, pastor)))
-        .isEqualTo(403);
-    assertThat(
-            status(
-                bob,
-                HttpMethod.POST,
-                "/organizations/" + church.id + "/positions",
-                "{\"name\":\"Obispo\",\"roleIds\":[\"%s\"]}"
-                    .formatted(PredefinedRoles.ADMIN.value())))
-        .isEqualTo(403);
-    // Nor raise the level of an existing position, or delete one that gives access.
-    assertThat(
-            status(
-                bob,
-                HttpMethod.PUT,
-                "/positions/" + usher + "/access",
-                "{\"roleIds\":[\"%s\"]}".formatted(PredefinedRoles.ADMIN.value())))
-        .isEqualTo(403);
-    assertThat(status(bob, HttpMethod.DELETE, "/positions/" + pastor, null)).isEqualTo(403);
-    // Labels are free for him to create and to hand out.
-    var label = createPosition(bob, church.id, "Hermano", null);
-    assertThat(
-            status(
-                bob,
-                HttpMethod.PUT,
-                "/people/" + friend,
-                personBody("Amigo", church.location, label)))
-        .isEqualTo(200);
-  }
-
-  @Test
-  @DisplayName("un Administrador no agrega ni quita Propietarios")
-  void anAdministratorCannotAddOrRemoveOwners() {
-    var church = createChurch(alice);
-    holdPosition(bob, church, church.id, PredefinedRoles.ADMIN.value());
-    var ownerBinding = bindingOf(alice, church.id, email(alice));
-
-    assertThat(addOwner(bob, church.id, email(carol))).isEqualTo(403);
-    assertThat(
-            status(
-                bob, HttpMethod.DELETE, "/organizations/" + church.id + "/owners/" + ownerBinding))
-        .isEqualTo(403);
-  }
-
-  @Test
-  @DisplayName("un correo que no existe se rechaza")
-  void anUnknownEmailIsRejected() {
-    var church = createChurch(alice);
-    assertThat(addOwner(alice, church.id, "nobody-" + UUID.randomUUID() + "@x.org")).isEqualTo(400);
-  }
-
-  @Test
-  @DisplayName("el último Propietario no se puede quitar")
-  void theLastOwnerCannotBeRemoved() {
-    var church = createChurch(alice);
-    var own = bindingOf(alice, church.id, email(alice));
-    var path = "/organizations/" + church.id + "/owners/";
-
-    assertThat(status(alice, HttpMethod.DELETE, path + own)).isEqualTo(400);
-
-    assertThat(addOwner(alice, church.id, email(bob))).isEqualTo(201);
-    assertThat(status(alice, HttpMethod.DELETE, path + own)).isEqualTo(204);
-    // Bob is now the only Owner and cannot remove himself either.
-    var bobs = bindingOf(bob, church.id, email(bob));
-    assertThat(status(bob, HttpMethod.DELETE, path + bobs)).isEqualTo(400);
-  }
-
-  @Test
-  @DisplayName("un Propietario de la otra iglesia no se encuentra")
-  void anOwnerOfTheOtherChurchIsNotFound() {
-    var church = createChurch(alice);
-    var other = createChurch(bob);
-    var bobs = bindingOf(bob, other.id, email(bob));
-
-    assertThat(status(alice, HttpMethod.DELETE, "/organizations/" + church.id + "/owners/" + bobs))
-        .isEqualTo(404);
-  }
-
-  @Test
-  @DisplayName("los niveles propios se crean y se editan, y solo se borran si ningún cargo los usa")
-  void customLevelsAreCreatedEditedAndOnlyDeletedWhenNoPositionUsesThem() {
-    var church = createChurch(alice);
-    var path = "/organizations/" + church.id + "/roles";
-
-    var treasurer = createRole(alice, church.id, "Tesorero", "org.read", "events.write");
-    var position = createPosition(alice, church.id, "Tesorero", treasurer);
-    link(bob, church.id, createPerson(alice, "Bob", church.location, position));
-    assertThat(permissions(bob, church.location))
-        .containsExactlyInAnyOrder("org.read", "events.read", "events.write");
-
-    // Validation: unknown permission, no permissions, duplicate name (any case), predefined name.
-    assertThat(status(alice, HttpMethod.POST, path, role("Otro", "org.fly"))).isEqualTo(400);
-    assertThat(status(alice, HttpMethod.POST, path, role("Otro"))).isEqualTo(400);
-    assertThat(status(alice, HttpMethod.POST, path, role("tesorero", "org.read"))).isEqualTo(400);
-    assertThat(status(alice, HttpMethod.POST, path, role("líder", "org.read"))).isEqualTo(400);
-
-    // Editing changes the effective permissions of everyone whose position uses the level.
-    assertThat(
-            status(alice, HttpMethod.PUT, "/roles/" + treasurer, role("Tesorero", "events.read")))
-        .isEqualTo(200);
-    assertThat(permissions(bob, church.location))
-        .containsExactlyInAnyOrder("org.read", "events.read");
-
-    // It shows next to the predefined ones.
-    var roles = json(alice, path);
-    assertThat(values(roles, "name")).contains("Propietario", "Líder", "Tesorero");
-    assertThat(find(roles, "Tesorero", "name").get("predefined").asBoolean()).isFalse();
-    assertThat(find(roles, "Propietario", "name").get("assignable").asBoolean()).isFalse();
-
-    // Predefined levels can be neither edited nor deleted.
-    var leader = "/roles/" + PredefinedRoles.LEADER.value();
-    assertThat(status(alice, HttpMethod.PUT, leader, role("X", "org.read"))).isEqualTo(400);
-    assertThat(status(alice, HttpMethod.DELETE, leader)).isEqualTo(400);
-
-    // In use: cannot be deleted. After changing the position's level it can.
-    assertThat(status(alice, HttpMethod.DELETE, "/roles/" + treasurer)).isEqualTo(400);
-    status(alice, HttpMethod.PUT, "/positions/" + position + "/access", "{}");
-    assertThat(status(alice, HttpMethod.DELETE, "/roles/" + treasurer)).isEqualTo(204);
-    assertThat(values(json(alice, path), "name")).doesNotContain("Tesorero");
-    // The name is free again.
-    assertThat(status(alice, HttpMethod.POST, path, role("Tesorero", "org.read"))).isEqualTo(201);
-  }
-
-  @Test
-  @DisplayName("los niveles propios son solo de su iglesia")
-  void customLevelsBelongToTheirChurch() {
-    var mine = createChurch(alice);
-    var theirs = createChurch(bob);
-    var treasurer = createRole(alice, mine.id, "Tesorero", "org.read");
-
-    // Bob cannot manage Alice's level, nor use it for a position of his own church.
-    assertThat(status(bob, HttpMethod.PUT, "/roles/" + treasurer, role("Mío", "org.read")))
-        .isEqualTo(403);
-    assertThat(status(bob, HttpMethod.DELETE, "/roles/" + treasurer)).isEqualTo(403);
-    assertThat(
-            status(
-                bob,
-                HttpMethod.POST,
-                "/organizations/" + theirs.id + "/positions",
-                "{\"name\":\"X\",\"roleIds\":[\"%s\"]}".formatted(treasurer)))
-        .isEqualTo(400);
-    assertThat(values(json(bob, "/organizations/" + theirs.id + "/roles"), "name"))
-        .doesNotContain("Tesorero");
-  }
-
-  @Test
-  @DisplayName("Propietario nunca es el nivel de un cargo")
-  void ownerIsNeverAPositionLevel() {
-    var church = createChurch(alice);
-
-    assertThat(
-            status(
-                alice,
-                HttpMethod.POST,
-                "/organizations/" + church.id + "/positions",
-                "{\"name\":\"Dueño\",\"roleIds\":[\"%s\"]}"
-                    .formatted(PredefinedRoles.OWNER.value())))
-        .isEqualTo(400);
-    assertThat(values(json(alice, "/iam/levels"), "name"))
-        .containsExactlyInAnyOrder(
-            "Administrador",
-            "Líder",
-            "Colaborador",
-            "Miembro",
-            "Ver personas",
-            "Gestor de personas",
-            "Gestor de eventos",
-            "Asistencia",
-            "Gestor de estructura");
-  }
-
-  @Test
-  @DisplayName("el catálogo de permisos viene agrupado por módulo")
-  void thePermissionCatalogIsGroupedByResource() {
-    var catalog = json(alice, "/iam/permissions");
-
-    assertThat(values(catalog, "resource"))
-        .contains("org", "members", "events", "attendance", "positions", "iam", "invitations");
-    assertThat(find(catalog, "iam", "resource").get("permissions").toString())
-        .contains("iam.read", "iam.manage");
+      assertThat(values(catalog, "resource"))
+          .contains("org", "members", "events", "attendance", "positions", "iam", "invitations");
+      assertThat(find(catalog, "iam", "resource").get("permissions").toString())
+          .contains("iam.read", "iam.manage");
+    }
   }
 
   // --- helpers
