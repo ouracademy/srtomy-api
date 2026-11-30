@@ -29,7 +29,7 @@ Los términos del dominio de Sr. Tommy tal como los usa este repo, con el nombre
 
 - **Cargo**: un puesto en la iglesia (Pastor, Diácono, Tesorera…). Da una lista de permisos en el nodo donde se tiene y en lo que cuelga de él. Liderar es tener un cargo: no hay marca de líder. El **equipo** de un nodo es quien tiene un cargo en él.
 - **Permiso**: una acción que se puede hacer (`members.write`, `events.read`…). Forman el catálogo de permisos de la API.
-- **Rol**: un grupo de permisos. Los permisos de un cargo son la unión de sus roles y sus permisos sueltos.
+- **Rol**: un grupo de permisos. Los permisos de un cargo son la unión de sus roles y sus permisos sueltos. En la pantalla y en las pruebas se le dice **nivel** de acceso (Administrador, Líder…, o un **nivel propio** de la iglesia). No es el cargo: el cargo es el puesto de la persona y el nivel, lo que ese puesto deja hacer. Un cargo sin permisos es una **etiqueta**.
 - **Propietario**: un acceso a la iglesia que no viene de un cargo: se agrega aparte, por correo, y solo en la iglesia.
 - **Invitación**: un correo con un enlace para que alguien entre a la iglesia; se acepta iniciando sesión con ese mismo correo.
 
