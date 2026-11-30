@@ -241,6 +241,27 @@ class MySpaceIntegrationTests {
       assertThat(carols.get(0).get("registered").asBoolean()).isTrue();
       assertThat(json(dan, "/me/events")).isEmpty();
     }
+
+    @Test
+    @DisplayName("una inscripción cancelada deja de contar como mía")
+    void aCancelledSignUpNoLongerCountsAsMine() {
+      openCourse();
+      var cancelCode = register(bob, email(bob));
+      assertThat(json(bob, "/me/events").get(0).get("registered").asBoolean()).isTrue();
+
+      assertThat(
+              client
+                  .delete()
+                  .uri("/public/registrations/" + cancelCode)
+                  .exchange()
+                  .returnResult(String.class)
+                  .getStatus()
+                  .value())
+          .isEqualTo(204);
+
+      // Bob never attended either, so nothing is left in his events.
+      assertThat(json(bob, "/me/events")).isEmpty();
+    }
   }
 
   // --- helpers
@@ -258,7 +279,8 @@ class MySpaceIntegrationTests {
         "{\"requiresAccount\":false,\"tickets\":[" + "{\"name\":\"General\",\"priceCents\":0}]}");
   }
 
-  void register(String subject, String email) {
+  /** Signs up for the course through its link and returns the code to cancel the sign-up. */
+  String register(String subject, String email) {
     var slug = json(alice, "/events/" + courseId + "/sharing").get("slug").asText();
     var ticketId =
         json(alice, "/events/" + courseId + "/registration")
@@ -274,13 +296,15 @@ class MySpaceIntegrationTests {
     if (subject != null) {
       request.headers(h -> h.setBearerAuth(token(subject)));
     }
-    request
-        .body(
-            "{\"ticketTypeId\":\"%s\",\"firstName\":\"Nombre\",\"lastName\":\"Apellido\",\"email\":\"%s\"}"
-                .formatted(ticketId, email))
-        .exchange()
-        .expectStatus()
-        .isCreated();
+    var response =
+        request
+            .body(
+                "{\"ticketTypeId\":\"%s\",\"firstName\":\"Nombre\",\"lastName\":\"Apellido\",\"email\":\"%s\"}"
+                    .formatted(ticketId, email))
+            .exchange()
+            .returnResult(String.class);
+    assertThat(response.getStatus().value()).isEqualTo(201);
+    return read(response.getResponseBody()).get("cancelCode").asText();
   }
 
   String createGroup(String name, String parentId) {
