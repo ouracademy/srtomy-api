@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.ouracademy.ovejafiel.accountability.AccountabilityFixtures.party;
 
@@ -115,6 +116,32 @@ class SyncPersonPositionsCommandHandlerImplTests {
         .handle(
             new AuthorizeAccessGrantQuery(
                 "me", Set.of(PredefinedRoles.ADMIN), Set.of(), location.getId()));
+  }
+
+  @Test
+  @DisplayName("dar un cargo sin nivel no pide autorización de accesos")
+  void addingALabelNeedsNoAccessAuthorization() {
+    var churchId = PartyId.generate();
+    var church = party(churchId, "Iglesia");
+    var person = party(PartyId.generate(), "Ana");
+    var location = party(PartyId.generate(), "Sede");
+    var usher = new AccountabilityType("Ujier", church, Category.POSITION);
+    when(accountabilityRepository.findByParentIdAndChildId(location.getId(), person.getId()))
+        .thenReturn(List.of());
+    when(accountabilityTypeRepository.findByIdInAndPartyIdAndCategory(
+            Set.of(usher.getId()), churchId, Category.POSITION))
+        .thenReturn(List.of(usher));
+    when(entityManager.getReference(Party.class, person.getId())).thenReturn(person);
+    when(entityManager.getReference(Party.class, location.getId())).thenReturn(location);
+
+    var result =
+        handler.handle(
+            new SyncPersonPositionsCommand(
+                "me", person.getId(), location.getId(), churchId, Set.of(usher.getId())));
+
+    // Only members.write, checked by the controller, is needed: iam.manage is never asked for.
+    assertThat(result).isEqualTo(new SyncPersonPositionsResult(1, 0));
+    verifyNoInteractions(authorizeAccessGrantQueryHandler);
   }
 
   @Test
