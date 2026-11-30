@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
@@ -47,6 +48,7 @@ class IamIntegrationTests {
   @Autowired JwtEncoder jwtEncoder;
   @Autowired GrantRoleCommandHandler grantRoleCommandHandler;
   @Autowired SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
+  @Autowired JdbcTemplate jdbc;
 
   RestTestClient client;
   String alice;
@@ -216,6 +218,111 @@ class IamIntegrationTests {
     assertThat(status(bob, HttpMethod.GET, "/people/" + personId, null).value()).isEqualTo(403);
   }
 
+  @Test
+  @DisplayName("quien crea otra iglesia ve las dos en sus iglesias")
+  void whoCreatesAnotherChurchSeesBoth() {
+    var first = createChurch(alice);
+    var second = createChurch(alice);
+
+    assertThat(values(json(alice, "/me/organizations"), "id")).contains(first.id, second.id);
+  }
+
+  @Test
+  @DisplayName("un Administrador de la iglesia lista las personas de una de sus sedes")
+  void anAdministratorOfTheChurchListsThePeopleOfItsLocation() {
+    var church = createChurch(alice);
+    grant(bob, PredefinedRoles.ADMIN, church.id);
+
+    var people = json(bob, "/people?organizationId=" + church.location + "&size=100");
+
+    assertThat(values(people.get("content"), "fullName")).contains("Ana Diaz");
+  }
+
+  @Test
+  @DisplayName("un Miembro lee lo básico de una sede, pero no crea personas ni eventos")
+  void aMemberReadsTheBasicsButCreatesNoPeopleNorEvents() {
+    var church = createChurch(alice);
+    grant(bob, PredefinedRoles.MEMBER, church.id);
+
+    assertThat(status(bob, HttpMethod.GET, "/organizations/" + church.location, null).value())
+        .isEqualTo(200);
+    assertThat(
+            status(
+                    bob,
+                    HttpMethod.POST,
+                    "/people",
+                    "{\"firstName\":\"Beto\",\"lastName\":\"Ruiz\",\"organizationId\":\"%s\"}"
+                        .formatted(church.location))
+                .value())
+        .isEqualTo(403);
+    assertThat(
+            status(
+                    bob,
+                    HttpMethod.POST,
+                    "/events",
+                    ("{\"name\":\"Culto\",\"startTime\":\"2030-01-05T10:00:00-05:00\","
+                            + "\"endTime\":\"2030-01-05T12:00:00-05:00\",\"organizationId\":\"%s\","
+                            + "\"isACourse\":false}")
+                        .formatted(church.location))
+                .value())
+        .isEqualTo(403);
+  }
+
+  @Test
+  @DisplayName("los permisos en un nodo son la unión de los roles en él y en sus ancestros")
+  void thePermissionsOnANodeAreTheUnionOfTheRolesOnItAndItsAncestors() {
+    var church = createChurch(alice);
+    var group = createChild(alice, church.location, "GROUP", "Jóvenes");
+    grant(bob, PredefinedRoles.MEMBER, church.id);
+    grant(bob, PredefinedRoles.COLLABORATOR, church.location);
+
+    // Member gives org.read and events.read; Collaborator adds members.read and attendance.write.
+    assertThat(permissions(bob, group))
+        .containsExactlyInAnyOrder("org.read", "events.read", "members.read", "attendance.write");
+    assertThat(permissions(bob, church.id)).containsExactlyInAnyOrder("org.read", "events.read");
+  }
+
+  @Test
+  @DisplayName("renombrar un cargo cambia lo que muestran las personas que lo tienen")
+  void renamingAPositionChangesWhatItsHoldersShow() {
+    var church = createChurch(alice);
+    var pastor =
+        json(alice, "/organizations/" + church.id + "/positions").get(0).get("id").asText();
+    var creator = creatorOf(church);
+
+    assertThat(
+            status(alice, HttpMethod.PUT, "/positions/" + pastor, "{\"name\":\"Pastor principal\"}")
+                .value())
+        .isEqualTo(200);
+
+    assertThat(values(heldPositions(church, creator), "name")).containsExactly("Pastor principal");
+  }
+
+  @Test
+  @DisplayName("un cargo borrado deja de ofrecerse y quién lo tuvo queda en el historial")
+  void aDeletedPositionIsNoLongerOfferedAndWhoHeldItIsKeptAsHistory() {
+    var church = createChurch(alice);
+    var pastor =
+        json(alice, "/organizations/" + church.id + "/positions").get(0).get("id").asText();
+    var creator = creatorOf(church);
+
+    assertThat(status(alice, HttpMethod.DELETE, "/positions/" + pastor, null).is2xxSuccessful())
+        .isTrue();
+
+    assertThat(values(json(alice, "/organizations/" + church.id + "/positions"), "name"))
+        .containsExactly("Ujier");
+    assertThat(heldPositions(church, creator)).isEmpty();
+    // The assignment is closed, not deleted: it is still there as history.
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from accountability where type = ?::uuid and child_id = ?::uuid"
+                    + " and deleted_time is not null",
+                Integer.class,
+                pastor,
+                creator))
+        .isEqualTo(1);
+  }
+
   record Church(String id, String location) {}
 
   Church createChurch(String subject) {
@@ -248,6 +355,28 @@ class IamIntegrationTests {
             "{\"name\":\"%s\",\"type\":\"%s\",\"parentId\":\"%s\"}"
                 .formatted(name, type, parentId));
     return read(created).get("id").asText();
+  }
+
+  /** The person the sign-up made for the creator, on the first location. */
+  String creatorOf(Church church) {
+    for (var person :
+        json(alice, "/people?organizationId=" + church.location + "&size=100").get("content")) {
+      if (person.get("fullName").asText().equals("Ana Diaz")) {
+        return person.get("id").asText();
+      }
+    }
+    throw new AssertionError("The creator has no person");
+  }
+
+  JsonNode heldPositions(Church church, String personId) {
+    return json(alice, "/organizations/" + church.location + "/people/" + personId + "/positions");
+  }
+
+  List<String> permissions(String subject, String organizationId) {
+    var permissions = new ArrayList<String>();
+    json(subject, "/me/permissions?organizationId=" + organizationId)
+        .forEach(permission -> permissions.add(permission.asText()));
+    return permissions;
   }
 
   void grant(String subject, IamRoleId role, String organizationId) {

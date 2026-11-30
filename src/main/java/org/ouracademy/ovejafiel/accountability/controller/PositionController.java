@@ -161,8 +161,8 @@ public class PositionController {
   }
 
   /**
-   * Deletes a position (cargo); whoever held it loses the access it gave. Needs {@code
-   * positions.manage} on its church.
+   * Deletes a position (cargo): it is no longer offered and whoever held it loses the access it
+   * gave, but who held it is kept as history. Needs {@code positions.manage} on its church.
    *
    * @param id Id of the position.
    */
