@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.organization.query.FindOrganizationResult;
 import org.ouracademy.ovejafiel.organization.query.find_organization_by_id.FindOrganizationByIdQuery;
@@ -48,7 +49,6 @@ import org.ouracademy.ovejafiel.whatsapp.repository.WhatsAppLinkRepository;
 import org.springframework.beans.factory.ObjectProvider;
 
 /** Who writes, and who asks to stop: the two ways in for the WhatsApp agent. */
-@Story(value = "WhatsApp › Quién escribe", issue = 129)
 class IdentityHandlersTests {
 
   PartyId church = PartyId.generate();
@@ -146,124 +146,161 @@ class IdentityHandlersTests {
 
   // --- resolve identity
 
-  @Test
-  @DisplayName(
-      "una persona conocida recibe un token corto para actuar como ella, con nivel de miembro")
-  void aKnownPersonGetsAShortTokenToActAsThemAtMemberLevel() throws Exception {
-    keyConfigured();
-    connected();
-    peopleWithThatPhone(new FindPeopleByPhoneResult.Match(ana, "Ana Díaz"));
-    when(resolveUser.handle(new ResolveWhatsAppUserCommand(ana, church)))
-        .thenReturn(new ResolveWhatsAppUserResult("whatsapp:" + ana.value(), false));
+  @Nested
+  @Story(value = "WhatsApp › Quién escribe", issue = 129)
+  class AcceptanceCriteria {
 
-    var result = resolver().handle(writes());
+    @Test
+    @DisplayName(
+        "una persona conocida recibe un token corto para actuar como ella, con nivel de miembro")
+    void aKnownPersonGetsAShortTokenToActAsThemAtMemberLevel() throws Exception {
+      keyConfigured();
+      connected();
+      peopleWithThatPhone(new FindPeopleByPhoneResult.Match(ana, "Ana Díaz"));
+      when(resolveUser.handle(new ResolveWhatsAppUserCommand(ana, church)))
+          .thenReturn(new ResolveWhatsAppUserResult("whatsapp:" + ana.value(), false));
 
-    assertThat(result.status()).isEqualTo(Status.LINKED);
-    assertThat(result.name()).isEqualTo("Ana Díaz");
-    assertThat(result.churchName()).isEqualTo("Iglesia Central");
-    assertThat(result.churchSlug()).isEqualTo("slug-central");
-    assertThat(result.personId()).isEqualTo(ana.value());
-    assertThat(result.churchId()).isEqualTo(church.value());
-    var jwt = tokens.decoder().decode(result.token());
-    assertThat(jwt.getSubject()).isEqualTo("whatsapp:" + ana.value());
-    assertThat(result.expiresAt()).isEqualTo(jwt.getExpiresAt());
+      var result = resolver().handle(writes());
+
+      assertThat(result.status()).isEqualTo(Status.LINKED);
+      assertThat(result.name()).isEqualTo("Ana Díaz");
+      assertThat(result.churchName()).isEqualTo("Iglesia Central");
+      assertThat(result.churchSlug()).isEqualTo("slug-central");
+      assertThat(result.personId()).isEqualTo(ana.value());
+      assertThat(result.churchId()).isEqualTo(church.value());
+      var jwt = tokens.decoder().decode(result.token());
+      assertThat(jwt.getSubject()).isEqualTo("whatsapp:" + ana.value());
+      assertThat(result.expiresAt()).isEqualTo(jwt.getExpiresAt());
+    }
+
+    @Test
+    @DisplayName("un número que no es de una iglesia conectada no recibe nada")
+    void aNumberThatIsNotAConnectedChurchGetsNothing() throws Exception {
+      keyConfigured();
+      when(connections.findByPhoneNumberId("pn-1")).thenReturn(Optional.empty());
+
+      var result = resolver().handle(writes());
+
+      assertThat(result.status()).isEqualTo(Status.CHURCH_NOT_CONNECTED);
+      assertThat(result.token()).isNull();
+      assertThat(result.churchSlug()).isNull();
+      verifyNoInteractions(findPeople, resolveUser);
+    }
+
+    @Test
+    @DisplayName("una iglesia desconectada no recibe nada")
+    void aDisconnectedChurchGetsNothing() throws Exception {
+      keyConfigured();
+      var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.DEDICATED);
+      connection.markConnected("pn-1", "+51 1", LocalDateTime.now());
+      connection.disconnect();
+      when(connections.findByPhoneNumberId("pn-1")).thenReturn(Optional.of(connection));
+
+      assertThat(resolver().handle(writes()).status()).isEqualTo(Status.CHURCH_NOT_CONNECTED);
+      verifyNoInteractions(findPeople, resolveUser);
+    }
+
+    @Test
+    @DisplayName("si nadie tiene ese teléfono, es desconocido y no se crea nada")
+    void nobodyWithThatPhoneIsUnknownAndNothingIsCreated() throws Exception {
+      keyConfigured();
+      connected();
+      peopleWithThatPhone();
+
+      var result = resolver().handle(writes());
+
+      assertThat(result.status()).isEqualTo(Status.UNKNOWN);
+      assertThat(result.token()).isNull();
+      // Not known, but they may still ask about the church: the public page is theirs to read.
+      assertThat(result.churchSlug()).isEqualTo("slug-central");
+      assertThat(result.churchName()).isEqualTo("Iglesia Central");
+      assertThat(result.name()).isNull();
+      assertThat(result.personId()).isNull();
+      verifyNoInteractions(resolveUser);
+    }
+
+    @Test
+    @DisplayName("si varias personas tienen ese teléfono, es ambiguo y no se elige a nadie")
+    void severalPeopleWithThatPhoneAreAmbiguousAndNoOneIsChosen() throws Exception {
+      keyConfigured();
+      connected();
+      peopleWithThatPhone(
+          new FindPeopleByPhoneResult.Match(ana, "Ana Díaz"),
+          new FindPeopleByPhoneResult.Match(PartyId.generate(), "Luis Díaz"));
+
+      var result = resolver().handle(writes());
+
+      assertThat(result.status()).isEqualTo(Status.AMBIGUOUS);
+      assertThat(result.token()).isNull();
+      assertThat(result.name()).isNull();
+      assertThat(result.churchSlug()).isEqualTo("slug-central");
+      verifyNoInteractions(resolveUser);
+    }
+
+    @Test
+    @DisplayName("una persona con cuenta real no recibe token solo por el teléfono")
+    void aPersonWithARealAccountGetsNoTokenByPhoneAlone() throws Exception {
+      keyConfigured();
+      connected();
+      peopleWithThatPhone(new FindPeopleByPhoneResult.Match(ana, "Ana Díaz"));
+      when(resolveUser.handle(any())).thenReturn(new ResolveWhatsAppUserResult("auth0|ana", true));
+
+      var result = resolver().handle(writes());
+
+      assertThat(result.status()).isEqualTo(Status.NEEDS_VERIFICATION);
+      assertThat(result.token()).isNull();
+      assertThat(result.name()).isNull();
+      assertThat(result.churchSlug()).isEqualTo("slug-central");
+    }
+
+    @Test
+    @DisplayName("STOP apaga el consentimiento de todos los que tienen ese teléfono")
+    void stopTurnsConsentOffForEveryoneWithThatPhone() throws Exception {
+      connected();
+      var luis = PartyId.generate();
+      peopleWithThatPhone(
+          new FindPeopleByPhoneResult.Match(ana, "Ana"),
+          new FindPeopleByPhoneResult.Match(luis, "Luis"));
+
+      var result = optOut().handle(new OptOutCommand("pn-1", "51999888777"));
+
+      assertThat(result.people()).isEqualTo(2);
+      verify(setConsent).handle(new SetWhatsAppConsentCommand(List.of(ana, luis), false));
+    }
+
+    @Test
+    @DisplayName("ALTA vuelve a encender el consentimiento de todos los que tienen ese teléfono")
+    void altaTurnsConsentBackOnForEveryoneWithThatPhone() throws Exception {
+      connected();
+      peopleWithThatPhone(new FindPeopleByPhoneResult.Match(ana, "Ana"));
+
+      var result = optIn().handle(new OptInCommand("pn-1", "51999888777"));
+
+      assertThat(result.people()).isEqualTo(1);
+      verify(setConsent).handle(new SetWhatsAppConsentCommand(List.of(ana), true));
+    }
   }
 
-  @Test
-  @DisplayName("un número que no es de una iglesia conectada no recibe nada")
-  void aNumberThatIsNotAConnectedChurchGetsNothing() throws Exception {
-    keyConfigured();
-    when(connections.findByPhoneNumberId("pn-1")).thenReturn(Optional.empty());
+  @Nested
+  @Story(value = "WhatsApp › Conexión y avisos", issue = 128)
+  class Pause {
 
-    var result = resolver().handle(writes());
+    @Test
+    @DisplayName("un asistente en pausa no responde a nadie ni pregunta por la persona")
+    void aPausedAssistantAnswersNobodyAndAsksNothingAboutThePerson() throws Exception {
+      keyConfigured();
+      var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.COEXISTENCE);
+      connection.markConnected("pn-1", "+51 1", LocalDateTime.now());
+      connection.pauseAgent();
+      when(connections.findByPhoneNumberId("pn-1")).thenReturn(Optional.of(connection));
 
-    assertThat(result.status()).isEqualTo(Status.CHURCH_NOT_CONNECTED);
-    assertThat(result.token()).isNull();
-    assertThat(result.churchSlug()).isNull();
-    verifyNoInteractions(findPeople, resolveUser);
-  }
+      var result = resolver().handle(writes());
 
-  @Test
-  @DisplayName("un asistente en pausa no responde a nadie ni pregunta por la persona")
-  void aPausedAssistantAnswersNobodyAndAsksNothingAboutThePerson() throws Exception {
-    keyConfigured();
-    var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.COEXISTENCE);
-    connection.markConnected("pn-1", "+51 1", LocalDateTime.now());
-    connection.pauseAgent();
-    when(connections.findByPhoneNumberId("pn-1")).thenReturn(Optional.of(connection));
-
-    var result = resolver().handle(writes());
-
-    assertThat(result.status()).isEqualTo(Status.AGENT_PAUSED);
-    assertThat(result.token()).isNull();
-    assertThat(result.churchSlug()).isNull();
-    verifyNoInteractions(findPeople, resolveUser);
-  }
-
-  @Test
-  @DisplayName("una iglesia desconectada no recibe nada")
-  void aDisconnectedChurchGetsNothing() throws Exception {
-    keyConfigured();
-    var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.DEDICATED);
-    connection.markConnected("pn-1", "+51 1", LocalDateTime.now());
-    connection.disconnect();
-    when(connections.findByPhoneNumberId("pn-1")).thenReturn(Optional.of(connection));
-
-    assertThat(resolver().handle(writes()).status()).isEqualTo(Status.CHURCH_NOT_CONNECTED);
-    verifyNoInteractions(findPeople, resolveUser);
-  }
-
-  @Test
-  @DisplayName("si nadie tiene ese teléfono, es desconocido y no se crea nada")
-  void nobodyWithThatPhoneIsUnknownAndNothingIsCreated() throws Exception {
-    keyConfigured();
-    connected();
-    peopleWithThatPhone();
-
-    var result = resolver().handle(writes());
-
-    assertThat(result.status()).isEqualTo(Status.UNKNOWN);
-    assertThat(result.token()).isNull();
-    // Not known, but they may still ask about the church: the public page is theirs to read.
-    assertThat(result.churchSlug()).isEqualTo("slug-central");
-    assertThat(result.churchName()).isEqualTo("Iglesia Central");
-    assertThat(result.name()).isNull();
-    assertThat(result.personId()).isNull();
-    verifyNoInteractions(resolveUser);
-  }
-
-  @Test
-  @DisplayName("si varias personas tienen ese teléfono, es ambiguo y no se elige a nadie")
-  void severalPeopleWithThatPhoneAreAmbiguousAndNoOneIsChosen() throws Exception {
-    keyConfigured();
-    connected();
-    peopleWithThatPhone(
-        new FindPeopleByPhoneResult.Match(ana, "Ana Díaz"),
-        new FindPeopleByPhoneResult.Match(PartyId.generate(), "Luis Díaz"));
-
-    var result = resolver().handle(writes());
-
-    assertThat(result.status()).isEqualTo(Status.AMBIGUOUS);
-    assertThat(result.token()).isNull();
-    assertThat(result.name()).isNull();
-    assertThat(result.churchSlug()).isEqualTo("slug-central");
-    verifyNoInteractions(resolveUser);
-  }
-
-  @Test
-  @DisplayName("una persona con cuenta real no recibe token solo por el teléfono")
-  void aPersonWithARealAccountGetsNoTokenByPhoneAlone() throws Exception {
-    keyConfigured();
-    connected();
-    peopleWithThatPhone(new FindPeopleByPhoneResult.Match(ana, "Ana Díaz"));
-    when(resolveUser.handle(any())).thenReturn(new ResolveWhatsAppUserResult("auth0|ana", true));
-
-    var result = resolver().handle(writes());
-
-    assertThat(result.status()).isEqualTo(Status.NEEDS_VERIFICATION);
-    assertThat(result.token()).isNull();
-    assertThat(result.name()).isNull();
-    assertThat(result.churchSlug()).isEqualTo("slug-central");
+      assertThat(result.status()).isEqualTo(Status.AGENT_PAUSED);
+      assertThat(result.token()).isNull();
+      assertThat(result.churchSlug()).isNull();
+      verifyNoInteractions(findPeople, resolveUser);
+    }
   }
 
   @Test
@@ -280,39 +317,12 @@ class IdentityHandlersTests {
 
   // --- opt out
 
-  @Test
-  @DisplayName("STOP apaga el consentimiento de todos los que tienen ese teléfono")
-  void stopTurnsConsentOffForEveryoneWithThatPhone() throws Exception {
-    connected();
-    var luis = PartyId.generate();
-    peopleWithThatPhone(
-        new FindPeopleByPhoneResult.Match(ana, "Ana"),
-        new FindPeopleByPhoneResult.Match(luis, "Luis"));
-
-    var result = optOut().handle(new OptOutCommand("pn-1", "51999888777"));
-
-    assertThat(result.people()).isEqualTo(2);
-    verify(setConsent).handle(new SetWhatsAppConsentCommand(List.of(ana, luis), false));
-  }
-
   OptInCommandHandler optIn() throws Exception {
     return build(
         "org.ouracademy.ovejafiel.whatsapp.command.opt_in.OptInCommandHandlerImpl",
         connections,
         findPeople,
         setConsent);
-  }
-
-  @Test
-  @DisplayName("ALTA vuelve a encender el consentimiento de todos los que tienen ese teléfono")
-  void altaTurnsConsentBackOnForEveryoneWithThatPhone() throws Exception {
-    connected();
-    peopleWithThatPhone(new FindPeopleByPhoneResult.Match(ana, "Ana"));
-
-    var result = optIn().handle(new OptInCommand("pn-1", "51999888777"));
-
-    assertThat(result.people()).isEqualTo(1);
-    verify(setConsent).handle(new SetWhatsAppConsentCommand(List.of(ana), true));
   }
 
   @Test

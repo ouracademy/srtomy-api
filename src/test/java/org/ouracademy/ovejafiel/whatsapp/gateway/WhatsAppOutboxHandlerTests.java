@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.outbox.PermanentDeliveryException;
 import org.ouracademy.ovejafiel.outbox.domain.OutboxChannel;
@@ -23,7 +24,6 @@ import org.ouracademy.ovejafiel.whatsapp.domain.ConnectionMode;
 import org.ouracademy.ovejafiel.whatsapp.domain.WhatsAppConnection;
 import org.ouracademy.ovejafiel.whatsapp.repository.WhatsAppConnectionRepository;
 
-@Story(value = "WhatsApp › Conexión y avisos", issue = 128)
 class WhatsAppOutboxHandlerTests {
 
   private final UUID churchId = UUID.randomUUID();
@@ -54,51 +54,72 @@ class WhatsAppOutboxHandlerTests {
     assertThat(handler.channel()).isEqualTo(OutboxChannel.WHATSAPP);
   }
 
-  @Test
-  @DisplayName("envía la plantilla desde el número de la iglesia a los dígitos de quien la recibe")
-  void sendsTheTemplateFromTheChurchNumberToTheDigitsOfTheRecipient() {
-    connected();
-    when(gateway.sendTemplate(any(), any(), any(), any(), any())).thenReturn("wamid.1");
+  @Nested
+  @Story(value = "WhatsApp › Conexión y avisos", issue = 128)
+  class AcceptanceCriteria {
 
-    var id =
-        handler.deliver(
-            OutboxMessageId.generate(),
-            "+51 999-888-777",
-            payload("WELCOME", "[\"Ana\",\"Iglesia Central\"]"));
+    @Test
+    @DisplayName(
+        "envía la plantilla desde el número de la iglesia a los dígitos de quien la recibe")
+    void sendsTheTemplateFromTheChurchNumberToTheDigitsOfTheRecipient() {
+      connected();
+      when(gateway.sendTemplate(any(), any(), any(), any(), any())).thenReturn("wamid.1");
 
-    assertThat(id).isEqualTo("wamid.1");
-    verify(gateway)
-        .sendTemplate("pn-1", "51999888777", "welcome", "es", List.of("Ana", "Iglesia Central"));
-  }
+      var id =
+          handler.deliver(
+              OutboxMessageId.generate(),
+              "+51 999-888-777",
+              payload("WELCOME", "[\"Ana\",\"Iglesia Central\"]"));
 
-  @Test
-  @DisplayName("se rinde si la iglesia no tiene conexión")
-  void givesUpWhenTheChurchHasNoConnection() {
-    when(connections.findById(new PartyId(churchId))).thenReturn(Optional.empty());
+      assertThat(id).isEqualTo("wamid.1");
+      verify(gateway)
+          .sendTemplate("pn-1", "51999888777", "welcome", "es", List.of("Ana", "Iglesia Central"));
+    }
 
-    assertThatThrownBy(
-            () ->
-                handler.deliver(
-                    OutboxMessageId.generate(), "51999", payload("WELCOME", "[\"Ana\",\"X\"]")))
-        .isInstanceOf(PermanentDeliveryException.class);
-    verifyNoInteractions(gateway);
-  }
+    @Test
+    @DisplayName("se rinde si la iglesia no tiene conexión")
+    void givesUpWhenTheChurchHasNoConnection() {
+      when(connections.findById(new PartyId(churchId))).thenReturn(Optional.empty());
 
-  @Test
-  @DisplayName("se rinde si la conexión se cortó")
-  void givesUpWhenTheConnectionWasCutOff() {
-    var connection =
-        new WhatsAppConnection(new PartyId(churchId), "cus-1", ConnectionMode.DEDICATED);
-    connection.markConnected("pn-1", "+51", LocalDateTime.now());
-    connection.disconnect();
-    when(connections.findById(new PartyId(churchId))).thenReturn(Optional.of(connection));
+      assertThatThrownBy(
+              () ->
+                  handler.deliver(
+                      OutboxMessageId.generate(), "51999", payload("WELCOME", "[\"Ana\",\"X\"]")))
+          .isInstanceOf(PermanentDeliveryException.class);
+      verifyNoInteractions(gateway);
+    }
 
-    assertThatThrownBy(
-            () ->
-                handler.deliver(
-                    OutboxMessageId.generate(), "51999", payload("WELCOME", "[\"Ana\",\"X\"]")))
-        .isInstanceOf(PermanentDeliveryException.class);
-    verifyNoInteractions(gateway);
+    @Test
+    @DisplayName("se rinde si la conexión se cortó")
+    void givesUpWhenTheConnectionWasCutOff() {
+      var connection =
+          new WhatsAppConnection(new PartyId(churchId), "cus-1", ConnectionMode.DEDICATED);
+      connection.markConnected("pn-1", "+51", LocalDateTime.now());
+      connection.disconnect();
+      when(connections.findById(new PartyId(churchId))).thenReturn(Optional.of(connection));
+
+      assertThatThrownBy(
+              () ->
+                  handler.deliver(
+                      OutboxMessageId.generate(), "51999", payload("WELCOME", "[\"Ana\",\"X\"]")))
+          .isInstanceOf(PermanentDeliveryException.class);
+      verifyNoInteractions(gateway);
+    }
+
+    @Test
+    @DisplayName("una falla pasajera del proveedor no es permanente")
+    void aTransientFailureOfTheProviderIsNotPermanent() {
+      connected();
+      when(gateway.sendTemplate(any(), any(), any(), any(), any()))
+          .thenThrow(new IllegalStateException("timeout"));
+
+      assertThatThrownBy(
+              () ->
+                  handler.deliver(
+                      OutboxMessageId.generate(), "51999", payload("WELCOME", "[\"Ana\",\"X\"]")))
+          .isInstanceOf(IllegalStateException.class)
+          .isNotInstanceOf(PermanentDeliveryException.class);
+    }
   }
 
   @Test
@@ -123,20 +144,5 @@ class WhatsAppOutboxHandlerTests {
                 handler.deliver(
                     OutboxMessageId.generate(), "51999", payload("NO_SUCH_TEMPLATE", "[]")))
         .isInstanceOf(PermanentDeliveryException.class);
-  }
-
-  @Test
-  @DisplayName("una falla pasajera del proveedor no es permanente")
-  void aTransientFailureOfTheProviderIsNotPermanent() {
-    connected();
-    when(gateway.sendTemplate(any(), any(), any(), any(), any()))
-        .thenThrow(new IllegalStateException("timeout"));
-
-    assertThatThrownBy(
-            () ->
-                handler.deliver(
-                    OutboxMessageId.generate(), "51999", payload("WELCOME", "[\"Ana\",\"X\"]")))
-        .isInstanceOf(IllegalStateException.class)
-        .isNotInstanceOf(PermanentDeliveryException.class);
   }
 }

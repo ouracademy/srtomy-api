@@ -13,6 +13,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.outbox.PermanentDeliveryException;
 import org.ouracademy.ovejafiel.shared.Story;
@@ -20,7 +21,6 @@ import org.ouracademy.ovejafiel.whatsapp.domain.ConnectionMode;
 import org.ouracademy.ovejafiel.whatsapp.domain.WhatsAppTemplate;
 
 /** Against a local server that plays Kapso: what is sent and how its answers are read. */
-@Story(value = "WhatsApp › Conexión y avisos", issue = 128)
 class KapsoWhatsAppGatewayTests {
 
   record Call(String method, String path, String apiKey, String body) {}
@@ -82,54 +82,85 @@ class KapsoWhatsAppGatewayTests {
         .contains("\"external_customer_id\":\"church-1\"", "\"name\":\"Iglesia\"");
   }
 
-  @Test
-  @DisplayName("crea un enlace en español, en el modo elegido y pagado por la iglesia")
-  void createsASpanishLinkInTheChosenModePaidByTheChurch() {
-    answer =
-        "{\"data\":{\"id\":\"l1\",\"url\":\"https://setup.kapso.ai/s/abc\","
-            + "\"expires_at\":\"2026-11-30T10:00:00Z\"}}";
+  @Nested
+  @Story(value = "WhatsApp › Conexión y avisos", issue = 128)
+  class AcceptanceCriteria {
 
-    var link =
-        gateway.createSetupLink(
-            "cus-9",
-            ConnectionMode.COEXISTENCE,
-            "es",
-            "https://app.example/ok",
-            "https://app.example/fail");
+    @Test
+    @DisplayName("crea un enlace en español, en el modo elegido y pagado por la iglesia")
+    void createsASpanishLinkInTheChosenModePaidByTheChurch() {
+      answer =
+          "{\"data\":{\"id\":\"l1\",\"url\":\"https://setup.kapso.ai/s/abc\","
+              + "\"expires_at\":\"2026-11-30T10:00:00Z\"}}";
 
-    assertThat(link.url()).isEqualTo("https://setup.kapso.ai/s/abc");
-    assertThat(link.expiresAt()).isEqualTo(Instant.parse("2026-11-30T10:00:00Z"));
-    var call = calls.getFirst();
-    assertThat(call.path()).isEqualTo("/platform/v1/customers/cus-9/setup_links");
-    assertThat(call.body())
-        .contains(
-            "\"allowed_connection_types\":[\"coexistence\"]",
-            "\"meta_billing_mode\":\"customer_managed\"",
-            "\"language\":\"es\"",
-            "\"success_redirect_url\":\"https://app.example/ok\"",
-            "\"failure_redirect_url\":\"https://app.example/fail\"");
-  }
+      var link =
+          gateway.createSetupLink(
+              "cus-9",
+              ConnectionMode.COEXISTENCE,
+              "es",
+              "https://app.example/ok",
+              "https://app.example/fail");
 
-  @Test
-  @DisplayName("envía la plantilla con sus variables y devuelve el id del mensaje")
-  void sendsTheTemplateWithItsVariablesAndReturnsTheMessageId() {
-    answer = "{\"messaging_product\":\"whatsapp\",\"messages\":[{\"id\":\"wamid.77\"}]}";
+      assertThat(link.url()).isEqualTo("https://setup.kapso.ai/s/abc");
+      assertThat(link.expiresAt()).isEqualTo(Instant.parse("2026-11-30T10:00:00Z"));
+      var call = calls.getFirst();
+      assertThat(call.path()).isEqualTo("/platform/v1/customers/cus-9/setup_links");
+      assertThat(call.body())
+          .contains(
+              "\"allowed_connection_types\":[\"coexistence\"]",
+              "\"meta_billing_mode\":\"customer_managed\"",
+              "\"language\":\"es\"",
+              "\"success_redirect_url\":\"https://app.example/ok\"",
+              "\"failure_redirect_url\":\"https://app.example/fail\"");
+    }
 
-    var id =
-        gateway.sendTemplate("pn-1", "51999888777", "welcome", "es", List.of("Ana", "Central"));
+    @Test
+    @DisplayName("envía la plantilla con sus variables y devuelve el id del mensaje")
+    void sendsTheTemplateWithItsVariablesAndReturnsTheMessageId() {
+      answer = "{\"messaging_product\":\"whatsapp\",\"messages\":[{\"id\":\"wamid.77\"}]}";
 
-    assertThat(id).isEqualTo("wamid.77");
-    var call = calls.getFirst();
-    assertThat(call.path()).isEqualTo("/meta/whatsapp/v24.0/pn-1/messages");
-    assertThat(call.apiKey()).isEqualTo("key-1");
-    assertThat(call.body())
-        .contains(
-            "\"to\":\"51999888777\"",
-            "\"type\":\"template\"",
-            "\"name\":\"welcome\"",
-            "\"code\":\"es\"",
-            "\"text\":\"Ana\"",
-            "\"text\":\"Central\"");
+      var id =
+          gateway.sendTemplate("pn-1", "51999888777", "welcome", "es", List.of("Ana", "Central"));
+
+      assertThat(id).isEqualTo("wamid.77");
+      var call = calls.getFirst();
+      assertThat(call.path()).isEqualTo("/meta/whatsapp/v24.0/pn-1/messages");
+      assertThat(call.apiKey()).isEqualTo("key-1");
+      assertThat(call.body())
+          .contains(
+              "\"to\":\"51999888777\"",
+              "\"type\":\"template\"",
+              "\"name\":\"welcome\"",
+              "\"code\":\"es\"",
+              "\"text\":\"Ana\"",
+              "\"text\":\"Central\"");
+    }
+
+    @Test
+    @DisplayName("un rechazo del pedido es permanente")
+    void aRefusalOfTheRequestIsPermanent() {
+      status = 422;
+      answer = "{\"error\":\"recipient not on whatsapp\"}";
+
+      assertThatThrownBy(
+              () -> gateway.sendTemplate("pn", "519", "welcome", "es", List.of("a", "b")))
+          .isInstanceOf(PermanentDeliveryException.class)
+          .hasMessageContaining("422");
+    }
+
+    @Test
+    @DisplayName("un límite de pedidos o un error del servidor merecen otro intento")
+    void rateLimitsAndServerErrorsAreWorthAnotherTry() {
+      status = 429;
+      assertThatThrownBy(
+              () -> gateway.sendTemplate("pn", "519", "welcome", "es", List.of("a", "b")))
+          .isNotInstanceOf(PermanentDeliveryException.class);
+
+      status = 503;
+      assertThatThrownBy(
+              () -> gateway.sendTemplate("pn", "519", "welcome", "es", List.of("a", "b")))
+          .isNotInstanceOf(PermanentDeliveryException.class);
+    }
   }
 
   @Test
@@ -193,29 +224,6 @@ class KapsoWhatsAppGatewayTests {
     answer = "{}";
 
     assertThat(gateway.sendTemplate("pn", "519", "welcome", "es", List.of("a", "b"))).isNull();
-  }
-
-  @Test
-  @DisplayName("un rechazo del pedido es permanente")
-  void aRefusalOfTheRequestIsPermanent() {
-    status = 422;
-    answer = "{\"error\":\"recipient not on whatsapp\"}";
-
-    assertThatThrownBy(() -> gateway.sendTemplate("pn", "519", "welcome", "es", List.of("a", "b")))
-        .isInstanceOf(PermanentDeliveryException.class)
-        .hasMessageContaining("422");
-  }
-
-  @Test
-  @DisplayName("un límite de pedidos o un error del servidor merecen otro intento")
-  void rateLimitsAndServerErrorsAreWorthAnotherTry() {
-    status = 429;
-    assertThatThrownBy(() -> gateway.sendTemplate("pn", "519", "welcome", "es", List.of("a", "b")))
-        .isNotInstanceOf(PermanentDeliveryException.class);
-
-    status = 503;
-    assertThatThrownBy(() -> gateway.sendTemplate("pn", "519", "welcome", "es", List.of("a", "b")))
-        .isNotInstanceOf(PermanentDeliveryException.class);
   }
 
   @Test
