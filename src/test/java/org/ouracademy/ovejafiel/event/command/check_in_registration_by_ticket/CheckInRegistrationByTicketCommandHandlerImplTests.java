@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.CheckInSource;
 import org.ouracademy.ovejafiel.event.domain.Event;
@@ -34,9 +35,6 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
-@Story(
-    value = "Eventos › Inscripción",
-    issue = {124, 125})
 class CheckInRegistrationByTicketCommandHandlerImplTests {
 
   EventRegistrationRepository repository = mock(EventRegistrationRepository.class);
@@ -60,47 +58,72 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
           organization(PartyId.generate(), "Iglesia", Organization.Type.CHURCH),
           List.of());
 
-  @Test
-  @DisplayName("escanear el ticket marca el ingreso de su inscripción")
-  void scanningTheTicketChecksTheirSignUpIn() {
-    var registration =
-        registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
-    when(repository.findByTicketCode(registration.getTicketCode()))
-        .thenReturn(Optional.of(registration));
+  @Nested
+  @Story(value = "Eventos › Inscripción", issue = 124)
+  class Tickets {
 
-    var result =
-        handler.handle(
-            new CheckInRegistrationByTicketCommand(event.getId(), registration.getTicketCode()));
+    @Test
+    @DisplayName("escanear el ticket marca el ingreso de su inscripción")
+    void scanningTheTicketChecksTheirSignUpIn() {
+      var registration =
+          registration(
+              event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
+      when(repository.findByTicketCode(registration.getTicketCode()))
+          .thenReturn(Optional.of(registration));
 
-    assertThat(result.alreadyCheckedIn()).isFalse();
-    assertThat(result.name()).isEqualTo("Lu Mora");
-    assertThat(result.ticketName()).isEqualTo("General");
-    assertThat(result.checkedInAt()).isNotNull();
-    assertThat(registration.getCheckInSource()).isEqualTo(CheckInSource.QR_TICKET);
-  }
+      var result =
+          handler.handle(
+              new CheckInRegistrationByTicketCommand(event.getId(), registration.getTicketCode()));
 
-  @Test
-  @DisplayName("escanear de nuevo dice que ya llegó, sin cambiar la hora")
-  void scanningAgainSaysTheyAlreadyCameWithoutChangingTheTime() {
-    var registration =
-        registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
-    when(repository.findByTicketCode(registration.getTicketCode()))
-        .thenReturn(Optional.of(registration));
-    var command =
-        new CheckInRegistrationByTicketCommand(event.getId(), registration.getTicketCode());
-    var first = handler.handle(command);
+      assertThat(result.alreadyCheckedIn()).isFalse();
+      assertThat(result.name()).isEqualTo("Lu Mora");
+      assertThat(result.ticketName()).isEqualTo("General");
+      assertThat(result.checkedInAt()).isNotNull();
+      assertThat(registration.getCheckInSource()).isEqualTo(CheckInSource.QR_TICKET);
+    }
 
-    var second = handler.handle(command);
+    @Test
+    @DisplayName("escanear de nuevo dice que ya llegó, sin cambiar la hora")
+    void scanningAgainSaysTheyAlreadyCameWithoutChangingTheTime() {
+      var registration =
+          registration(
+              event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
+      when(repository.findByTicketCode(registration.getTicketCode()))
+          .thenReturn(Optional.of(registration));
+      var command =
+          new CheckInRegistrationByTicketCommand(event.getId(), registration.getTicketCode());
+      var first = handler.handle(command);
 
-    assertThat(second.alreadyCheckedIn()).isTrue();
-    assertThat(second.checkedInAt()).isEqualTo(first.checkedInAt());
-  }
+      var second = handler.handle(command);
 
-  @Test
-  @DisplayName("una inscripción cancelada no marca su ingreso")
-  void aCancelledSignUpCannotCheckIn() {
-    for (var status : List.of(RegistrationStatus.CANCELLED)) {
-      var registration = registration(event, ticket(event, "General", 5), "lu@x.org", status);
+      assertThat(second.alreadyCheckedIn()).isTrue();
+      assertThat(second.checkedInAt()).isEqualTo(first.checkedInAt());
+    }
+
+    @Test
+    @DisplayName("una inscripción cancelada no marca su ingreso")
+    void aCancelledSignUpCannotCheckIn() {
+      for (var status : List.of(RegistrationStatus.CANCELLED)) {
+        var registration = registration(event, ticket(event, "General", 5), "lu@x.org", status);
+        when(repository.findByTicketCode(registration.getTicketCode()))
+            .thenReturn(Optional.of(registration));
+
+        assertThatThrownBy(
+                () ->
+                    handler.handle(
+                        new CheckInRegistrationByTicketCommand(
+                            event.getId(), registration.getTicketCode())))
+            .isInstanceOf(DomainValidationException.class);
+        assertThat(registration.isCheckedIn()).isFalse();
+      }
+    }
+
+    @Test
+    @DisplayName("un ticket de otro evento no se encuentra")
+    void aTicketOfAnotherEventIsNotFound() {
+      var registration =
+          registration(
+              event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
       when(repository.findByTicketCode(registration.getTicketCode()))
           .thenReturn(Optional.of(registration));
 
@@ -108,41 +131,152 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
               () ->
                   handler.handle(
                       new CheckInRegistrationByTicketCommand(
-                          event.getId(), registration.getTicketCode())))
-          .isInstanceOf(DomainValidationException.class);
-      assertThat(registration.isCheckedIn()).isFalse();
+                          EventId.generate(), registration.getTicketCode())))
+          .isInstanceOf(NoSuchElementException.class);
+    }
+
+    @Test
+    @DisplayName("el código para cancelar no sirve como ticket")
+    void theCancelCodeIsNotATicket() {
+      var registration =
+          registration(
+              event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
+      when(repository.findByTicketCode(registration.getCancelCode())).thenReturn(Optional.empty());
+
+      assertThatThrownBy(
+              () ->
+                  handler.handle(
+                      new CheckInRegistrationByTicketCommand(
+                          event.getId(), registration.getCancelCode())))
+          .isInstanceOf(NoSuchElementException.class);
     }
   }
 
-  @Test
-  @DisplayName("un ticket de otro evento no se encuentra")
-  void aTicketOfAnotherEventIsNotFound() {
-    var registration =
-        registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
-    when(repository.findByTicketCode(registration.getTicketCode()))
-        .thenReturn(Optional.of(registration));
+  @Nested
+  @Story(value = "Eventos › Eventos compuestos", issue = 125)
+  class SubEvents {
 
-    assertThatThrownBy(
-            () ->
-                handler.handle(
-                    new CheckInRegistrationByTicketCommand(
-                        EventId.generate(), registration.getTicketCode())))
-        .isInstanceOf(NoSuchElementException.class);
-  }
+    @Test
+    @DisplayName("el ticket del evento vale en un sub-evento que hereda y no toca la inscripción")
+    void theContainersTicketIsValidInASubEventThatInheritsAndLeavesTheSignUpUntouched() {
+      var child = subEvent(RegistrationMode.INHERIT);
+      var registration =
+          registration(
+              event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
+      when(repository.findByTicketCode(registration.getTicketCode()))
+          .thenReturn(Optional.of(registration));
 
-  @Test
-  @DisplayName("el código para cancelar no sirve como ticket")
-  void theCancelCodeIsNotATicket() {
-    var registration =
-        registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
-    when(repository.findByTicketCode(registration.getCancelCode())).thenReturn(Optional.empty());
+      var result =
+          handler.handle(
+              new CheckInRegistrationByTicketCommand(child.getId(), registration.getTicketCode()));
 
-    assertThatThrownBy(
-            () ->
-                handler.handle(
-                    new CheckInRegistrationByTicketCommand(
-                        event.getId(), registration.getCancelCode())))
-        .isInstanceOf(NoSuchElementException.class);
+      assertThat(result.inherited()).isTrue();
+      assertThat(result.name()).isEqualTo("Lu Mora");
+      assertThat(result.alreadyCheckedIn()).isFalse();
+      assertThat(result.checkedInAt()).isNotNull();
+      assertThat(registration.isCheckedIn()).isFalse();
+      verify(subEventCheckIns).save(any());
+    }
+
+    @Test
+    @DisplayName("escanear de nuevo el ticket del evento en un sub-evento conserva la primera hora")
+    void scanningTheContainersTicketAgainInASubEventKeepsTheFirstTime() {
+      var child = subEvent(RegistrationMode.INHERIT);
+      var registration =
+          registration(
+              event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
+      when(repository.findByTicketCode(registration.getTicketCode()))
+          .thenReturn(Optional.of(registration));
+      var first = new SubEventCheckIn(registration, child, CheckInSource.QR_TICKET);
+      when(subEventCheckIns.findByRegistrationIdAndEventId(registration.getId(), child.getId()))
+          .thenReturn(Optional.of(first));
+
+      var result =
+          handler.handle(
+              new CheckInRegistrationByTicketCommand(child.getId(), registration.getTicketCode()));
+
+      assertThat(result.alreadyCheckedIn()).isTrue();
+      assertThat(result.checkedInAt()).isEqualTo(first.getCheckedInAt());
+      verify(subEventCheckIns, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("un sub-evento con inscripción propia no acepta el ticket del evento")
+    void aSubEventWithItsOwnRegistrationDoesNotAcceptTheContainersTicket() {
+      var child = subEvent(RegistrationMode.OWN);
+      var registration =
+          registration(
+              event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
+      when(repository.findByTicketCode(registration.getTicketCode()))
+          .thenReturn(Optional.of(registration));
+
+      assertThatThrownBy(
+              () ->
+                  handler.handle(
+                      new CheckInRegistrationByTicketCommand(
+                          child.getId(), registration.getTicketCode())))
+          .isInstanceOf(DomainValidationException.class);
+    }
+
+    @Test
+    @DisplayName("un sub-evento abierto no pide el ticket del evento")
+    void anOpenSubEventDoesNotNeedTheContainersTicket() {
+      var child = subEvent(RegistrationMode.OPEN);
+      var registration =
+          registration(
+              event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
+      when(repository.findByTicketCode(registration.getTicketCode()))
+          .thenReturn(Optional.of(registration));
+
+      assertThatThrownBy(
+              () ->
+                  handler.handle(
+                      new CheckInRegistrationByTicketCommand(
+                          child.getId(), registration.getTicketCode())))
+          .isInstanceOf(DomainValidationException.class);
+    }
+
+    @Test
+    @DisplayName("una inscripción al evento cancelada no entra a un sub-evento")
+    void aCancelledContainerSignUpDoesNotEnterASubEvent() {
+      var child = subEvent(RegistrationMode.INHERIT);
+      var registration =
+          registration(
+              event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CANCELLED);
+      when(repository.findByTicketCode(registration.getTicketCode()))
+          .thenReturn(Optional.of(registration));
+
+      assertThatThrownBy(
+              () ->
+                  handler.handle(
+                      new CheckInRegistrationByTicketCommand(
+                          child.getId(), registration.getTicketCode())))
+          .isInstanceOf(DomainValidationException.class);
+    }
+
+    @Test
+    @DisplayName("un ticket de un evento ajeno tampoco sirve en un sub-evento")
+    void aTicketOfAnUnrelatedEventStillDoesNotWorkInASubEvent() {
+      var other =
+          singleEvent(
+              EventId.generate(),
+              "Otro",
+              organization(PartyId.generate(), "Iglesia", Organization.Type.CHURCH),
+              List.of());
+      var child = subEvent(RegistrationMode.INHERIT);
+      var registration =
+          registration(
+              other, ticket(other, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
+      when(repository.findByTicketCode(registration.getTicketCode()))
+          .thenReturn(Optional.of(registration));
+
+      assertThatThrownBy(
+              () ->
+                  handler.handle(
+                      new CheckInRegistrationByTicketCommand(
+                          child.getId(), registration.getTicketCode())))
+          .isInstanceOf(NoSuchElementException.class);
+    }
   }
 
   private Event subEvent(RegistrationMode mode) {
@@ -150,121 +284,5 @@ class CheckInRegistrationByTicketCommandHandlerImplTests {
     child.setRegistrationMode(mode);
     when(eventRepository.findById(child.getId())).thenReturn(Optional.of(child));
     return child;
-  }
-
-  @Test
-  @DisplayName("el ticket del evento vale en un sub-evento que hereda y no toca la inscripción")
-  void theContainersTicketIsValidInASubEventThatInheritsAndLeavesTheSignUpUntouched() {
-    var child = subEvent(RegistrationMode.INHERIT);
-    var registration =
-        registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
-    when(repository.findByTicketCode(registration.getTicketCode()))
-        .thenReturn(Optional.of(registration));
-
-    var result =
-        handler.handle(
-            new CheckInRegistrationByTicketCommand(child.getId(), registration.getTicketCode()));
-
-    assertThat(result.inherited()).isTrue();
-    assertThat(result.name()).isEqualTo("Lu Mora");
-    assertThat(result.alreadyCheckedIn()).isFalse();
-    assertThat(result.checkedInAt()).isNotNull();
-    assertThat(registration.isCheckedIn()).isFalse();
-    verify(subEventCheckIns).save(any());
-  }
-
-  @Test
-  @DisplayName("escanear de nuevo el ticket del evento en un sub-evento conserva la primera hora")
-  void scanningTheContainersTicketAgainInASubEventKeepsTheFirstTime() {
-    var child = subEvent(RegistrationMode.INHERIT);
-    var registration =
-        registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
-    when(repository.findByTicketCode(registration.getTicketCode()))
-        .thenReturn(Optional.of(registration));
-    var first = new SubEventCheckIn(registration, child, CheckInSource.QR_TICKET);
-    when(subEventCheckIns.findByRegistrationIdAndEventId(registration.getId(), child.getId()))
-        .thenReturn(Optional.of(first));
-
-    var result =
-        handler.handle(
-            new CheckInRegistrationByTicketCommand(child.getId(), registration.getTicketCode()));
-
-    assertThat(result.alreadyCheckedIn()).isTrue();
-    assertThat(result.checkedInAt()).isEqualTo(first.getCheckedInAt());
-    verify(subEventCheckIns, never()).save(any());
-  }
-
-  @Test
-  @DisplayName("un sub-evento con inscripción propia no acepta el ticket del evento")
-  void aSubEventWithItsOwnRegistrationDoesNotAcceptTheContainersTicket() {
-    var child = subEvent(RegistrationMode.OWN);
-    var registration =
-        registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
-    when(repository.findByTicketCode(registration.getTicketCode()))
-        .thenReturn(Optional.of(registration));
-
-    assertThatThrownBy(
-            () ->
-                handler.handle(
-                    new CheckInRegistrationByTicketCommand(
-                        child.getId(), registration.getTicketCode())))
-        .isInstanceOf(DomainValidationException.class);
-  }
-
-  @Test
-  @DisplayName("un sub-evento abierto no pide el ticket del evento")
-  void anOpenSubEventDoesNotNeedTheContainersTicket() {
-    var child = subEvent(RegistrationMode.OPEN);
-    var registration =
-        registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
-    when(repository.findByTicketCode(registration.getTicketCode()))
-        .thenReturn(Optional.of(registration));
-
-    assertThatThrownBy(
-            () ->
-                handler.handle(
-                    new CheckInRegistrationByTicketCommand(
-                        child.getId(), registration.getTicketCode())))
-        .isInstanceOf(DomainValidationException.class);
-  }
-
-  @Test
-  @DisplayName("una inscripción al evento cancelada no entra a un sub-evento")
-  void aCancelledContainerSignUpDoesNotEnterASubEvent() {
-    var child = subEvent(RegistrationMode.INHERIT);
-    var registration =
-        registration(event, ticket(event, "General", 5), "lu@x.org", RegistrationStatus.CANCELLED);
-    when(repository.findByTicketCode(registration.getTicketCode()))
-        .thenReturn(Optional.of(registration));
-
-    assertThatThrownBy(
-            () ->
-                handler.handle(
-                    new CheckInRegistrationByTicketCommand(
-                        child.getId(), registration.getTicketCode())))
-        .isInstanceOf(DomainValidationException.class);
-  }
-
-  @Test
-  @DisplayName("un ticket de un evento ajeno tampoco sirve en un sub-evento")
-  void aTicketOfAnUnrelatedEventStillDoesNotWorkInASubEvent() {
-    var other =
-        singleEvent(
-            EventId.generate(),
-            "Otro",
-            organization(PartyId.generate(), "Iglesia", Organization.Type.CHURCH),
-            List.of());
-    var child = subEvent(RegistrationMode.INHERIT);
-    var registration =
-        registration(other, ticket(other, "General", 5), "lu@x.org", RegistrationStatus.CONFIRMED);
-    when(repository.findByTicketCode(registration.getTicketCode()))
-        .thenReturn(Optional.of(registration));
-
-    assertThatThrownBy(
-            () ->
-                handler.handle(
-                    new CheckInRegistrationByTicketCommand(
-                        child.getId(), registration.getTicketCode())))
-        .isInstanceOf(NoSuchElementException.class);
   }
 }
