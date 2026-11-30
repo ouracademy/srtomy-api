@@ -11,6 +11,7 @@ import static org.ouracademy.ovejafiel.accountability.AccountabilityFixtures.par
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -29,7 +30,6 @@ import org.ouracademy.ovejafiel.shared.Story;
 import org.springframework.security.access.AccessDeniedException;
 
 @ExtendWith(MockitoExtension.class)
-@Story(value = "Accesos › Niveles de los cargos", issue = 119)
 class SetPositionAccessCommandHandlerImplTests {
 
   @Mock AccountabilityTypeRepository accountabilityTypeRepository;
@@ -46,70 +46,76 @@ class SetPositionAccessCommandHandlerImplTests {
     return type;
   }
 
-  @Test
-  @DisplayName("cambia lo que da un cargo después de autorizar lo que daba y lo que dará")
-  void replacesWhatItGivesAfterAuthorizingTheOldAndTheNew() {
-    var pastor = position(Category.POSITION, Set.of(PredefinedRoles.LEADER), Set.of());
+  @Nested
+  @Story(value = "Accesos › Niveles de los cargos", issue = 119)
+  class AcceptanceCriteria {
 
-    var result =
-        handler.handle(
-            new SetPositionAccessCommand(
-                "me", pastor.getId(), Set.of(PredefinedRoles.ADMIN), Set.of("events.write")));
+    @Test
+    @DisplayName("cambia lo que da un cargo después de autorizar lo que daba y lo que dará")
+    void replacesWhatItGivesAfterAuthorizingTheOldAndTheNew() {
+      var pastor = position(Category.POSITION, Set.of(PredefinedRoles.LEADER), Set.of());
 
-    assertThat(result)
-        .get()
-        .extracting(r -> r.position().roleIds())
-        .isEqualTo(Set.of(PredefinedRoles.ADMIN));
-    assertThat(pastor.getPermissions()).containsExactly("events.write");
-    var order = inOrder(authorizeAccessGrantQueryHandler);
-    order
-        .verify(authorizeAccessGrantQueryHandler)
-        .handle(
-            new AuthorizeAccessGrantQuery(
-                "me", Set.of(PredefinedRoles.LEADER), Set.of(), churchId));
-    order
-        .verify(authorizeAccessGrantQueryHandler)
-        .handle(
-            new AuthorizeAccessGrantQuery(
-                "me", Set.of(PredefinedRoles.ADMIN), Set.of("events.write"), churchId));
-  }
+      var result =
+          handler.handle(
+              new SetPositionAccessCommand(
+                  "me", pastor.getId(), Set.of(PredefinedRoles.ADMIN), Set.of("events.write")));
 
-  @Test
-  @DisplayName("sin niveles ni permisos el cargo queda como etiqueta")
-  void noRolesAndNoPermissionsMakeItAPlainLabel() {
-    var usher =
-        position(Category.POSITION, Set.of(PredefinedRoles.COLLABORATOR), Set.of("members.read"));
+      assertThat(result)
+          .get()
+          .extracting(r -> r.position().roleIds())
+          .isEqualTo(Set.of(PredefinedRoles.ADMIN));
+      assertThat(pastor.getPermissions()).containsExactly("events.write");
+      var order = inOrder(authorizeAccessGrantQueryHandler);
+      order
+          .verify(authorizeAccessGrantQueryHandler)
+          .handle(
+              new AuthorizeAccessGrantQuery(
+                  "me", Set.of(PredefinedRoles.LEADER), Set.of(), churchId));
+      order
+          .verify(authorizeAccessGrantQueryHandler)
+          .handle(
+              new AuthorizeAccessGrantQuery(
+                  "me", Set.of(PredefinedRoles.ADMIN), Set.of("events.write"), churchId));
+    }
 
-    var result =
-        handler.handle(new SetPositionAccessCommand("me", usher.getId(), Set.of(), Set.of()));
+    @Test
+    @DisplayName("sin niveles ni permisos el cargo queda como etiqueta")
+    void noRolesAndNoPermissionsMakeItAPlainLabel() {
+      var usher =
+          position(Category.POSITION, Set.of(PredefinedRoles.COLLABORATOR), Set.of("members.read"));
 
-    assertThat(result).get().extracting(r -> r.position().permissions()).isEqualTo(Set.of());
-    assertThat(usher.hasAccess()).isFalse();
-  }
+      var result =
+          handler.handle(new SetPositionAccessCommand("me", usher.getId(), Set.of(), Set.of()));
 
-  @Test
-  @DisplayName("quien no puede dar los permisos nuevos no cambia nada")
-  void aCallerWhoCannotGrantTheNewPermissionsChangesNothing() {
-    var usher = position(Category.POSITION, Set.of(), Set.of());
-    when(authorizeAccessGrantQueryHandler.handle(any())).thenThrow(new AccessDeniedException("no"));
+      assertThat(result).get().extracting(r -> r.position().permissions()).isEqualTo(Set.of());
+      assertThat(usher.hasAccess()).isFalse();
+    }
 
-    assertThatThrownBy(
-            () ->
-                handler.handle(
-                    new SetPositionAccessCommand(
-                        "me", usher.getId(), Set.of(PredefinedRoles.ADMIN), Set.of())))
-        .isInstanceOf(AccessDeniedException.class);
-    assertThat(usher.hasAccess()).isFalse();
-  }
+    @Test
+    @DisplayName("quien no puede dar los permisos nuevos no cambia nada")
+    void aCallerWhoCannotGrantTheNewPermissionsChangesNothing() {
+      var usher = position(Category.POSITION, Set.of(), Set.of());
+      when(authorizeAccessGrantQueryHandler.handle(any()))
+          .thenThrow(new AccessDeniedException("no"));
 
-  @Test
-  @DisplayName("un cargo sin acceso sigue como etiqueta sin pedir autorización")
-  void aPositionWithoutAccessNeedsNoAuthorizationToStayALabel() {
-    var label = position(Category.POSITION, Set.of(), Set.of());
+      assertThatThrownBy(
+              () ->
+                  handler.handle(
+                      new SetPositionAccessCommand(
+                          "me", usher.getId(), Set.of(PredefinedRoles.ADMIN), Set.of())))
+          .isInstanceOf(AccessDeniedException.class);
+      assertThat(usher.hasAccess()).isFalse();
+    }
 
-    handler.handle(new SetPositionAccessCommand("me", label.getId(), Set.of(), Set.of()));
+    @Test
+    @DisplayName("un cargo sin acceso sigue como etiqueta sin pedir autorización")
+    void aPositionWithoutAccessNeedsNoAuthorizationToStayALabel() {
+      var label = position(Category.POSITION, Set.of(), Set.of());
 
-    verifyNoInteractions(authorizeAccessGrantQueryHandler);
+      handler.handle(new SetPositionAccessCommand("me", label.getId(), Set.of(), Set.of()));
+
+      verifyNoInteractions(authorizeAccessGrantQueryHandler);
+    }
   }
 
   @Test

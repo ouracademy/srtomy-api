@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.accountability.query.get_member_growth.GetMemberGrowthQuery;
 import org.ouracademy.ovejafiel.accountability.query.get_member_growth.GetMemberGrowthQueryHandler;
@@ -67,7 +68,6 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(OrganizationController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
-@Story(value = "Iglesia › Alta de iglesia", issue = 117)
 class OrganizationControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -112,46 +112,214 @@ class OrganizationControllerTests {
         null);
   }
 
-  @Test
-  @DisplayName("el alta de iglesia se hace a nombre del usuario que inició sesión")
-  void createBuildsTheChurchCommandForTheSignedInUser() {
-    var id = PartyId.generate();
-    var command =
-        new CreateChurchCommand(
-            new OrganizationInfo(
-                "Church",
-                "desc",
-                "addr",
-                "123",
-                new SocialLinks(null, "https://facebook.com/x", null, null, null)),
-            new OrganizationInfo("Sede", null, "Av. 1", null, SocialLinks.NONE),
-            List.of(
-                new PositionSeed("Pastor", Set.of(PredefinedRoles.ADMIN), Set.of("events.write"))),
-            new Creator("Ana", "Diaz", "Pastor"),
-            "test-user",
-            null,
-            false);
-    given(createChurchCommandHandler.handle(command))
-        .willReturn(new CreateChurchResult(church(id), church(PartyId.generate())));
+  @Nested
+  @Story(value = "Iglesia › Alta de iglesia", issue = 117)
+  class SignUp {
 
-    assertThat(
-            mvc.post()
-                .uri("/v1/organizations")
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {"name":"Church","description":"desc","address":"addr","phoneNumber":"123",
-                     "socialLinks":{"facebookUrl":"https://facebook.com/x","website":" "},
-                     "location":{"name":"Sede","address":"Av. 1"},
-                     "positions":[{"name":"Pastor","roleIds":["%s"],"permissions":["events.write"]}],
-                     "creator":{"firstName":"Ana","lastName":"Diaz","positionName":"Pastor"}}
-                    """
-                        .formatted(PredefinedRoles.ADMIN.value())))
-        .hasStatus(201)
-        .bodyJson()
-        .extractingPath("$.id")
-        .isEqualTo(id.value().toString());
+    @Test
+    @DisplayName("el alta de iglesia se hace a nombre del usuario que inició sesión")
+    void createBuildsTheChurchCommandForTheSignedInUser() {
+      var id = PartyId.generate();
+      var command =
+          new CreateChurchCommand(
+              new OrganizationInfo(
+                  "Church",
+                  "desc",
+                  "addr",
+                  "123",
+                  new SocialLinks(null, "https://facebook.com/x", null, null, null)),
+              new OrganizationInfo("Sede", null, "Av. 1", null, SocialLinks.NONE),
+              List.of(
+                  new PositionSeed(
+                      "Pastor", Set.of(PredefinedRoles.ADMIN), Set.of("events.write"))),
+              new Creator("Ana", "Diaz", "Pastor"),
+              "test-user",
+              null,
+              false);
+      given(createChurchCommandHandler.handle(command))
+          .willReturn(new CreateChurchResult(church(id), church(PartyId.generate())));
+
+      assertThat(
+              mvc.post()
+                  .uri("/v1/organizations")
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      """
+                      {"name":"Church","description":"desc","address":"addr","phoneNumber":"123",
+                       "socialLinks":{"facebookUrl":"https://facebook.com/x","website":" "},
+                       "location":{"name":"Sede","address":"Av. 1"},
+                       "positions":[{"name":"Pastor","roleIds":["%s"],"permissions":["events.write"]}],
+                       "creator":{"firstName":"Ana","lastName":"Diaz","positionName":"Pastor"}}
+                      """
+                          .formatted(PredefinedRoles.ADMIN.value())))
+          .hasStatus(201)
+          .bodyJson()
+          .extractingPath("$.id")
+          .isEqualTo(id.value().toString());
+    }
+
+    @Test
+    @DisplayName("un alta sin sede se rechaza")
+    void createWithoutALocationIsBadRequest() {
+      assertThat(
+              mvc.post()
+                  .uri("/v1/organizations")
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"name\":\"Church\"}"))
+          .hasStatus(400);
+      verifyNoInteractions(createChurchCommandHandler);
+    }
+
+    @Test
+    @DisplayName("un alta con una red social inválida se rechaza")
+    void createWithAnInvalidSocialLinkIsBadRequest() {
+      assertThat(
+              mvc.post()
+                  .uri("/v1/organizations")
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      """
+                      {"name":"Church","socialLinks":{"tiktokUrl":"tiktok.com/x"},
+                       "location":{"name":"Sede"}}
+                      """))
+          .hasStatus(400);
+    }
+  }
+
+  @Nested
+  @Story(value = "Accesos › Identidad y permisos", issue = 117)
+  class Nodes {
+
+    @Test
+    @DisplayName("leer un nodo sin permiso se rechaza")
+    void readingANodeWithoutPermissionIsForbidden() {
+      var id = PartyId.generate();
+      given(authorizeQueryHandler.handle(new AuthorizeQuery("test-user", id, Permission.ORG_READ)))
+          .willThrow(new AccessDeniedException("no"));
+
+      assertThat(mvc.get().uri("/v1/organizations/" + id.value()).header("Authorization", bearer()))
+          .hasStatus(403);
+      verifyNoInteractions(findOrganizationByIdQueryHandler);
+    }
+
+    @Test
+    @DisplayName("crear un nodo hijo pide permiso de crear hijos en el padre")
+    void creatingAChildNeedsCreateChildOnTheParent() {
+      var parentId = PartyId.generate();
+      given(
+              authorizeQueryHandler.handle(
+                  new AuthorizeQuery("test-user", parentId, Permission.ORG_CREATE_CHILD)))
+          .willThrow(new AccessDeniedException("no"));
+
+      assertThat(
+              mvc.post()
+                  .uri("/v1/organizations/locations/childs")
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      "{\"name\":\"Coro\",\"type\":\"GROUP\",\"parentId\":\""
+                          + parentId.value()
+                          + "\"}"))
+          .hasStatus(403);
+      verifyNoInteractions(createLocationChildCommandHandler);
+    }
+
+    @Test
+    @DisplayName("eliminar un nodo pide su permiso de eliminar")
+    void deletingNeedsOrgDelete() {
+      var id = PartyId.generate();
+      given(
+              authorizeQueryHandler.handle(
+                  new AuthorizeQuery("test-user", id, Permission.ORG_DELETE)))
+          .willThrow(new AccessDeniedException("no"));
+
+      assertThat(
+              mvc.delete().uri("/v1/organizations/" + id.value()).header("Authorization", bearer()))
+          .hasStatus(403);
+      verifyNoInteractions(deleteOrganizationCommandHandler);
+    }
+
+    @Test
+    @DisplayName("una sede sin nodo padre se rechaza")
+    void createLocationWithoutAParentIsBadRequest() {
+      assertThat(
+              mvc.post()
+                  .uri("/v1/organizations/locations")
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"name\":\"Sede\"}"))
+          .hasStatus(400);
+    }
+
+    @Test
+    @DisplayName("un grupo no se puede cambiar a iglesia ni a sede")
+    void updateRejectsAChurchOrLocationType() {
+      assertThat(
+              mvc.put()
+                  .uri("/v1/organizations/locations/childs/" + PartyId.generate().value())
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"name\":\"Church\",\"type\":\"CHURCH\"}"))
+          .hasStatus(400);
+    }
+  }
+
+  @Nested
+  @Story(value = "Personas › Estados y crecimiento", issue = 126)
+  class Growth {
+
+    @Test
+    @DisplayName("el crecimiento pide permiso de leer personas")
+    void growthNeedsMembersRead() {
+      org.mockito.Mockito.doThrow(
+              new org.springframework.security.access.AccessDeniedException("no"))
+          .when(authorizeQueryHandler)
+          .handle(any());
+
+      assertThat(
+              mvc.get()
+                  .uri("/v1/organizations/" + PartyId.generate().value() + "/growth")
+                  .header("Authorization", bearer()))
+          .hasStatus(403);
+      org.mockito.Mockito.verifyNoInteractions(getMemberGrowthQueryHandler);
+    }
+
+    @Test
+    @DisplayName("el crecimiento por rango pide permiso de leer personas")
+    void growthRangeNeedsMembersRead() {
+      doThrow(new org.springframework.security.access.AccessDeniedException("no"))
+          .when(authorizeQueryHandler)
+          .handle(any());
+
+      assertThat(
+              mvc.get()
+                  .uri(
+                      "/v1/organizations/"
+                          + PartyId.generate().value()
+                          + "/growth-range?startDate=2026-10-01&endDate=2026-10-02")
+                  .header("Authorization", bearer()))
+          .hasStatus(403);
+      verifyNoInteractions(getMemberGrowthForRangeQueryHandler);
+    }
+
+    @Test
+    @DisplayName("un rango que empieza después de terminar se rechaza")
+    void growthRangeWithStartAfterEndIsBadRequest() {
+      var id = PartyId.generate();
+
+      assertThat(
+              mvc.get()
+                  .uri(
+                      "/v1/organizations/"
+                          + id.value()
+                          + "/growth-range?startDate=2026-10-05&endDate=2026-10-01")
+                  .header("Authorization", bearer()))
+          .hasStatus(400);
+      verifyNoInteractions(getMemberGrowthForRangeQueryHandler);
+    }
   }
 
   @Test
@@ -212,82 +380,6 @@ class OrganizationControllerTests {
   }
 
   @Test
-  @DisplayName("un alta sin sede se rechaza")
-  void createWithoutALocationIsBadRequest() {
-    assertThat(
-            mvc.post()
-                .uri("/v1/organizations")
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Church\"}"))
-        .hasStatus(400);
-    verifyNoInteractions(createChurchCommandHandler);
-  }
-
-  @Test
-  @DisplayName("un alta con una red social inválida se rechaza")
-  void createWithAnInvalidSocialLinkIsBadRequest() {
-    assertThat(
-            mvc.post()
-                .uri("/v1/organizations")
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {"name":"Church","socialLinks":{"tiktokUrl":"tiktok.com/x"},
-                     "location":{"name":"Sede"}}
-                    """))
-        .hasStatus(400);
-  }
-
-  @Test
-  @DisplayName("leer un nodo sin permiso se rechaza")
-  void readingANodeWithoutPermissionIsForbidden() {
-    var id = PartyId.generate();
-    given(authorizeQueryHandler.handle(new AuthorizeQuery("test-user", id, Permission.ORG_READ)))
-        .willThrow(new AccessDeniedException("no"));
-
-    assertThat(mvc.get().uri("/v1/organizations/" + id.value()).header("Authorization", bearer()))
-        .hasStatus(403);
-    verifyNoInteractions(findOrganizationByIdQueryHandler);
-  }
-
-  @Test
-  @DisplayName("crear un nodo hijo pide permiso de crear hijos en el padre")
-  void creatingAChildNeedsCreateChildOnTheParent() {
-    var parentId = PartyId.generate();
-    given(
-            authorizeQueryHandler.handle(
-                new AuthorizeQuery("test-user", parentId, Permission.ORG_CREATE_CHILD)))
-        .willThrow(new AccessDeniedException("no"));
-
-    assertThat(
-            mvc.post()
-                .uri("/v1/organizations/locations/childs")
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    "{\"name\":\"Coro\",\"type\":\"GROUP\",\"parentId\":\""
-                        + parentId.value()
-                        + "\"}"))
-        .hasStatus(403);
-    verifyNoInteractions(createLocationChildCommandHandler);
-  }
-
-  @Test
-  @DisplayName("eliminar un nodo pide su permiso de eliminar")
-  void deletingNeedsOrgDelete() {
-    var id = PartyId.generate();
-    given(authorizeQueryHandler.handle(new AuthorizeQuery("test-user", id, Permission.ORG_DELETE)))
-        .willThrow(new AccessDeniedException("no"));
-
-    assertThat(
-            mvc.delete().uri("/v1/organizations/" + id.value()).header("Authorization", bearer()))
-        .hasStatus(403);
-    verifyNoInteractions(deleteOrganizationCommandHandler);
-  }
-
-  @Test
   @DisplayName("un nodo que no existe no se encuentra")
   void findByIdOfAnUnknownOrganizationIsNotFound() {
     given(findOrganizationByIdQueryHandler.handle(any())).willReturn(Optional.empty());
@@ -311,18 +403,6 @@ class OrganizationControllerTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Church\"}"))
         .hasStatus(404);
-  }
-
-  @Test
-  @DisplayName("una sede sin nodo padre se rechaza")
-  void createLocationWithoutAParentIsBadRequest() {
-    assertThat(
-            mvc.post()
-                .uri("/v1/organizations/locations")
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Sede\"}"))
-        .hasStatus(400);
   }
 
   @Test
@@ -354,18 +434,6 @@ class OrganizationControllerTests {
   }
 
   @Test
-  @DisplayName("un grupo no se puede cambiar a iglesia ni a sede")
-  void updateRejectsAChurchOrLocationType() {
-    assertThat(
-            mvc.put()
-                .uri("/v1/organizations/locations/childs/" + PartyId.generate().value())
-                .header("Authorization", bearer())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Church\",\"type\":\"CHURCH\"}"))
-        .hasStatus(400);
-  }
-
-  @Test
   @DisplayName("el crecimiento trae los totales de hoy y los meses, con el rango acotado")
   void growthReturnsTheCurrentCountsAndTheMonthsAndClampsTheRange() {
     var id = PartyId.generate();
@@ -394,21 +462,6 @@ class OrganizationControllerTests {
         .handle(new GetMemberGrowthQuery(List.of(id, below), 36));
     org.mockito.Mockito.verify(authorizeQueryHandler)
         .handle(new AuthorizeQuery("test-user", id, Permission.MEMBERS_READ));
-  }
-
-  @Test
-  @DisplayName("el crecimiento pide permiso de leer personas")
-  void growthNeedsMembersRead() {
-    org.mockito.Mockito.doThrow(new org.springframework.security.access.AccessDeniedException("no"))
-        .when(authorizeQueryHandler)
-        .handle(any());
-
-    assertThat(
-            mvc.get()
-                .uri("/v1/organizations/" + PartyId.generate().value() + "/growth")
-                .header("Authorization", bearer()))
-        .hasStatus(403);
-    org.mockito.Mockito.verifyNoInteractions(getMemberGrowthQueryHandler);
   }
 
   @Test
@@ -462,40 +515,6 @@ class OrganizationControllerTests {
                 BucketUnit.DAY));
     verify(authorizeQueryHandler)
         .handle(new AuthorizeQuery("test-user", id, Permission.MEMBERS_READ));
-  }
-
-  @Test
-  @DisplayName("el crecimiento por rango pide permiso de leer personas")
-  void growthRangeNeedsMembersRead() {
-    doThrow(new org.springframework.security.access.AccessDeniedException("no"))
-        .when(authorizeQueryHandler)
-        .handle(any());
-
-    assertThat(
-            mvc.get()
-                .uri(
-                    "/v1/organizations/"
-                        + PartyId.generate().value()
-                        + "/growth-range?startDate=2026-10-01&endDate=2026-10-02")
-                .header("Authorization", bearer()))
-        .hasStatus(403);
-    verifyNoInteractions(getMemberGrowthForRangeQueryHandler);
-  }
-
-  @Test
-  @DisplayName("un rango que empieza después de terminar se rechaza")
-  void growthRangeWithStartAfterEndIsBadRequest() {
-    var id = PartyId.generate();
-
-    assertThat(
-            mvc.get()
-                .uri(
-                    "/v1/organizations/"
-                        + id.value()
-                        + "/growth-range?startDate=2026-10-05&endDate=2026-10-01")
-                .header("Authorization", bearer()))
-        .hasStatus(400);
-    verifyNoInteractions(getMemberGrowthForRangeQueryHandler);
   }
 
   @Test

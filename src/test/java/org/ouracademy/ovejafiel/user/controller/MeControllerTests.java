@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import java.util.EnumSet;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.iam.query.find_accessible_organizations.AccessibleOrganizationResult;
@@ -36,7 +37,6 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(MeController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
 @Import({TestSecurityConfig.class, SecurityConfig.class})
-@Story(value = "Accesos › Identidad y permisos", issue = 117)
 class MeControllerTests {
 
   @Autowired MockMvcTester mvc;
@@ -50,48 +50,54 @@ class MeControllerTests {
     return "Bearer " + TestSecurityConfig.validToken(jwtEncoder);
   }
 
-  @Test
-  @DisplayName("la primera vez se registra el usuario con los datos de su token")
-  void meRegistersTheUserFromTheToken() {
-    var id = UserId.generate();
-    given(
-            syncCurrentUserCommandHandler.handle(
-                new SyncCurrentUserCommand("test-user", null, false)))
-        .willReturn(new SyncCurrentUserResult(new UserResult(id, "test-user", null, false), true));
+  @Nested
+  @Story(value = "Accesos › Identidad y permisos", issue = 117)
+  class AcceptanceCriteria {
 
-    assertThat(mvc.get().uri("/v1/me").header("Authorization", bearer()))
-        .hasStatusOk()
-        .bodyJson()
-        .extractingPath("$.id")
-        .isEqualTo(id.value().toString());
-  }
+    @Test
+    @DisplayName("la primera vez se registra el usuario con los datos de su token")
+    void meRegistersTheUserFromTheToken() {
+      var id = UserId.generate();
+      given(
+              syncCurrentUserCommandHandler.handle(
+                  new SyncCurrentUserCommand("test-user", null, false)))
+          .willReturn(
+              new SyncCurrentUserResult(new UserResult(id, "test-user", null, false), true));
 
-  @Test
-  @DisplayName("los nodos del usuario llegan con su padre y sus niveles")
-  void organizationsListsTheNodesWithTheirParentAndRoles() {
-    var church = PartyId.generate();
-    var location = PartyId.generate();
-    given(
-            findAccessibleOrganizationsQueryHandler.handle(
-                new FindAccessibleOrganizationsQuery("test-user")))
-        .willReturn(
-            List.of(
-                new AccessibleOrganizationResult(
-                    church,
-                    "Iglesia",
-                    Organization.Type.CHURCH,
-                    null,
-                    true,
-                    List.of("Propietario")),
-                new AccessibleOrganizationResult(
-                    location, "Sede", Organization.Type.LOCATION, church, true, List.of())));
+      assertThat(mvc.get().uri("/v1/me").header("Authorization", bearer()))
+          .hasStatusOk()
+          .bodyJson()
+          .extractingPath("$.id")
+          .isEqualTo(id.value().toString());
+    }
 
-    var body =
-        assertThat(mvc.get().uri("/v1/me/organizations").header("Authorization", bearer()))
-            .hasStatusOk()
-            .bodyJson();
-    body.extractingPath("$[0].roles[0]").isEqualTo("Propietario");
-    body.extractingPath("$[1].parentId").isEqualTo(church.value().toString());
+    @Test
+    @DisplayName("los nodos del usuario llegan con su padre y sus niveles")
+    void organizationsListsTheNodesWithTheirParentAndRoles() {
+      var church = PartyId.generate();
+      var location = PartyId.generate();
+      given(
+              findAccessibleOrganizationsQueryHandler.handle(
+                  new FindAccessibleOrganizationsQuery("test-user")))
+          .willReturn(
+              List.of(
+                  new AccessibleOrganizationResult(
+                      church,
+                      "Iglesia",
+                      Organization.Type.CHURCH,
+                      null,
+                      true,
+                      List.of("Propietario")),
+                  new AccessibleOrganizationResult(
+                      location, "Sede", Organization.Type.LOCATION, church, true, List.of())));
+
+      var body =
+          assertThat(mvc.get().uri("/v1/me/organizations").header("Authorization", bearer()))
+              .hasStatusOk()
+              .bodyJson();
+      body.extractingPath("$[0].roles[0]").isEqualTo("Propietario");
+      body.extractingPath("$[1].parentId").isEqualTo(church.value().toString());
+    }
   }
 
   @Test

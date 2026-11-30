@@ -16,6 +16,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.directory.query.ChurchAccess;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader;
@@ -29,7 +30,6 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.Story;
 import org.springframework.security.access.AccessDeniedException;
 
-@Story(value = "Iglesia › Visibilidad", issue = 114)
 class GetDirectoryEntryQueryHandlerImplTests {
 
   ChurchAccess churchAccess = mock(ChurchAccess.class);
@@ -61,58 +61,73 @@ class GetDirectoryEntryQueryHandlerImplTests {
     return handler.handle(new GetDirectoryEntryQuery("me", groupId));
   }
 
-  @Test
-  @DisplayName("la información básica y los nodos hijos siempre se ven")
-  void theBasicInformationAndTheChildrenAreAlwaysThere() {
-    var result = entry(MemberVisibility.LEADERS);
+  @Nested
+  @Story(value = "Iglesia › Visibilidad", issue = 114)
+  class AcceptanceCriteria {
 
-    assertThat(result.node().name()).isEqualTo("Jóvenes");
-    assertThat(result.node().schedule()).isEqualTo("Sábados");
-    assertThat(result.node().team()).containsExactly("Ana Ruiz");
-    assertThat(result.children()).extracting(c -> c.name()).containsExactly("Sub");
-    verify(churchAccess).requireMember("me", church);
-  }
+    @Test
+    @DisplayName("la información básica y los nodos hijos siempre se ven")
+    void theBasicInformationAndTheChildrenAreAlwaysThere() {
+      var result = entry(MemberVisibility.LEADERS);
 
-  @Test
-  @DisplayName(
-      "un nodo público o de toda la iglesia muestra sus personas a cualquiera de la iglesia")
-  void publicAndChurchNodesShowTheirPeopleToAnyoneInTheChurch() {
-    for (var visibility : List.of(MemberVisibility.PUBLIC, MemberVisibility.CHURCH)) {
-      var result = entry(visibility);
+      assertThat(result.node().name()).isEqualTo("Jóvenes");
+      assertThat(result.node().schedule()).isEqualTo("Sábados");
+      assertThat(result.node().team()).containsExactly("Ana Ruiz");
+      assertThat(result.children()).extracting(c -> c.name()).containsExactly("Sub");
+      verify(churchAccess).requireMember("me", church);
+    }
 
+    @Test
+    @DisplayName(
+        "un nodo público o de toda la iglesia muestra sus personas a cualquiera de la iglesia")
+    void publicAndChurchNodesShowTheirPeopleToAnyoneInTheChurch() {
+      for (var visibility : List.of(MemberVisibility.PUBLIC, MemberVisibility.CHURCH)) {
+        var result = entry(visibility);
+
+        assertThat(result.membersVisible()).isTrue();
+        assertThat(result.members()).containsExactly("Beto Paz");
+      }
+    }
+
+    @Test
+    @DisplayName("solo miembros las muestra a sus miembros y a quien puede leer personas")
+    void membersOnlyShowsThemToTheMembersAndToWhoCanReadPeople() {
+      when(churchAccess.can("me", groupId, Permission.MEMBERS_READ)).thenReturn(false);
+      when(churchAccess.isMemberOf("me", church, groupId)).thenReturn(false);
+      assertThat(entry(MemberVisibility.MEMBERS).membersVisible()).isFalse();
+      assertThat(entry(MemberVisibility.MEMBERS).members()).isEmpty();
+
+      when(churchAccess.isMemberOf("me", church, groupId)).thenReturn(true);
+      assertThat(entry(MemberVisibility.MEMBERS).membersVisible()).isTrue();
+
+      when(churchAccess.isMemberOf("me", church, groupId)).thenReturn(false);
+      when(churchAccess.can("me", groupId, Permission.MEMBERS_READ)).thenReturn(true);
+      assertThat(entry(MemberVisibility.MEMBERS).membersVisible()).isTrue();
+    }
+
+    @Test
+    @DisplayName(
+        "solo líderes las muestra solo a quien puede leer personas, aunque otros sean miembros")
+    void leadersOnlyShowsThemToWhoCanReadPeopleEvenIfTheyAreMembers() {
+      when(churchAccess.isMemberOf("me", church, groupId)).thenReturn(true);
+      when(churchAccess.can("me", groupId, Permission.MEMBERS_READ)).thenReturn(false);
+      assertThat(entry(MemberVisibility.LEADERS).membersVisible()).isFalse();
+
+      when(churchAccess.can("me", groupId, Permission.MEMBERS_READ)).thenReturn(true);
+      var result = entry(MemberVisibility.LEADERS);
       assertThat(result.membersVisible()).isTrue();
       assertThat(result.members()).containsExactly("Beto Paz");
     }
-  }
 
-  @Test
-  @DisplayName("solo miembros las muestra a sus miembros y a quien puede leer personas")
-  void membersOnlyShowsThemToTheMembersAndToWhoCanReadPeople() {
-    when(churchAccess.can("me", groupId, Permission.MEMBERS_READ)).thenReturn(false);
-    when(churchAccess.isMemberOf("me", church, groupId)).thenReturn(false);
-    assertThat(entry(MemberVisibility.MEMBERS).membersVisible()).isFalse();
-    assertThat(entry(MemberVisibility.MEMBERS).members()).isEmpty();
+    @Test
+    @DisplayName("alguien de fuera de la iglesia recibe un rechazo")
+    void someoneOutsideTheChurchIsDenied() {
+      doThrow(new AccessDeniedException("no")).when(churchAccess).requireMember("me", church);
 
-    when(churchAccess.isMemberOf("me", church, groupId)).thenReturn(true);
-    assertThat(entry(MemberVisibility.MEMBERS).membersVisible()).isTrue();
-
-    when(churchAccess.isMemberOf("me", church, groupId)).thenReturn(false);
-    when(churchAccess.can("me", groupId, Permission.MEMBERS_READ)).thenReturn(true);
-    assertThat(entry(MemberVisibility.MEMBERS).membersVisible()).isTrue();
-  }
-
-  @Test
-  @DisplayName(
-      "solo líderes las muestra solo a quien puede leer personas, aunque otros sean miembros")
-  void leadersOnlyShowsThemToWhoCanReadPeopleEvenIfTheyAreMembers() {
-    when(churchAccess.isMemberOf("me", church, groupId)).thenReturn(true);
-    when(churchAccess.can("me", groupId, Permission.MEMBERS_READ)).thenReturn(false);
-    assertThat(entry(MemberVisibility.LEADERS).membersVisible()).isFalse();
-
-    when(churchAccess.can("me", groupId, Permission.MEMBERS_READ)).thenReturn(true);
-    var result = entry(MemberVisibility.LEADERS);
-    assertThat(result.membersVisible()).isTrue();
-    assertThat(result.members()).containsExactly("Beto Paz");
+      assertThatThrownBy(() -> entry(MemberVisibility.PUBLIC))
+          .isInstanceOf(AccessDeniedException.class);
+      verify(reader, never()).nodes(any());
+    }
   }
 
   @Test
@@ -121,16 +136,6 @@ class GetDirectoryEntryQueryHandlerImplTests {
     entry(MemberVisibility.LEADERS);
 
     verify(reader, never()).membersOf(any(), any());
-  }
-
-  @Test
-  @DisplayName("alguien de fuera de la iglesia recibe un rechazo")
-  void someoneOutsideTheChurchIsDenied() {
-    doThrow(new AccessDeniedException("no")).when(churchAccess).requireMember("me", church);
-
-    assertThatThrownBy(() -> entry(MemberVisibility.PUBLIC))
-        .isInstanceOf(AccessDeniedException.class);
-    verify(reader, never()).nodes(any());
   }
 
   @Test

@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.iam.command.GrantRules;
 import org.ouracademy.ovejafiel.iam.domain.IamRole;
@@ -34,7 +35,6 @@ import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 import org.springframework.security.access.AccessDeniedException;
 
-@Story(value = "Accesos › Cargos y permisos", issue = 118)
 class AuthorizeAccessGrantQueryHandlerImplTests {
 
   AuthorizeQueryHandler authorizeQueryHandler = mock(AuthorizeQueryHandler.class);
@@ -75,64 +75,119 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
     return new AuthorizeAccessGrantQuery("me", roles, permissions, node);
   }
 
-  @Test
-  @DisplayName("pasa si quien da el acceso gestiona accesos y tiene todo lo que da")
-  void passesWhenTheCallerManagesAccessAndHoldsEverythingEffective() {
-    predefined(PredefinedRoles.LEADER);
+  @Nested
+  @Story(value = "Accesos › Cargos y permisos", issue = 118)
+  class AcceptanceCriteria {
 
-    var result = handler.handle(query(Set.of(PredefinedRoles.LEADER), Set.of("events.write")));
+    @Test
+    @DisplayName("pasa si quien da el acceso gestiona accesos y tiene todo lo que da")
+    void passesWhenTheCallerManagesAccessAndHoldsEverythingEffective() {
+      predefined(PredefinedRoles.LEADER);
 
-    assertThat(result.permissions()).containsExactly("events.write", "org.read");
-    verify(authorizeQueryHandler).handle(new AuthorizeQuery("me", node, Permission.IAM_MANAGE));
-    verify(grantRules).requireHoldsAll("me", List.of("events.write", "org.read"), node);
+      var result = handler.handle(query(Set.of(PredefinedRoles.LEADER), Set.of("events.write")));
+
+      assertThat(result.permissions()).containsExactly("events.write", "org.read");
+      verify(authorizeQueryHandler).handle(new AuthorizeQuery("me", node, Permission.IAM_MANAGE));
+      verify(grantRules).requireHoldsAll("me", List.of("events.write", "org.read"), node);
+    }
+
+    @Test
+    @DisplayName("bastan los permisos sueltos que se tengan")
+    void loosePermissionsAloneAreEnough() {
+      handler.handle(query(Set.of(), Set.of("events.write")));
+
+      verify(grantRules).requireHoldsAll("me", List.of("events.write", "org.read"), node);
+    }
+
+    @Test
+    @DisplayName("sin permiso de gestionar accesos se rechaza sin revisar más")
+    void withoutIamManageNothingElseIsChecked() {
+      doThrow(new AccessDeniedException("no")).when(authorizeQueryHandler).handle(any());
+
+      assertThatThrownBy(() -> handler.handle(query(Set.of(PredefinedRoles.LEADER), Set.of())))
+          .isInstanceOf(AccessDeniedException.class);
+      verifyNoInteractions(iamRoleRepository, grantRules);
+    }
+
+    @Test
+    @DisplayName("un permiso que no existe se rechaza")
+    void anUnknownPermissionIsRejected() {
+      assertThatThrownBy(() -> handler.handle(query(Set.of(), Set.of("org.fly"))))
+          .isInstanceOf(DomainValidationException.class);
+      verifyNoInteractions(grantRules);
+    }
+
+    @Test
+    @DisplayName("ningún cargo da Propietario")
+    void ownerIsNeverGivenByAPosition() {
+      predefined(PredefinedRoles.OWNER);
+
+      assertThatThrownBy(() -> handler.handle(query(Set.of(PredefinedRoles.OWNER), Set.of())))
+          .isInstanceOf(DomainValidationException.class);
+      verifyNoInteractions(grantRules);
+    }
+
+    @Test
+    @DisplayName("un nivel propio de otra iglesia se rechaza")
+    void aCustomRoleOfAnotherChurchIsRejected() {
+      var foreign = mock(IamRole.class);
+      var foreignChurch = mock(Organization.class);
+      var id = IamRoleId.generate();
+      when(foreign.getId()).thenReturn(id);
+      when(foreign.isPredefined()).thenReturn(false);
+      when(foreign.getChurch()).thenReturn(foreignChurch);
+      when(foreignChurch.getId()).thenReturn(PartyId.generate());
+      when(iamRoleRepository.findById(id)).thenReturn(Optional.of(foreign));
+
+      assertThatThrownBy(() -> handler.handle(query(Set.of(id), Set.of())))
+          .isInstanceOf(DomainValidationException.class);
+      verifyNoInteractions(grantRules);
+    }
+
+    @Test
+    @DisplayName("un nivel propio de la misma iglesia se acepta")
+    void aCustomRoleOfTheSameChurchPasses() {
+      var own = mock(IamRole.class);
+      var ownChurch = mock(Organization.class);
+      var id = IamRoleId.generate();
+      when(own.getId()).thenReturn(id);
+      when(own.isPredefined()).thenReturn(false);
+      when(own.getChurch()).thenReturn(ownChurch);
+      when(ownChurch.getId()).thenReturn(church);
+      when(iamRoleRepository.findById(id)).thenReturn(Optional.of(own));
+
+      handler.handle(query(Set.of(id), Set.of()));
+
+      verify(grantRules).requireHoldsAll("me", List.of("events.write", "org.read"), node);
+    }
+
+    @Test
+    @DisplayName("quien no tiene alguno de los permisos que da recibe un rechazo")
+    void aCallerWhoLacksSomeEffectivePermissionIsDenied() {
+      doThrow(new AccessDeniedException("no"))
+          .when(grantRules)
+          .requireHoldsAll(any(), any(), any());
+
+      assertThatThrownBy(() -> handler.handle(query(Set.of(), Set.of("events.write"))))
+          .isInstanceOf(AccessDeniedException.class);
+    }
   }
 
-  @Test
-  @DisplayName("una invitación pide el permiso de invitar, y quien invita tiene todo lo que da")
-  void anInvitationOnlyNeedsTheInvitationPermissionButStillHoldsEverything() {
-    handler.handle(
-        new AuthorizeAccessGrantQuery(
-            "me", Set.of(), Set.of("events.write"), node, Permission.INVITATIONS_SEND));
+  @Nested
+  @Story(value = "Accesos › Invitaciones", issue = 120)
+  class Invitations {
 
-    verify(authorizeQueryHandler)
-        .handle(new AuthorizeQuery("me", node, Permission.INVITATIONS_SEND));
-    verify(grantRules).requireHoldsAll("me", List.of("events.write", "org.read"), node);
-  }
+    @Test
+    @DisplayName("una invitación pide el permiso de invitar, y quien invita tiene todo lo que da")
+    void anInvitationOnlyNeedsTheInvitationPermissionButStillHoldsEverything() {
+      handler.handle(
+          new AuthorizeAccessGrantQuery(
+              "me", Set.of(), Set.of("events.write"), node, Permission.INVITATIONS_SEND));
 
-  @Test
-  @DisplayName("bastan los permisos sueltos que se tengan")
-  void loosePermissionsAloneAreEnough() {
-    handler.handle(query(Set.of(), Set.of("events.write")));
-
-    verify(grantRules).requireHoldsAll("me", List.of("events.write", "org.read"), node);
-  }
-
-  @Test
-  @DisplayName("sin permiso de gestionar accesos se rechaza sin revisar más")
-  void withoutIamManageNothingElseIsChecked() {
-    doThrow(new AccessDeniedException("no")).when(authorizeQueryHandler).handle(any());
-
-    assertThatThrownBy(() -> handler.handle(query(Set.of(PredefinedRoles.LEADER), Set.of())))
-        .isInstanceOf(AccessDeniedException.class);
-    verifyNoInteractions(iamRoleRepository, grantRules);
-  }
-
-  @Test
-  @DisplayName("un permiso que no existe se rechaza")
-  void anUnknownPermissionIsRejected() {
-    assertThatThrownBy(() -> handler.handle(query(Set.of(), Set.of("org.fly"))))
-        .isInstanceOf(DomainValidationException.class);
-    verifyNoInteractions(grantRules);
-  }
-
-  @Test
-  @DisplayName("ningún cargo da Propietario")
-  void ownerIsNeverGivenByAPosition() {
-    predefined(PredefinedRoles.OWNER);
-
-    assertThatThrownBy(() -> handler.handle(query(Set.of(PredefinedRoles.OWNER), Set.of())))
-        .isInstanceOf(DomainValidationException.class);
-    verifyNoInteractions(grantRules);
+      verify(authorizeQueryHandler)
+          .handle(new AuthorizeQuery("me", node, Permission.INVITATIONS_SEND));
+      verify(grantRules).requireHoldsAll("me", List.of("events.write", "org.read"), node);
+    }
   }
 
   @Test
@@ -143,48 +198,5 @@ class AuthorizeAccessGrantQueryHandlerImplTests {
 
     assertThatThrownBy(() -> handler.handle(query(Set.of(id), Set.of())))
         .isInstanceOf(NoSuchElementException.class);
-  }
-
-  @Test
-  @DisplayName("un nivel propio de otra iglesia se rechaza")
-  void aCustomRoleOfAnotherChurchIsRejected() {
-    var foreign = mock(IamRole.class);
-    var foreignChurch = mock(Organization.class);
-    var id = IamRoleId.generate();
-    when(foreign.getId()).thenReturn(id);
-    when(foreign.isPredefined()).thenReturn(false);
-    when(foreign.getChurch()).thenReturn(foreignChurch);
-    when(foreignChurch.getId()).thenReturn(PartyId.generate());
-    when(iamRoleRepository.findById(id)).thenReturn(Optional.of(foreign));
-
-    assertThatThrownBy(() -> handler.handle(query(Set.of(id), Set.of())))
-        .isInstanceOf(DomainValidationException.class);
-    verifyNoInteractions(grantRules);
-  }
-
-  @Test
-  @DisplayName("un nivel propio de la misma iglesia se acepta")
-  void aCustomRoleOfTheSameChurchPasses() {
-    var own = mock(IamRole.class);
-    var ownChurch = mock(Organization.class);
-    var id = IamRoleId.generate();
-    when(own.getId()).thenReturn(id);
-    when(own.isPredefined()).thenReturn(false);
-    when(own.getChurch()).thenReturn(ownChurch);
-    when(ownChurch.getId()).thenReturn(church);
-    when(iamRoleRepository.findById(id)).thenReturn(Optional.of(own));
-
-    handler.handle(query(Set.of(id), Set.of()));
-
-    verify(grantRules).requireHoldsAll("me", List.of("events.write", "org.read"), node);
-  }
-
-  @Test
-  @DisplayName("quien no tiene alguno de los permisos que da recibe un rechazo")
-  void aCallerWhoLacksSomeEffectivePermissionIsDenied() {
-    doThrow(new AccessDeniedException("no")).when(grantRules).requireHoldsAll(any(), any(), any());
-
-    assertThatThrownBy(() -> handler.handle(query(Set.of(), Set.of("events.write"))))
-        .isInstanceOf(AccessDeniedException.class);
   }
 }

@@ -6,6 +6,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.accountability.domain.MemberStateEvent;
@@ -13,7 +14,6 @@ import org.ouracademy.ovejafiel.accountability.repository.MemberStateEventReposi
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.Story;
 
-@Story(value = "Personas › Estados y crecimiento", issue = 126)
 class MemberStateEventsTests {
 
   MemberStateEventRepository repository = mock(MemberStateEventRepository.class);
@@ -39,14 +39,19 @@ class MemberStateEventsTests {
     assertThat(event.getOrganizationId()).isEqualTo(node);
   }
 
-  @Test
-  @DisplayName("un cambio guarda el estado anterior y el nuevo")
-  void aChangeKeepsBothStates() {
-    events.changed(person, node, "VISITOR", "MEMBER");
+  @Nested
+  @Story(value = "Personas › Estados y crecimiento", issue = 126)
+  class AcceptanceCriteria {
 
-    var event = saved();
-    assertThat(event.getFromState()).isEqualTo("VISITOR");
-    assertThat(event.getToState()).isEqualTo("MEMBER");
+    @Test
+    @DisplayName("un cambio guarda el estado anterior y el nuevo")
+    void aChangeKeepsBothStates() {
+      events.changed(person, node, "VISITOR", "MEMBER");
+
+      var event = saved();
+      assertThat(event.getFromState()).isEqualTo("VISITOR");
+      assertThat(event.getToState()).isEqualTo("MEMBER");
+    }
   }
 
   @Test

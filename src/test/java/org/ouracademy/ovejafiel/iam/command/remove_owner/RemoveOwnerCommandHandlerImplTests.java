@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -31,7 +32,6 @@ import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
 @ExtendWith(MockitoExtension.class)
-@Story(value = "Accesos › Cargos y permisos", issue = 118)
 class RemoveOwnerCommandHandlerImplTests {
 
   @Mock RoleBindingRepository roleBindingRepository;
@@ -70,42 +70,47 @@ class RemoveOwnerCommandHandlerImplTests {
     verify(roleBindingRepository, never()).delete(any());
   }
 
-  @Test
-  @DisplayName("un Propietario de otra iglesia no se encuentra")
-  void anOwnerBindingOfAnotherChurchIsNotFound() {
-    bindingOf(PredefinedRoles.OWNER, PartyId.generate());
-    churchIs(node);
+  @Nested
+  @Story(value = "Accesos › Cargos y permisos", issue = 118)
+  class AcceptanceCriteria {
 
-    assertThatThrownBy(() -> handler.handle(new RemoveOwnerCommand("me", bindingId, node)))
-        .isInstanceOf(NoSuchElementException.class);
-    verify(roleBindingRepository, never()).delete(any());
-  }
+    @Test
+    @DisplayName("un Propietario de otra iglesia no se encuentra")
+    void anOwnerBindingOfAnotherChurchIsNotFound() {
+      bindingOf(PredefinedRoles.OWNER, PartyId.generate());
+      churchIs(node);
 
-  @Test
-  @DisplayName("el último Propietario no se quita")
-  void theLastOwnerBindingIsKept() {
-    var church = node;
-    bindingOf(PredefinedRoles.OWNER, node);
-    churchIs(node);
-    when(roleBindingRepository.countByRoleInChurch(PredefinedRoles.OWNER.value(), church.value()))
-        .thenReturn(1L);
+      assertThatThrownBy(() -> handler.handle(new RemoveOwnerCommand("me", bindingId, node)))
+          .isInstanceOf(NoSuchElementException.class);
+      verify(roleBindingRepository, never()).delete(any());
+    }
 
-    assertThatThrownBy(() -> handler.handle(new RemoveOwnerCommand("me", bindingId, node)))
-        .isInstanceOf(DomainValidationException.class);
-    verify(roleBindingRepository, never()).delete(any());
-  }
+    @Test
+    @DisplayName("el último Propietario no se quita")
+    void theLastOwnerBindingIsKept() {
+      var church = node;
+      bindingOf(PredefinedRoles.OWNER, node);
+      churchIs(node);
+      when(roleBindingRepository.countByRoleInChurch(PredefinedRoles.OWNER.value(), church.value()))
+          .thenReturn(1L);
 
-  @Test
-  @DisplayName("un Propietario se quita si queda otro")
-  void anOwnerBindingIsDeletedWhenAnotherOneRemains() {
-    var church = node;
-    bindingOf(PredefinedRoles.OWNER, node);
-    churchIs(node);
-    when(roleBindingRepository.countByRoleInChurch(PredefinedRoles.OWNER.value(), church.value()))
-        .thenReturn(2L);
+      assertThatThrownBy(() -> handler.handle(new RemoveOwnerCommand("me", bindingId, node)))
+          .isInstanceOf(DomainValidationException.class);
+      verify(roleBindingRepository, never()).delete(any());
+    }
 
-    handler.handle(new RemoveOwnerCommand("me", bindingId, node));
+    @Test
+    @DisplayName("un Propietario se quita si queda otro")
+    void anOwnerBindingIsDeletedWhenAnotherOneRemains() {
+      var church = node;
+      bindingOf(PredefinedRoles.OWNER, node);
+      churchIs(node);
+      when(roleBindingRepository.countByRoleInChurch(PredefinedRoles.OWNER.value(), church.value()))
+          .thenReturn(2L);
 
-    verify(roleBindingRepository).delete(binding);
+      handler.handle(new RemoveOwnerCommand("me", bindingId, node));
+
+      verify(roleBindingRepository).delete(binding);
+    }
   }
 }
