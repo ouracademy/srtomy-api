@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.accountability.command.create_position.CreatePositionCommand;
 import org.ouracademy.ovejafiel.accountability.command.create_position.CreatePositionCommandHandler;
@@ -38,6 +40,7 @@ import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.F
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -72,35 +75,41 @@ class PositionControllerTests {
     return "Bearer " + TestSecurityConfig.validToken(jwtEncoder);
   }
 
-  @Test
-  void anyNodeListsThePositionsOfItsChurch() {
-    var location = PartyId.generate();
-    var church = PartyId.generate();
-    given(findChurchOfOrganizationQueryHandler.handle(any()))
-        .willReturn(Optional.of(new FindChurchOfOrganizationResult(church)));
-    given(getPositionsOfChurchQueryHandler.handle(new GetPositionsOfChurchQuery(church)))
-        .willReturn(
-            List.of(
-                new PositionSummaryResult(
-                    new PositionResult(
-                        AccountabilityTypeId.generate(), "Pastor", church, Set.of(), Set.of()),
-                    List.of("org.read", "members.read"),
-                    List.of(
-                        new PositionHolderResult(
-                            PartyId.generate(), "Ana Díaz", "Sede Central", "ana@x.org"),
-                        new PositionHolderResult(
-                            PartyId.generate(), "Luis Rojas", "Sede Norte", null)))));
+  @Nested
+  @Story(value = "Accesos › Niveles de los cargos", issue = 119)
+  class AcceptanceCriteria {
 
-    assertThat(
-            mvc.get()
-                .uri("/v1/organizations/" + location.value() + "/positions")
-                .header("Authorization", bearer()))
-        .hasStatusOk()
-        .bodyJson()
-        .extractingPath("$[0].holders.length()")
-        .isEqualTo(2);
-    verify(authorizeQueryHandler)
-        .handle(new AuthorizeQuery("test-user", location, Permission.ORG_READ));
+    @Test
+    @DisplayName("los cargos de la iglesia se listan con quiénes los tienen")
+    void anyNodeListsThePositionsOfItsChurch() {
+      var location = PartyId.generate();
+      var church = PartyId.generate();
+      given(findChurchOfOrganizationQueryHandler.handle(any()))
+          .willReturn(Optional.of(new FindChurchOfOrganizationResult(church)));
+      given(getPositionsOfChurchQueryHandler.handle(new GetPositionsOfChurchQuery(church)))
+          .willReturn(
+              List.of(
+                  new PositionSummaryResult(
+                      new PositionResult(
+                          AccountabilityTypeId.generate(), "Pastor", church, Set.of(), Set.of()),
+                      List.of("org.read", "members.read"),
+                      List.of(
+                          new PositionHolderResult(
+                              PartyId.generate(), "Ana Díaz", "Sede Central", "ana@x.org"),
+                          new PositionHolderResult(
+                              PartyId.generate(), "Luis Rojas", "Sede Norte", null)))));
+
+      assertThat(
+              mvc.get()
+                  .uri("/v1/organizations/" + location.value() + "/positions")
+                  .header("Authorization", bearer()))
+          .hasStatusOk()
+          .bodyJson()
+          .extractingPath("$[0].holders.length()")
+          .isEqualTo(2);
+      verify(authorizeQueryHandler)
+          .handle(new AuthorizeQuery("test-user", location, Permission.ORG_READ));
+    }
   }
 
   @Test
