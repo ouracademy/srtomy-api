@@ -27,7 +27,7 @@ class RemoveEventRegistrationCommandHandlerImpl implements RemoveEventRegistrati
               if (eventRegistrationRepository.existsByEventIdAndStatusNot(
                   command.eventId(), RegistrationStatus.CANCELLED)) {
                 throw new DomainValidationException(
-                    "Hay inscritos o personas en espera: cierre la inscripción en lugar de quitarla");
+                    "Hay inscritos: cierre la inscripción en lugar de quitarla");
               }
               // What is left are the cancelled sign-ups, kept only as history.
               eventRegistrationRepository.deleteByEventId(command.eventId());

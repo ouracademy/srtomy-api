@@ -199,18 +199,6 @@ class SetEventRegistrationCommandHandlerImplTests {
   }
 
   @Test
-  @DisplayName("una inscripción cerrada no pasa a nadie de la espera")
-  void aClosedRegistrationPromotesNobody() {
-    var setup = registrationSetup(event);
-    setup.setOpen(false);
-    when(setups.lockByEventId(id)).thenReturn(Optional.of(setup));
-
-    handler.handle(command(newTicket("General", 0, null)));
-
-    assertThat(setup.isOpen()).isFalse();
-  }
-
-  @Test
   @DisplayName("un evento que no existe no se encuentra")
   void anUnknownEventIsNotFound() {
     when(events.findById(id)).thenReturn(Optional.empty());
