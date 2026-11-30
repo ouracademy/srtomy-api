@@ -10,3 +10,4 @@ Formato: `NNNN-titulo-corto.md` con Estado, Contexto, Decisión, Motivo y Consec
 | 0002 | [No mover todo un mega evento con sus sub-eventos](0002-no-move-whole-mega-event.md) |
 | 0003 | [No repetir mega eventos](0003-no-repeating-mega-events.md)                    |
 | 0004 | [Dejamos spec-kit y addy por el stack de Matt Pocock](0004-matt-pocock-skills.md) |
+| 0005 | [Pedir otro enlace de WhatsApp no invalida el anterior](0005-whatsapp-setup-link-not-invalidated.md) |
