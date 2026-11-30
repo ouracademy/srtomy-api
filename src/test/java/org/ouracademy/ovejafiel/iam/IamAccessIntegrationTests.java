@@ -27,6 +27,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
@@ -45,6 +46,7 @@ class IamAccessIntegrationTests {
   @Autowired JwtEncoder jwtEncoder;
   @Autowired SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
   @Autowired LinkUserToPersonCommandHandler linkUserToPersonCommandHandler;
+  @Autowired JdbcTemplate jdbc;
 
   RestTestClient client;
   String alice;
@@ -76,6 +78,54 @@ class IamAccessIntegrationTests {
       // The position was given on the group, so its location stays out of reach.
       assertThat(status(bob, HttpMethod.GET, "/organizations/" + church.location, null))
           .isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("un cargo en una sede no da nada en otra sede de la misma iglesia")
+    void aPositionOnALocationGivesNothingOnAnotherLocation() {
+      var church = createChurch(alice);
+      var otherLocation =
+          read(body(
+                  alice,
+                  HttpMethod.POST,
+                  "/organizations/locations",
+                  "{\"name\":\"Otra sede\",\"parentId\":\"%s\"}".formatted(church.id)))
+              .get("id")
+              .asText();
+      holdPosition(bob, church, church.location, PredefinedRoles.ADMIN.value());
+
+      assertThat(permissions(bob, church.location)).contains("members.write");
+      assertThat(permissions(bob, otherLocation)).isEmpty();
+      assertThat(status(bob, HttpMethod.GET, "/organizations/" + otherLocation, null))
+          .isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName(
+        "un alta con un cargo de nivel Propietario o inexistente se rechaza y no crea nada")
+    void aSignUpWithAnOwnerOrUnknownLevelIsRefusedAndCreatesNothing() {
+      for (var level : List.of(PredefinedRoles.OWNER.value(), UUID.randomUUID())) {
+        var name = "Iglesia " + UUID.randomUUID();
+        var status =
+            status(
+                carol,
+                HttpMethod.POST,
+                "/organizations",
+                """
+                {"name":"%s","location":{"name":"Sede"},
+                 "positions":[{"name":"Pastor","roleIds":["%s"]}],
+                 "creator":{"firstName":"Carla","lastName":"Diaz","positionName":"Pastor"}}
+                """
+                    .formatted(name, level));
+
+        assertThat(status).isBetween(400, 499);
+        // The church was saved before its positions: the whole sign-up rolled back.
+        assertThat(
+                jdbc.queryForObject(
+                    "select count(*) from party where name = ?", Integer.class, name))
+            .isZero();
+        assertThat(json(carol, "/me/organizations")).isEmpty();
+      }
     }
 
     @Test
