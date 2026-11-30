@@ -3,7 +3,10 @@ package org.ouracademy.ovejafiel.organization.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
 class OrganizationTests {
@@ -52,16 +55,22 @@ class OrganizationTests {
         .isInstanceOf(DomainValidationException.class);
   }
 
-  @Test
-  void theTreeIsChurchThenLocationsThenNestedGroupsAndMinistries() {
-    var church = Organization.createUnder("Iglesia", Organization.Type.CHURCH, null);
-    var location = Organization.createUnder("Sede", Organization.Type.LOCATION, church);
-    var ministry = Organization.createUnder("Alabanza", Organization.Type.MINISTRY, location);
-    var group = Organization.createUnder("Coro", Organization.Type.GROUP, ministry);
-    var subgroup = Organization.createUnder("Sopranos", Organization.Type.GROUP, group);
+  @Nested
+  @Story(value = "Accesos › Identidad y permisos", issue = 117)
+  class AcceptanceCriteria {
 
-    assertThat(subgroup.getParent()).isSameAs(group);
-    assertThat(group.getParent().getParent()).isSameAs(location);
+    @Test
+    @DisplayName("un grupo creado bajo un ministerio queda como su hijo, sin límite de profundidad")
+    void theTreeIsChurchThenLocationsThenNestedGroupsAndMinistries() {
+      var church = Organization.createUnder("Iglesia", Organization.Type.CHURCH, null);
+      var location = Organization.createUnder("Sede", Organization.Type.LOCATION, church);
+      var ministry = Organization.createUnder("Alabanza", Organization.Type.MINISTRY, location);
+      var group = Organization.createUnder("Coro", Organization.Type.GROUP, ministry);
+      var subgroup = Organization.createUnder("Sopranos", Organization.Type.GROUP, group);
+
+      assertThat(subgroup.getParent()).isSameAs(group);
+      assertThat(group.getParent().getParent()).isSameAs(location);
+    }
   }
 
   @Test
