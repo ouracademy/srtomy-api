@@ -129,7 +129,8 @@ class CompositeEventsIntegrationTests {
   @DisplayName("el programa de la página compartida dice qué incluye el ticket del evento")
   void theProgramOfTheSharedPageSaysWhatTheMegaTicketIncludes() {
     subEvent("Taller", "INHERIT");
-    subEvent("Cena", "OWN");
+    // After the workshop: two sub-events that start together have no order of their own.
+    createEvent("Cena", "2030-01-06T19:00:00Z", "2030-01-06T21:00:00Z", conference, "OWN");
 
     var page = publicPage(conferenceSlug);
 
