@@ -7,11 +7,13 @@ srtomy-agent). Only what needs no judgement:
 2. Every package a doc names in `code` (`@scope/name`) is a dependency in package.json (only
    where there is a package.json).
 3. A doc does not repeat, word for word, a sentence of another doc.
+4. No file lives in a retired folder (RETIRED): specs/ left with spec-kit; what the API does is
+   told by its story tests, and the spec of a feature goes to a GitHub issue.
 
 Whether a doc says again, in other words, what another doc or a config file already says is a
 judgement call: that rule is in AGENTS.md ("Docs"), for whoever writes or reviews.
 
-Not checked: fenced code blocks, specs/ (it records history), the addy skills installed with
+Not checked: fenced code blocks, the addy skills installed with
 `npx skills` (third-party, see ADDY_SKILLS), lines that name
 another repo (srtomy-api, srtomy-ui, srtomy-agent, ouracademy/…), and placeholders such as
 `foo.ts`, `NNN-*` or `<name>`. A name a doc mentions on purpose without it existing (a file it
@@ -35,7 +37,9 @@ ADDY_SKILLS = (
     "accessibility-engineering",
     "frontend-ui-engineering",
 )
-SKIP_DIRS = ("specs/",) + tuple(f".claude/skills/{name}/" for name in ADDY_SKILLS)
+SKIP_DIRS = tuple(f".claude/skills/{name}/" for name in ADDY_SKILLS)
+# Folders that must not come back, with where their content lives now.
+RETIRED = {"specs/": "una spec va a un issue de GitHub y lo que hace la API, a sus pruebas @Story"}
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 FENCE = re.compile(r"^(```|~~~).*?^\1", re.S | re.M)
 IGNORE = re.compile(r"<!--\s*check-docs ignore:(.*?)-->", re.S)
@@ -109,7 +113,12 @@ def sentences(text):
 
 def check(docs, repo):
     """docs: {path: text}. Returns the problems, one line each."""
-    problems = []
+    problems = [
+        f"{path}: la carpeta {folder} se retiró ({why})"
+        for path in sorted(repo.files)
+        for folder, why in RETIRED.items()
+        if path.startswith(folder)
+    ]
     seen = {}
     for doc, raw in sorted(docs.items()):
         # <!-- check-docs ignore: a.md, b/ (why) --> : the reason in parentheses is for the reader.

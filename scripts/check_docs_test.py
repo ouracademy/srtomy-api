@@ -24,6 +24,21 @@ def problems(text, doc="docs/guide.md"):
     return check_docs.check({doc: text}, REPO)
 
 
+class RetiredFolders(unittest.TestCase):
+    def test_refuses_a_file_in_specs(self):
+        repo = check_docs.Repo(["specs/017-new/spec.md", "docs/guide.md"], set())
+        self.assertEqual(
+            check_docs.check({}, repo),
+            [
+                "specs/017-new/spec.md: la carpeta specs/ se retiró (una spec va a un issue de"
+                " GitHub y lo que hace la API, a sus pruebas @Story)"
+            ],
+        )
+
+    def test_accepts_a_repo_without_specs(self):
+        self.assertEqual(check_docs.check({}, REPO), [])
+
+
 class References(unittest.TestCase):
     def test_accepts_paths_that_exist_whole_partial_or_bare(self):
         self.assertEqual(problems("`src/app.ts`, `tools/search.ts`, `search.ts`, `src/tools/`"), [])
@@ -44,7 +59,7 @@ class References(unittest.TestCase):
         self.assertEqual(len(problems("`src/services`")), 1)
 
     def test_accepts_build_output_dependency_subpaths_and_placeholders(self):
-        self.assertEqual(problems("`dist/main.js` `langsmith/anonymizer` `foo.ts` `specs/NNN-*`"), [])
+        self.assertEqual(problems("`dist/main.js` `langsmith/anonymizer` `foo.ts` `docs/adr/NNNN-*`"), [])
 
     def test_counts_lines_after_a_code_block(self):
         self.assertEqual(
