@@ -64,7 +64,7 @@ class RemoveEventRegistrationCommandHandlerImplTests {
     }
 
     @Test
-    @DisplayName("mientras alguien tenga o espere un lugar no se puede quitar")
+    @DisplayName("mientras alguien tenga un lugar no se puede quitar")
     void whileSomeoneHoldsOrAwaitsASeatItCannotBeRemoved() {
       when(setups.lockByEventId(id)).thenReturn(Optional.of(registrationSetup(event)));
       when(registrations.existsByEventIdAndStatusNot(id, RegistrationStatus.CANCELLED))

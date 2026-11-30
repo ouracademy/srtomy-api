@@ -38,7 +38,7 @@ class ListEventRegistrationsQueryHandlerImplTests {
   class AcceptanceCriteria {
 
     @Test
-    @DisplayName("lista a quienes tienen o esperan un lugar, con su ticket y su ingreso")
+    @DisplayName("lista a quienes tienen un lugar, con su ticket y su ingreso")
     void listsWhoHoldsOrAwaitsASeatWithTheirTicketAndCheckIn() {
       var id = EventId.generate();
       var event =
