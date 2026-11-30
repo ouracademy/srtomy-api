@@ -13,6 +13,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.accountability.command.set_node_membership.SetNodeMembershipCommand;
@@ -60,6 +62,7 @@ import org.ouracademy.ovejafiel.person.query.search_people.SearchPeopleQueryHand
 import org.ouracademy.ovejafiel.person.query.search_people.SearchPeopleResult;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
+import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -566,23 +569,29 @@ class PersonControllerTests {
                 SystemAccountabilityTypes.MEMBERSHIP_IN_PROGRESS));
   }
 
-  @Test
-  void putMembershipOfSomeoneFromAnotherChurchIsForbidden() {
-    var personId = PartyId.generate();
-    var church = PartyId.generate();
-    var group = PartyId.generate();
-    memberOf(PartyId.generate());
-    aPersonExists(personId);
-    nodeIs(group, church);
+  @Nested
+  @Story(value = "Personas › Estados y crecimiento", issue = 126)
+  class AcceptanceCriteria {
 
-    assertThat(
-            mvc.put()
-                .uri("/v1/people/" + personId.value() + "/memberships/" + group.value())
-                .header("Authorization", bearerHeader())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"memberState\":\"MEMBER\"}"))
-        .hasStatus(HttpStatus.FORBIDDEN);
-    verifyNoInteractions(setNodeMembershipCommandHandler);
+    @Test
+    @DisplayName("a una persona de otra iglesia no se la agrega a un grupo")
+    void putMembershipOfSomeoneFromAnotherChurchIsForbidden() {
+      var personId = PartyId.generate();
+      var church = PartyId.generate();
+      var group = PartyId.generate();
+      memberOf(PartyId.generate());
+      aPersonExists(personId);
+      nodeIs(group, church);
+
+      assertThat(
+              mvc.put()
+                  .uri("/v1/people/" + personId.value() + "/memberships/" + group.value())
+                  .header("Authorization", bearerHeader())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"memberState\":\"MEMBER\"}"))
+          .hasStatus(HttpStatus.FORBIDDEN);
+      verifyNoInteractions(setNodeMembershipCommandHandler);
+    }
   }
 
   @Test
