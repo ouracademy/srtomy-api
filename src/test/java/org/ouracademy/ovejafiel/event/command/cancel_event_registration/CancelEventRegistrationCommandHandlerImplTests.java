@@ -12,6 +12,8 @@ import static org.ouracademy.ovejafiel.organization.OrganizationFixtures.organiz
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.event.domain.Event;
 import org.ouracademy.ovejafiel.event.domain.EventId;
@@ -21,6 +23,7 @@ import org.ouracademy.ovejafiel.event.domain.RegistrationStatus;
 import org.ouracademy.ovejafiel.event.repository.EventRegistrationRepository;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.Story;
 
 class CancelEventRegistrationCommandHandlerImplTests {
 
@@ -43,25 +46,32 @@ class CancelEventRegistrationCommandHandlerImplTests {
     return registration(event, ticket(event, "General", 5), "lu@x.org", status);
   }
 
-  @Test
-  void cancelsTheSignUpAndKeepsItAsHistory() {
-    var registration = registrationOf(eventOf(eventId), RegistrationStatus.CONFIRMED);
-    when(repository.findById(registrationId)).thenReturn(Optional.of(registration));
+  @Nested
+  @Story(value = "Eventos › Inscripción", issue = 124)
+  class AcceptanceCriteria {
 
-    handler.handle(new CancelEventRegistrationCommand(eventId, registrationId));
+    @Test
+    @DisplayName("quitar a un inscrito lo deja cancelado y lo conserva como historial")
+    void cancelsTheSignUpAndKeepsItAsHistory() {
+      var registration = registrationOf(eventOf(eventId), RegistrationStatus.CONFIRMED);
+      when(repository.findById(registrationId)).thenReturn(Optional.of(registration));
 
-    assertThat(registration.getStatus()).isEqualTo(RegistrationStatus.CANCELLED);
-  }
+      handler.handle(new CancelEventRegistrationCommand(eventId, registrationId));
 
-  @Test
-  void cancellingACheckedInSignUpTakesTheCheckInBack() {
-    var registration = registrationOf(eventOf(eventId), RegistrationStatus.CONFIRMED);
-    registration.checkIn(org.ouracademy.ovejafiel.event.domain.CheckInSource.MANUAL);
-    when(repository.findById(registrationId)).thenReturn(Optional.of(registration));
+      assertThat(registration.getStatus()).isEqualTo(RegistrationStatus.CANCELLED);
+    }
 
-    handler.handle(new CancelEventRegistrationCommand(eventId, registrationId));
+    @Test
+    @DisplayName("quitar a alguien que ya ingresó le quita también el ingreso")
+    void cancellingACheckedInSignUpTakesTheCheckInBack() {
+      var registration = registrationOf(eventOf(eventId), RegistrationStatus.CONFIRMED);
+      registration.checkIn(org.ouracademy.ovejafiel.event.domain.CheckInSource.MANUAL);
+      when(repository.findById(registrationId)).thenReturn(Optional.of(registration));
 
-    assertThat(registration.isCheckedIn()).isFalse();
+      handler.handle(new CancelEventRegistrationCommand(eventId, registrationId));
+
+      assertThat(registration.isCheckedIn()).isFalse();
+    }
   }
 
   @Test
