@@ -77,6 +77,64 @@ class Catalog(unittest.TestCase):
             [118, 119],
         )
 
+    def test_reads_the_story_of_each_nested_class_and_leaves_out_the_tests_outside_them(self):
+        source = """
+@SpringBootTest
+class SharingIntegrationTests {
+  @Test
+  @DisplayName("se pregunta al proveedor antes de abrir la transacción")
+  void technical() {
+    String json = \"\"\"
+        {"name": "}"}
+        \"\"\";
+  }
+
+  @Nested
+  @DisplayName("compartir")
+  @Story(value = "Eventos › Compartir", issue = 121)
+  class Share {
+    @Test
+    @DisplayName("un enlace de iglesia solo deja inscribirse a la iglesia")
+    void churchLink() { char brace = '}'; }
+
+    @Nested
+    class Details {
+      @Test
+      @DisplayName("el enlace de un curso lleva al curso")
+      void courseLink() {}
+    }
+  }
+
+  @Nested
+  @Story(value = "Eventos › Inscripción", issue = 124)
+  class Register {
+    @Test
+    @DisplayName("al agotarse los cupos se rechaza")
+    void full() {}
+  }
+}
+"""
+        self.assertEqual(
+            features.catalog([source]),
+            [
+                {
+                    "module": "Eventos",
+                    "feature": "Compartir",
+                    "issues": [121],
+                    "scenarios": [
+                        "un enlace de iglesia solo deja inscribirse a la iglesia",
+                        "el enlace de un curso lleva al curso",
+                    ],
+                },
+                {
+                    "module": "Eventos",
+                    "feature": "Inscripción",
+                    "issues": [124],
+                    "scenarios": ["al agotarse los cupos se rechaza"],
+                },
+            ],
+        )
+
     def test_ignores_classes_that_are_not_stories(self):
         self.assertEqual(
             features.catalog(['class FooTests {\n  @Test\n  @DisplayName("x")\n  void x() {}\n}\n']),
