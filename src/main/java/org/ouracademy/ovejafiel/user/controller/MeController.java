@@ -1,7 +1,10 @@
 package org.ouracademy.ovejafiel.user.controller;
 
+import com.posthog.server.PostHogCaptureOptions;
+import com.posthog.server.PostHogInterface;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import org.ouracademy.ovejafiel.iam.domain.Permission;
@@ -32,6 +35,7 @@ public class MeController {
   SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
   FindAccessibleOrganizationsQueryHandler findAccessibleOrganizationsQueryHandler;
   GetEffectivePermissionsQueryHandler getEffectivePermissionsQueryHandler;
+  Optional<PostHogInterface> posthog;
 
   /**
    * Gets the signed-in user. Registers them on their first sign-in and refreshes their email
@@ -43,7 +47,21 @@ public class MeController {
         syncCurrentUserCommandHandler.handle(
             new SyncCurrentUserCommand(
                 jwt.getSubject(), TokenClaims.email(jwt), TokenClaims.emailVerified(jwt)));
+    identify(jwt, result.user().email(), result.user().emailVerified());
     return MeResponse.from(result.user());
+  }
+
+  /**
+   * Associates the stable Auth0 subject with the person profile after the application learns who
+   * the authenticated user is. PII stays in person properties, never event properties.
+   */
+  private void identify(Jwt jwt, String email, boolean emailVerified) {
+    var options =
+        PostHogCaptureOptions.builder().userProperty("email_verified", emailVerified);
+    if (email != null && !email.isBlank()) {
+      options.userProperty("email", email);
+    }
+    posthog.ifPresent(client -> client.capture(jwt.getSubject(), "user_identified", options.build()));
   }
 
   /**

@@ -150,6 +150,23 @@
 			<artifactId>hypersistence-utils-hibernate-73</artifactId>
 			<version>3.16.0</version>
 		</dependency>
+		<dependency>
+			<groupId>com.posthog</groupId>
+			<artifactId>posthog-server</artifactId>
+			<version>LATEST</version>
+		</dependency>
+		<dependency>
+			<groupId>io.opentelemetry</groupId>
+			<artifactId>opentelemetry-api</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.opentelemetry</groupId>
+			<artifactId>opentelemetry-sdk</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.opentelemetry</groupId>
+			<artifactId>opentelemetry-exporter-otlp</artifactId>
+		</dependency>
 	</dependencies>
 	<dependencyManagement>
 		<dependencies>

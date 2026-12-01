@@ -1,9 +1,12 @@
 package org.ouracademy.ovejafiel.organization.controller;
 
+import com.posthog.server.PostHogCaptureOptions;
+import com.posthog.server.PostHogInterface;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -90,6 +93,7 @@ public class OrganizationController {
   GetMemberGrowthForRangeQueryHandler getMemberGrowthForRangeQueryHandler;
   FindOrganizationSubtreeQueryHandler findOrganizationSubtreeQueryHandler;
   AuthorizeQueryHandler authorizeQueryHandler;
+  Optional<PostHogInterface> posthog;
 
   /**
    * Lists the nodes directly under a node: the locations of a church, or the groups and ministries
@@ -165,6 +169,14 @@ public class OrganizationController {
                 jwt.getSubject(),
                 TokenClaims.email(jwt),
                 TokenClaims.emailVerified(jwt)));
+    posthog.ifPresent(
+        client ->
+            client.capture(
+                jwt.getSubject(),
+                "organization_created",
+                PostHogCaptureOptions.builder()
+                    .property("initial_position_count", request.positions().size())
+                    .build()));
     return OrganizationResponse.from(result.organization());
   }
 

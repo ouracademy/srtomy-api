@@ -1,7 +1,10 @@
 package org.ouracademy.ovejafiel.attendance.controller;
 
+import com.posthog.server.PostHogCaptureOptions;
+import com.posthog.server.PostHogInterface;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import org.ouracademy.ovejafiel.attendance.command.register_attendance.RegisterAttendanceCommand;
@@ -39,6 +42,7 @@ public class AttendanceController {
   GetAttendanceSummaryQueryHandler getAttendanceSummaryQueryHandler;
   RegisterAttendanceCommandHandler registerAttendanceCommandHandler;
   EventAuthorization eventAuthorization;
+  Optional<PostHogInterface> posthog;
 
   /**
    * Gets who attended an event. Returns the ids of the people marked present, how each one was
@@ -101,5 +105,13 @@ public class AttendanceController {
     registerAttendanceCommandHandler.handle(
         new RegisterAttendanceCommand(
             new EventId(id), attendanceRequest.personIds().stream().map(PartyId::new).toList()));
+    posthog.ifPresent(
+        client ->
+            client.capture(
+                jwt.getSubject(),
+                "attendance_registered",
+                PostHogCaptureOptions.builder()
+                    .property("attendee_count", attendanceRequest.personIds().size())
+                    .build()));
   }
 }
