@@ -1,14 +1,12 @@
-# Deploys to Cloud Run (sr-tommy-dev) automatically after `ci` passes on
-# main. GCP identity/registry/WIF setup lives in infra/terraform — see
+# Deploys to Cloud Run (sr-tommy-dev) automatically on every push to main.
+# `ci` already passed on the pull request that was merged, and does not run again. GCP identity/registry/WIF setup lives in infra/terraform — see
 # infra/terraform/README.md for how DEV_WORKLOAD_IDENTITY_PROVIDER,
 # DEV_DEPLOY_SERVICE_ACCOUNT and DEV_ARTIFACT_REGISTRY_URL (repo variables,
 # not secrets — none of these are sensitive on their own) get their values.
 name: deploy (dev)
 
 on:
-  workflow_run:
-    workflows: ["ci"]
-    types: [completed]
+  push:
     branches: [main]
 
 concurrency:
@@ -21,7 +19,6 @@ permissions:
 
 jobs:
   deploy:
-    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

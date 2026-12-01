@@ -3,12 +3,10 @@
 name: ci
 
 on:
-  # Only main (post-merge) triggers on push; a branch with an open PR is
-  # already covered by `pull_request` below — triggering on both doubled
-  # every run for no reason.
-  push:
-    branches: ["main"]
+  # CI runs once per change, on the pull request to main. Nothing else triggers
+  # it: a merge does not run it again (deploy-dev.yml deploys on the push to main).
   pull_request:
+    branches: ["main"]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -24,8 +22,7 @@ jobs:
   # trailing * in the patterns of stage 1.
   # A pull request that only changes docs (*.md, docs/) skips the three stages
   # (scripts/only-docs-changed.sh); a skipped job counts as passed for a required check. The
-  # language, commit and security checks still run. A push to main always runs everything, so
-  # deploy-dev.yml never follows a partial run.
+  # language, commit and security checks still run.
   changes:
     name: what changed
     runs-on: ubuntu-latest

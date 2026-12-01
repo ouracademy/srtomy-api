@@ -59,7 +59,7 @@ Application Default Credentials; if a tool does not find them, point to them wit
 ### Deploy to Cloud Run
 
 Deploys are automated via GitHub Actions — see `.github/workflows/deploy-dev.yml`
-(auto, on every push to `main` once `ci` passes) and `.github/workflows/deploy-prod.yml`
+(auto, on every push to `main`, after `ci` passed on its pull request) and `.github/workflows/deploy-prod.yml`
 (manual, `workflow_dispatch`, gated by the `production` GitHub Environment). The GCP
 infrastructure these workflows use (Workload Identity Federation, Artifact Registry,
 the deploy service account, Secret Manager) is provisioned by Terraform — see
