@@ -48,7 +48,7 @@ The skills come from Matt Pocock's plugin (`mattpocock-skills`, enabled in `.cla
 
 What the API does is told by its tests (the story test classes, see the `testing` skill), why it is that way by the ADRs (`docs/adr/`), and how it got there by the issues.
 
-**Recommend the flow first.** Every time someone asks for a change, before starting, tell them which flow you recommend and with which commands, and why: for example «this is small, use plan mode» or «this changes behaviour: let's start with `/grill-me` and then `/to-spec`». The command skills (`/grill-me`, `/to-spec`, `/to-tickets`, `/implement`) never run on their own: the person types them.
+**Recommend the flow first.** Every time someone asks for a change, before starting, tell them which flow you recommend and with which commands, and why: for example «this is small, use plan mode» or «this changes behaviour: let's start with `/grill-me` and then `/to-spec`». The command skills (`/grill-me`, `/to-spec`, `/to-tickets`, `/implement`) never run on their own: the person types them. The one exception is the agents of the studio ([srtomy-studio](https://github.com/ouracademy/srtomy-studio), issue 1): they run this whole flow alone, with the studio's own copies of the skills, and they leave what they decide in the issue or the PR.
 
 ## Agent skills
 
