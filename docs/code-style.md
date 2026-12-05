@@ -54,6 +54,10 @@ The OpenAPI document (`/v3/api-docs`) is not written apart: it comes from the **
 - `OpenApiTextCustomizer` puts the text on one line, without HTML; line breaks need no care.
 - `OpenApiDocumentationIntegrationTests` fails when an operation, a parameter or a request field is published without a description (`/v1/internal/**` and `/v1/webhooks/**` are left out: they are not for people). The same test leaves the document in `target/openapi/srtomy-api.json`, to copy to srtomy-ui and srtomy-agent without starting the app: `./mvnw test -Dtest=OpenApiDocumentationIntegrationTests`.
 
+## Comments
+
+Comment the **why**, not the what: a rule that is not visible, a constraint, a trade-off or a surprise. If the code needs a comment to be understood, it may need a better name. The Javadoc of controllers and requests is not a comment but the API document (the section above). Do not leave commented-out code: it is in git. No `TODO` in the code either: open an issue. What an ADR already says is linked (`docs/adr/`), not copied.
+
 ## Scheduled work and outside systems
 
 **Inside the database**, a command is one transaction (`@Transactional` on the handler): all or nothing.

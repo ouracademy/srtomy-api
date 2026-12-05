@@ -11,6 +11,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.Story;
@@ -232,6 +234,34 @@ class RecurringEventsIntegrationTests {
   @DisplayName("la dirección del calendario pide sesión")
   void theFeedAddressNeedsASession() {
     client.get().uri("/me/calendar-feed").exchange().expectStatus().isUnauthorized();
+  }
+
+  /** An event from 15:00 to 17:00 UTC, against ranges that fall before, after or across it. */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          el rango termina antes de que empiece   | 10:00 | 14:00 | false
+          el rango empieza después de que termina | 18:00 | 20:00 | false
+          el rango termina a mitad del evento     | 14:00 | 16:00 | true
+          el rango empieza a mitad del evento     | 16:00 | 20:00 | true
+          el rango cabe dentro del evento         | 15:30 | 16:30 | true
+          el rango contiene todo el evento        | 14:00 | 18:00 | true
+          """)
+  @DisplayName("un evento aparece en un rango solo si se solapan")
+  void anEventShowsInARangeOnlyWhenTheyOverlap(
+      String scenario, String from, String to, boolean shows) {
+    var day = nextDay(5);
+    createEvent("Servicio", day, null);
+
+    var events =
+        json(
+            alice,
+            "/events?organizationId=%s&start=%sT%s:00&end=%sT%s:00"
+                .formatted(group(), day, from, day, to));
+
+    assertThat(events.size()).isEqualTo(shows ? 1 : 0);
   }
 
   // ---- helpers

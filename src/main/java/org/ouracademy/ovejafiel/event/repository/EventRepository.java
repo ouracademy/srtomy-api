@@ -30,20 +30,6 @@ public interface EventRepository extends JpaRepository<Event, EventId> {
 
   List<Event> findBySeriesAndStartGreaterThanEqual(EventSeries series, ZonedDateTime start);
 
-  // t: -----|----|----
-  // e: --|-|--------- X
-
-  // t: -----|----|----
-  // e: ----|--|-------
-
-  // t: -----|----|----
-  // e: -------|-|-----
-
-  // t: -----|----|----
-  // e: -------|----|--
-
-  // t: -----|----|---- X
-  // e: -----------|-|-
   @Query(
       """
             select e from Event e
