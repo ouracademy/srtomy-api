@@ -13,9 +13,6 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @EntityListeners(AuditingEntityListener.class)
 public abstract class DomainObject {
 
-  // TODO: maybe ZonedDateTime?
-  // check if apply the same in LocalDate
-
   @CreatedDate LocalDateTime createDate;
 
   @LastModifiedDate LocalDateTime lastModifiedDate;

@@ -22,7 +22,6 @@ public abstract class Party extends DomainObject {
   @Column(columnDefinition = "text")
   protected String description;
 
-  // TODO: validate
   @Setter protected String phoneNumber;
 
   @Setter

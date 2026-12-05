@@ -96,22 +96,6 @@ public class Event extends DomainObject {
     this.end = end;
   }
 
-  // 1 { name: "Viernes con Jesús" }, 24 de noviembre, 7:30pm, jose mena
-  // 2 { name: "Reunión de hombres" }, 28 de octubre, 7:30pm
-  // 3 { name: "Celebremos juntos el dia del niño" }, domingo 20 agosto 10am
-  // 4 { name: "Matrimonios Jovenes" }, // 11 de diciembre, no hora?
-  // 5 { name: "Graduación grupo de mujeres" },
-
-  // recurrent events
-  // 6 { name: "Servicio Dominical" }, // domingos, 10:00 am
-  // 7 { name: "Mujeres virtuosas" }, // miercoles a las 9:30am
-  // 8 { name: "Servicio Dominical" }, // domingos, 10:00 am y 8pm
-  // 9 { name: "Servicios" }, // domingos, 10:00 am y 8pm. miercoles a las 7pm
-
-  // composite events (see attachTo)
-  // 10 { name: "Sobredosis Garden" }, // jueves 27-30 de agosto (ver:
-  // https://www.facebook.com/photo/?fbid=673593008144144&set=pcb.673593201477458)
-
   /**
    * Soft delete. Not {@code em.remove()}: a removed entity is still referenced by its managed
    * attendance, which makes the flush fail, and the attendance cascade would remove its rows too.

@@ -24,7 +24,6 @@ public class CreatePersonRequest {
   @NotBlank String lastName;
 
   /** Phone number, with country code (+51987654321). Optional. */
-  // TODO: validate
   String phoneNumber;
 
   /** Email. Optional. */
