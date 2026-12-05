@@ -50,3 +50,8 @@ cors_origin: "*"
 # Origin of the web app: the links in emails point to it.
 app:
   url: ${APP_URL:http://localhost:3000}
+
+# Server-side PostHog configuration. Leave both unset to disable analytics locally.
+posthog:
+  project-token: ${POSTHOG_PROJECT_TOKEN:}
+  host: ${POSTHOG_HOST:}

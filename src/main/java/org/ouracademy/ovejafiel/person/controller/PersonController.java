@@ -1,9 +1,12 @@
 package org.ouracademy.ovejafiel.person.controller;
 
+import com.posthog.server.PostHogCaptureOptions;
+import com.posthog.server.PostHogInterface;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -87,6 +90,7 @@ public class PersonController {
   FindOrganizationAncestorsQueryHandler findOrganizationAncestorsQueryHandler;
   SetNodeMembershipCommandHandler setNodeMembershipCommandHandler;
   GetPersonMembershipsQueryHandler getPersonMembershipsQueryHandler;
+  Optional<PostHogInterface> posthog;
 
   /**
    * Searches the people of a node, one page at a time. Filters by part of the name and by how
@@ -206,16 +210,23 @@ public class PersonController {
       @AuthenticationPrincipal Jwt jwt, @RequestBody @Valid CreatePersonRequest request) {
     var organizationId = new PartyId(request.getOrganizationId());
     authorize(jwt, organizationId, Permission.MEMBERS_WRITE);
-    return createPersonCommandHandler
-        .handle(
+    var result =
+        createPersonCommandHandler.handle(
             new CreatePersonCommand(
                 jwt.getSubject(),
                 info(request),
                 organizationId,
                 positionIds(request.getPositionIds()),
-                request.getMemberState()))
-        .id()
-        .value();
+                request.getMemberState()));
+    posthog.ifPresent(
+        client ->
+            client.capture(
+                jwt.getSubject(),
+                "person_created",
+                PostHogCaptureOptions.builder()
+                    .property("position_count", request.getPositionIds().size())
+                    .build()));
+    return result.id().value();
   }
 
   /**

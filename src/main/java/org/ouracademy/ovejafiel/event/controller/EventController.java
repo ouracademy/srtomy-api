@@ -1,5 +1,7 @@
 package org.ouracademy.ovejafiel.event.controller;
 
+import com.posthog.server.PostHogCaptureOptions;
+import com.posthog.server.PostHogInterface;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.Instant;
@@ -7,6 +9,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import org.ouracademy.ovejafiel.event.command.create_event.CreateEventCommand;
@@ -39,6 +42,7 @@ import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQuery;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.PostHogLogEmitter;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -74,6 +78,8 @@ public class EventController {
   ListEventNoticesQueryHandler listEventNoticesQueryHandler;
   AuthorizeEventQueryHandler authorizeEventQueryHandler;
   AuthorizeQueryHandler authorizeQueryHandler;
+  Optional<PostHogInterface> posthog;
+  Optional<PostHogLogEmitter> posthogLog;
 
   /**
    * Lists the events and courses of a node between two moments. Every occurrence of a recurring
@@ -138,8 +144,8 @@ public class EventController {
       // Adding to someone's mega event takes edit rights on it, not only on the child's node.
       authorizeOnEvent(jwt, eventRequest.getParentEventId(), AccessLevel.EDITOR);
     }
-    return createEventCommandHandler
-        .handle(
+    var result =
+        createEventCommandHandler.handle(
             new CreateEventCommand(
                 eventRequest.getName(),
                 OffsetDateTime.parse(eventRequest.getStartTime()),
@@ -158,9 +164,19 @@ public class EventController {
                     : new EventId(eventRequest.getParentEventId()),
                 eventRequest.getRegistrationMode(),
                 eventRequest.getTrack(),
-                eventRequest.getRequiresContainerRegistration()))
-        .id()
-        .value();
+                eventRequest.getRequiresContainerRegistration()));
+    posthog.ifPresent(
+        client ->
+            client.capture(
+                jwt.getSubject(),
+                "event_created",
+                PostHogCaptureOptions.builder()
+                    .property("is_course", eventRequest.getIsACourse())
+                    .property("has_recurrence", eventRequest.getRecurrence() != null)
+                    .property("is_sub_event", eventRequest.getParentEventId() != null)
+                    .build()));
+    posthogLog.ifPresent(logger -> logger.info("Event created", "event_created"));
+    return result.id().value();
   }
 
   /**
@@ -193,6 +209,8 @@ public class EventController {
     authorizeOnEvent(jwt, id, AccessLevel.EDITOR);
     postEventNoticeCommandHandler.handle(
         new PostEventNoticeCommand(new EventId(id), request.message()));
+    posthog.ifPresent(client -> client.capture(jwt.getSubject(), "event_notice_posted"));
+    posthogLog.ifPresent(logger -> logger.info("Event notice posted", "event_notice_posted"));
   }
 
   /**
@@ -245,6 +263,18 @@ public class EventController {
                 Instant.now(),
                 request.getTrack(),
                 request.getRequiresContainerRegistration()));
+    posthog.ifPresent(
+        client ->
+            client.capture(
+                jwt.getSubject(),
+                "event_updated",
+                PostHogCaptureOptions.builder()
+                    .property(
+                        "change_scope",
+                        (request.getOption() == null ? EventChangeOption.THIS_EVENT : request.getOption())
+                            .name())
+                    .build()));
+    posthogLog.ifPresent(logger -> logger.info("Event updated", "event_updated"));
     return new EditEventResponse(result.id().value(), result.keptEvents(), result.notifiedPeople());
   }
 

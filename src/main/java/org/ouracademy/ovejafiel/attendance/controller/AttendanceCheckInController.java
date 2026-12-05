@@ -1,8 +1,11 @@
 package org.ouracademy.ovejafiel.attendance.controller;
 
+import com.posthog.server.PostHogCaptureOptions;
+import com.posthog.server.PostHogInterface;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import org.ouracademy.ovejafiel.attendance.command.add_visitor.AddVisitorCommand;
@@ -73,6 +76,7 @@ public class AttendanceCheckInController {
   AddVisitorCommandHandler addVisitorCommandHandler;
   SetAttendanceGuestsCommandHandler setAttendanceGuestsCommandHandler;
   FindUserBySubjectQueryHandler findUserBySubjectQueryHandler;
+  Optional<PostHogInterface> posthog;
 
   /**
    * Gets the code for the QR that an usher shows so people mark their own attendance. The code
@@ -136,6 +140,7 @@ public class AttendanceCheckInController {
         checkInRegistrationByTicketCommandHandler.handle(
             new CheckInRegistrationByTicketCommand(new EventId(id), request.ticketCode()));
     markLinkedPerson(jwt, id, result, CheckInSource.QR_TICKET);
+    captureCheckIn(jwt, CheckInSource.QR_TICKET);
     return CheckInResponse.from(result);
   }
 
@@ -158,6 +163,7 @@ public class AttendanceCheckInController {
                 new EventId(id), new EventRegistrationId(registrationId), request.checkedIn()));
     if (request.checkedIn()) {
       markLinkedPerson(jwt, id, result, CheckInSource.MANUAL);
+      captureCheckIn(jwt, CheckInSource.MANUAL);
     }
     return CheckInResponse.from(result);
   }
@@ -210,6 +216,15 @@ public class AttendanceCheckInController {
         setAttendanceGuestsCommandHandler
             .handle(new SetAttendanceGuestsCommand(new EventId(id), request.guestCount()))
             .guestCount());
+  }
+
+  private void captureCheckIn(Jwt jwt, CheckInSource source) {
+    posthog.ifPresent(
+        client ->
+            client.capture(
+                jwt.getSubject(),
+                "attendee_checked_in",
+                PostHogCaptureOptions.builder().property("check_in_source", source.name()).build()));
   }
 
   /** Whoever signed up with an account that is a person of the church is marked there as well. */

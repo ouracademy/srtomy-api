@@ -1,9 +1,12 @@
 package org.ouracademy.ovejafiel.invitation.controller;
 
+import com.posthog.server.PostHogCaptureOptions;
+import com.posthog.server.PostHogInterface;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityTypeId;
@@ -70,6 +73,7 @@ public class InvitationController {
   FindUserBySubjectQueryHandler findUserBySubjectQueryHandler;
   FindOutboxStatusesQueryHandler findOutboxStatusesQueryHandler;
   AuthorizeQueryHandler authorizeQueryHandler;
+  Optional<PostHogInterface> posthog;
 
   /**
    * Invites someone by email to use the app as a person of a node, optionally with a position.
@@ -103,6 +107,14 @@ public class InvitationController {
         findOutboxStatusesQueryHandler
             .handle(new FindOutboxStatusesQuery(List.of(result.emailMessageId())))
             .of(result.emailMessageId());
+    posthog.ifPresent(
+        client ->
+            client.capture(
+                jwt.getSubject(),
+                "invitation_created",
+                PostHogCaptureOptions.builder()
+                    .property("email_delivered", emailStatus == OutboxStatus.SENT)
+                    .build()));
     return new CreateInvitationResponse(
         InvitationResponse.from(result.invitation().withEmailStatus(emailStatus)),
         emailStatus == OutboxStatus.SENT);
@@ -203,13 +215,15 @@ public class InvitationController {
 
   private AcceptInvitationResponse accept(
       Jwt jwt, InvitationId id, AcceptInvitationRequest request) {
-    return AcceptInvitationResponse.from(
+    var result =
         acceptInvitationCommandHandler.handle(
             new AcceptInvitationCommand(
                 jwt.getSubject(),
                 id,
                 request == null ? null : request.firstName(),
-                request == null ? null : request.lastName())));
+                request == null ? null : request.lastName()));
+    posthog.ifPresent(client -> client.capture(jwt.getSubject(), "invitation_accepted"));
+    return AcceptInvitationResponse.from(result);
   }
 
   private static NoSuchElementException notFound() {
