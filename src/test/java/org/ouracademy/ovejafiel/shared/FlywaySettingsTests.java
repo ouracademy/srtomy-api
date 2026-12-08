@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
-import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
 
 /**
  * Flyway's safety settings are written down in the main application.yml, not left to the Spring
@@ -16,8 +16,7 @@ class FlywaySettingsTests {
 
   private static Properties mainConfig() {
     var yaml = new YamlPropertiesFactoryBean();
-    yaml.setResources(
-        new ClassPathResource("application.yml", FlywaySettingsTests.class.getClassLoader()));
+    yaml.setResources(new FileSystemResource("src/main/resources/application.yml"));
     return yaml.getObject();
   }
 
