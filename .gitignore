@@ -40,3 +40,6 @@ build/
 
 # Python bytecode cache
 __pycache__/
+
+# Migration lint (tools/migration-lint)
+tools/migration-lint/node_modules/

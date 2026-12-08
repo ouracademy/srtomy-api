@@ -1,0 +1,16 @@
+{
+  "name": "migration-lint",
+  "private": true,
+  "type": "module",
+  "description": "Lint for new Flyway migrations of srtomy-api (see docs/adr/0007-eslint-plugin-postgresql-for-migrations.md)",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "eslint": "9.39.1",
+    "eslint-plugin-postgresql": "0.31.0"
+  }
+}
