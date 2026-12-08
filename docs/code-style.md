@@ -114,6 +114,12 @@ A state with more than two values (`OutboxStatus`, `InvitationStatus`…) is an 
 - **A test walks every pair** of from and to states and checks that only the transitions of the table pass (see `OutboxMessageTests`).
 - No state machine libraries (Spring Statemachine and the like): an enum and its guards are enough at these sizes.
 
+## Feature flags
+
+New behaviour goes behind a flag that is off. Flags are global (no per-user evaluation) and are read through `shared.flags.FeatureFlags`; the real implementation answers every flag with its declared default (off) until a provider is connected. Tests inject `InMemoryFeatureFlags` to turn any flag on or off.
+
+Each flag is declared once, in `FeatureFlagRegistry`: key (`<type>_<function>`, lowercase with underscores; emergency flags are named by their emergency state, `ops_disable_<function>`, so `false` is normal), type (`release`, `experiment` or `ops`), default (always off), ticket and, for `release` only, expiration date and cleanup ticket. `FeatureFlagRegistryTests` (part of `./mvnw verify`) fails on a missing field, a default that is on, a bad key or an expired `release` flag.
+
 ## What is shared
 
 - Common base classes (`DomainObject`, `EntityId`, `IdGenerator`, `EntityIdJavaType`, `EntityIdTypeContributor`) go in `shared/domain/`.
