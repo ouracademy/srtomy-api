@@ -1,0 +1,37 @@
+# Lints the migrations a pull request ADDS (tools/migration-lint, ADR 0007). It only runs when a
+# migration or the lint itself changes, so a PR without migrations does not pay for it.
+name: migration-lint
+
+on:
+  pull_request:
+    paths:
+      - "src/main/resources/db/migration/**"
+      - "tools/migration-lint/**"
+      - ".github/workflows/migration-lint.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: migration lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/migration-lint/package-lock.json
+      # --ignore-scripts: the lint needs none of its packages' install scripts.
+      - run: npm ci --ignore-scripts --prefix tools/migration-lint
+      - run: npm test --prefix tools/migration-lint
+      - run: tools/migration-lint/run.sh
+        env:
+          MIGRATION_LINT_BASE: origin/${{ github.base_ref }}
