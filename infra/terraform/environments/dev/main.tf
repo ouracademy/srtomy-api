@@ -121,6 +121,34 @@ module "agent" {
   depends_on = [module.db_secrets]
 }
 
+# Alerts for the owner and the read-only identity of the studio's alert workflow
+# (ouracademy/srtomy-studio#8). Export TF_VAR_alert_emails as a JSON list (it is the owner's address:
+# never commit it) and, to create the GCP budget, TF_VAR_billing_account_id.
+variable "alert_emails" {
+  type = list(string)
+}
+
+variable "billing_account_id" {
+  type    = string
+  default = ""
+}
+
+module "alerts" {
+  source = "../../modules/alerts"
+
+  project_id         = "sr-tommy-dev"
+  alert_emails       = var.alert_emails
+  billing_account_id = var.billing_account_id
+}
+
+module "studio_reader" {
+  source = "../../modules/studio-reader"
+
+  project_id                  = "sr-tommy-dev"
+  workload_identity_pool_id   = module.cicd.workload_identity_pool_id
+  workload_identity_pool_name = module.cicd.workload_identity_pool_name
+}
+
 output "agent_auth0_domain" {
   value = module.agent.auth0_domain
 }
@@ -167,4 +195,12 @@ output "agent_deploy_service_account_email" {
 
 output "agent_service_account_email" {
   value = module.agent.agent_service_account_email
+}
+
+output "studio_workload_identity_provider" {
+  value = module.studio_reader.workload_identity_provider
+}
+
+output "studio_alert_reader_service_account_email" {
+  value = module.studio_reader.service_account_email
 }
