@@ -8,6 +8,7 @@ The API of Sr. Tommy, a system for churches: Spring Boot on Cloud Run, Postgres,
 - Start Postgres: `docker compose up -d`.
 - Authenticate to GCP (see below), then run the app: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`.
 - Enable the git hooks once per clone: `git config core.hooksPath .githooks`.
+- Node 22 or later, if you touch a migration: the migration lint (`tools/migration-lint/`) runs on it; install it with `npm ci` there.
 - Before you call a change done: `./mvnw verify`.
 - What the API does, read from its story test classes without the database: `python3 scripts/features.py` (`--md` for Markdown).
 

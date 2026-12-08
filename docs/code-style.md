@@ -120,6 +120,10 @@ New behaviour goes behind a flag that is off. Flags are global (no per-user eval
 
 Each flag is declared once, in `FeatureFlagRegistry`: key (`<type>_<function>`, lowercase with underscores; emergency flags are named by their emergency state, `ops_disable_<function>`, so `false` is normal), type (`release`, `experiment` or `ops`), default (always off), ticket and, for `release` only, expiration date and cleanup ticket. `FeatureFlagRegistryTests` (part of `./mvnw verify`) fails on a missing field, a default that is on, a bad key or an expired `release` flag.
 
+## Migrations
+
+A schema change is a new Flyway migration in `src/main/resources/db/migration`; an applied migration is never edited, because Flyway checks its checksum and the database of a church already ran it. The migrations a change adds are linted by `tools/migration-lint/` (rules in its `eslint.config.js`, why in ADR 0007): it rejects what loses data, such as a `DELETE` or `UPDATE` without `WHERE`, dropping or renaming a column or table, changing a column type, `TRUNCATE ... CASCADE` and `ON DELETE CASCADE`, and a migration cannot switch a rule off. Flyway itself refuses `clean` and a badly named file (`spring.flyway` in `application.yml`, checked by `FlywaySettingsTests`).
+
 ## What is shared
 
 - Common base classes (`DomainObject`, `EntityId`, `IdGenerator`, `EntityIdJavaType`, `EntityIdTypeContributor`) go in `shared/domain/`.
