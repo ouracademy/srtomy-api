@@ -10,6 +10,12 @@ spring:
       - "prod"
   lifecycle:
     timeout-per-shutdown-phase: 30s
+  flyway:
+    # Written down on purpose, not left to the defaults: FlywaySettingsTests fails if they go.
+    # clean-disabled: `flyway clean` drops every object in the schema, so it can never run here.
+    clean-disabled: true
+    # A file that does not match V<version>__<description>.sql fails the start instead of being skipped.
+    validate-migration-naming: true
   mvc:
     # Belt-and-suspenders alongside GlobalExceptionHandler: this makes
     # Spring's *default* exception handling (for anything that doesn't go
