@@ -13,3 +13,4 @@ Formato: `NNNN-titulo-corto.md` con Estado, Contexto, Decisión, Motivo y Consec
 | 0005 | [Pedir otro enlace de WhatsApp no invalida el anterior](0005-whatsapp-setup-link-not-invalidated.md) |
 | 0006 | [Lo que no existe responde 404; lo ajeno, 403](0006-not-found-before-forbidden.md) |
 | 0007 | [Lint de las migraciones nuevas con eslint-plugin-postgresql](0007-eslint-plugin-postgresql-for-migrations.md) |
+| 0008 | [El SDK de servidor de PostHog para leer los feature flags](0008-posthog-server-sdk-for-feature-flags.md) |
