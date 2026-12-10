@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Real git hook (pre-push); see commit-msg for how to enable it. Runs the first stage of CI
+# (.github/workflows/ci.yml): compile, unit and component tests, format and the coverage floor.
+# It needs no database. A push of docs only runs just the docs check.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+base="$(git merge-base HEAD origin/main 2>/dev/null || true)"
+if [[ -n "$base" ]] && bash scripts/only-docs-changed.sh "$base"; then
+  exec python3 -B scripts/check-docs.py
+fi
+# CI runs in UTC; some tests compare against the local clock and fail anywhere else.
+export TZ=UTC
+exec ./mvnw -q -B -ntp verify -Dtest='!*IntegrationTests*,!*SmokeTests*' </dev/null
