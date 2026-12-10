@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stop hook: before the agent may finish a turn with uncommitted changes, the
-# code must compile, be formatted and pass ArchitectureTests, and a changed
-# production class must come with a changed test. On failure it
+# code must compile, be formatted and pass ArchitectureTests, a changed production class
+# must come with a changed test, and a new migration must pass the migration lint. On failure it
 # exits 2, which keeps the agent working with the report in front of it. CI
 # runs the same checks inside `./mvnw verify`, so whatever slips past here is
 # stopped there.
@@ -27,6 +27,16 @@ if git status --porcelain 2>/dev/null | grep -qE '\.md$'; then
   if ! docs="$(python3 -B scripts/check-docs.py 2>&1)"; then
     echo "No termines todavía: la documentación no pasa scripts/check-docs.py." >&2
     echo "$docs" >&2
+    exit 2
+  fi
+fi
+
+# Migrations: lint the ones this change adds (tools/migration-lint/run.sh); a no-op without that folder.
+if [ -f tools/migration-lint/run.sh ]; then
+  if ! lint="$(bash tools/migration-lint/run.sh --if-installed 2>&1)"; then
+    echo "No termines todavía: una migración nueva no pasa tools/migration-lint." >&2
+    echo "$lint" >&2
+    echo "Corrígela (una migración nueva, nunca editar una aplicada); no desactives la regla." >&2
     exit 2
   fi
 fi

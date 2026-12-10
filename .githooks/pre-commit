@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Real git hook (pre-commit); see commit-msg for how to enable it.
+# Lints the migrations the commit adds with tools/migration-lint/run.sh (ouracademy/srtomy-api#171).
+# Does nothing when that folder is missing, or when `npm ci` has not been run there.
+set -euo pipefail
+
+root="${MIGRATION_LINT_ROOT:-$(git rev-parse --show-toplevel)}"
+lint="$root/tools/migration-lint/run.sh"
+[[ -f "$lint" ]] || exit 0
+
+bash "$lint" --if-installed
