@@ -2,8 +2,6 @@ package org.ouracademy.ovejafiel.directory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +27,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * "Mi espacio" end to end over the real schema: the Member level of a linked person without a
@@ -146,7 +146,7 @@ class MySpaceIntegrationTests {
     @Test
     @DisplayName("la lista de accesos no muestra el nivel de miembro implícito")
     void theAccessListLeavesOutTheImplicitMemberLevel() {
-      var emails = json(alice, "/organizations/" + group + "/access").findValuesAsText("email");
+      var emails = json(alice, "/organizations/" + group + "/access").findValuesAsString("email");
 
       // The list is not empty (Alice is the Owner), and Bob's implicit level is not in it.
       assertThat(emails).isNotEmpty().contains(email(alice)).doesNotContain(email(bob));
@@ -163,7 +163,7 @@ class MySpaceIntegrationTests {
       // ChurchAccess.requireMember is satisfied by the same tree, so Mi espacio and the directory
       // agree.
       var directory = json(bob, "/organizations/" + churchId + "/directory");
-      assertThat(directory.findValuesAsText("name")).contains("Jóvenes", "Alabanza");
+      assertThat(directory.findValuesAsString("name")).contains("Jóvenes", "Alabanza");
       assertThat(status(carol, HttpMethod.GET, "/organizations/" + churchId + "/directory"))
           .isEqualTo(403);
     }
@@ -225,7 +225,8 @@ class MySpaceIntegrationTests {
       register(bob, email(bob));
       var both = json(bob, "/me/events");
       assertThat(both).hasSize(2);
-      assertThat(both.findValuesAsText("title")).containsExactlyInAnyOrder("Retiro", "Discipulado");
+      assertThat(both.findValuesAsString("title"))
+          .containsExactlyInAnyOrder("Retiro", "Discipulado");
     }
 
     @Test

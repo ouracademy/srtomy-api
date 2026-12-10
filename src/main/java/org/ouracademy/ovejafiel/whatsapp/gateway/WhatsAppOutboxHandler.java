@@ -1,7 +1,5 @@
 package org.ouracademy.ovejafiel.whatsapp.gateway;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.outbox.OutboxMessageHandler;
 import org.ouracademy.ovejafiel.outbox.PermanentDeliveryException;
@@ -11,6 +9,8 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.whatsapp.domain.WhatsAppTemplate;
 import org.ouracademy.ovejafiel.whatsapp.repository.WhatsAppConnectionRepository;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /** Sends the queued WhatsApp messages from the number the church connected. */
 @Component
@@ -55,7 +55,7 @@ class WhatsAppOutboxHandler implements OutboxMessageHandler {
         throw new PermanentDeliveryException("Incomplete WhatsApp content");
       }
       return content;
-    } catch (JsonProcessingException | IllegalArgumentException | NullPointerException e) {
+    } catch (JacksonException | IllegalArgumentException | NullPointerException e) {
       // Not worth repeating: the same payload will not read the next time either.
       throw new PermanentDeliveryException("Unreadable WhatsApp content", e);
     }

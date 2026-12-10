@@ -1,7 +1,5 @@
 package org.ouracademy.ovejafiel.whatsapp.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Hidden;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +17,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Called by Kapso, never by the web app, so it carries no Auth0 token: the signature of the body is
@@ -85,7 +85,7 @@ public class WhatsAppWebhookController {
     JsonNode payload;
     try {
       payload = JSON.readTree(body);
-    } catch (java.io.IOException _) {
+    } catch (tools.jackson.core.JacksonException _) {
       log.warn("WhatsApp webhook refused: the body is not JSON (event={})", eventHeader);
       return ResponseEntity.badRequest().build();
     }

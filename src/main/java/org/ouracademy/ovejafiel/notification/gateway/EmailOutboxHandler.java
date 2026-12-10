@@ -1,7 +1,5 @@
 package org.ouracademy.ovejafiel.notification.gateway;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.notification.command.send_email.EmailContent;
 import org.ouracademy.ovejafiel.outbox.OutboxMessageHandler;
@@ -9,6 +7,8 @@ import org.ouracademy.ovejafiel.outbox.PermanentDeliveryException;
 import org.ouracademy.ovejafiel.outbox.domain.OutboxChannel;
 import org.ouracademy.ovejafiel.outbox.domain.OutboxMessageId;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /** Sends the queued emails through the configured provider. */
 @Component
@@ -29,7 +29,7 @@ class EmailOutboxHandler implements OutboxMessageHandler {
     EmailContent content;
     try {
       content = JSON.readValue(payload, EmailContent.class);
-    } catch (JsonProcessingException | IllegalArgumentException e) {
+    } catch (JacksonException | IllegalArgumentException e) {
       // Not worth repeating: the same payload will not read the next time either.
       throw new PermanentDeliveryException("Unreadable email content", e);
     }
