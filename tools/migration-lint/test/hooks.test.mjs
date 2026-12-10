@@ -8,6 +8,7 @@ import { test } from "node:test";
 const REPO = new URL("../../../", import.meta.url).pathname;
 const PRE_COMMIT = join(REPO, ".githooks/pre-commit");
 const STOP_CHECK = join(REPO, ".claude/hooks/stop-check.sh");
+const IMMUTABLE = join(REPO, "tools/migration-lint/immutable.sh");
 const DIR = "src/main/resources/db/migration";
 
 // A scratch repo with one applied migration; `withLint` links the real tools/migration-lint into it.
@@ -63,4 +64,38 @@ test("end-of-turn hook: a bad migration exits 2, which keeps the agent working",
   const root = repo({ withLint: true });
   writeFileSync(join(root, DIR, "V2__bad.sql"), BAD);
   assert.equal(stopCheck(root).status, 2);
+});
+
+const immutable = (root) => spawnSync("bash", [IMMUTABLE], { cwd: root, env: env(root), encoding: "utf8" });
+const git = (root, ...args) => execFileSync("git", ["-C", root, ...args], { stdio: "ignore" });
+const OLD = `${DIR}/V1__old.sql`;
+
+for (const [what, change] of [
+  ["modified", (root) => writeFileSync(join(root, OLD), "ALTER TABLE person ADD COLUMN z text;\n")],
+  ["deleted", (root) => git(root, "rm", "-q", OLD)],
+  ["renamed", (root) => git(root, "mv", OLD, `${DIR}/V9__renamed.sql`)],
+]) {
+  for (const [where, hook] of [["pre-commit", preCommit], ["the check", immutable]]) {
+    test(`${where}: a migration of the base that is ${what} is blocked, with or without the lint`, () => {
+      const root = repo({ withLint: false });
+      mkdirSync(join(root, "tools/migration-lint"), { recursive: true });
+      symlinkSync(IMMUTABLE, join(root, "tools/migration-lint/immutable.sh"));
+      change(root);
+      git(root, "add", "-A");
+      const result = hook(root);
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /V1__old\.sql/);
+    });
+  }
+}
+
+test("the check: a migration added on the branch may still be edited", () => {
+  const root = repo({ withLint: false });
+  git(root, "checkout", "-q", "-b", "feature");
+  writeFileSync(join(root, DIR, "V2__new.sql"), "ALTER TABLE person ADD COLUMN b text;\n");
+  git(root, "add", ".");
+  git(root, "commit", "-q", "-m", "add");
+  writeFileSync(join(root, DIR, "V2__new.sql"), "ALTER TABLE person ADD COLUMN c text;\n");
+  git(root, "add", ".");
+  assert.equal(immutable(root).status, 0);
 });

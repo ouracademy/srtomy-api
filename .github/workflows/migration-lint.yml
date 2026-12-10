@@ -35,3 +35,6 @@ jobs:
       - run: tools/migration-lint/run.sh
         env:
           MIGRATION_LINT_BASE: origin/${{ github.base_ref }}
+      - run: tools/migration-lint/immutable.sh
+        env:
+          MIGRATION_LINT_BASE: origin/${{ github.base_ref }}
