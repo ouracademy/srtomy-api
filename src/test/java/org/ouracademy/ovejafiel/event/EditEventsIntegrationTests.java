@@ -2,8 +2,6 @@ package org.ouracademy.ovejafiel.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -27,6 +25,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Editing events end to end over the real schema (see #127): the data of an event, the three
@@ -237,7 +237,7 @@ class EditEventsIntegrationTests {
     var start = nextDay(10);
     createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":3"));
     var events = eventsBetween(start.minusDays(1), start.plusDays(60));
-    var ids = events.findValuesAsText("id");
+    var ids = events.findValuesAsString("id");
     var second = events.get(1).get("id").asText();
     signUpFor(second, openRegistration(second), email("ana"));
 
@@ -245,7 +245,7 @@ class EditEventsIntegrationTests {
 
     assertThat(response.get("notifiedPeople").asInt()).isEqualTo(1);
     var after = eventsBetween(start.minusDays(1), start.plusDays(60));
-    assertThat(after.findValuesAsText("id")).containsExactlyElementsOf(ids);
+    assertThat(after.findValuesAsString("id")).containsExactlyElementsOf(ids);
     assertThat(after)
         .allSatisfy(
             e -> assertThat(OffsetDateTime.parse(e.get("start").asText()).getHour()).isEqualTo(17));
@@ -275,7 +275,7 @@ class EditEventsIntegrationTests {
     // 3 daily from the first day, and the one with a sign-up that was left alone, out of the
     // series.
     assertThat(after).hasSize(4);
-    assertThat(after.findValuesAsText("id")).contains(first, third);
+    assertThat(after.findValuesAsString("id")).contains(first, third);
     JsonNode kept = null;
     for (var e : after) {
       if (e.get("id").asText().equals(third)) {
@@ -285,7 +285,7 @@ class EditEventsIntegrationTests {
     assertThat(kept.get("recurrence").isNull()).isTrue();
     assertThat(kept.get("title").asText()).isEqualTo("Servicio");
     assertThat(json(alice, "/events/" + third + "/registrations")).hasSize(1);
-    assertThat(after.findValuesAsText("title").stream().filter("Servicio"::equals).count())
+    assertThat(after.findValuesAsString("title").stream().filter("Servicio"::equals).count())
         .isEqualTo(4);
   }
 

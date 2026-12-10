@@ -2,8 +2,6 @@ package org.ouracademy.ovejafiel.person;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,6 +22,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * A person has a state (visitor, attendee, member) in each node they belong to: attendee of the
@@ -98,7 +98,7 @@ class MembershipIntegrationTests {
                 churchId))
         .isZero();
     assertThat(
-            json(alice, "/people/" + lucia + "/memberships").findValuesAsText("organizationName"))
+            json(alice, "/people/" + lucia + "/memberships").findValuesAsString("organizationName"))
         .containsExactlyInAnyOrder("Iglesia", "Sede", "Jóvenes");
 
     // The list filters by the state in the node being listed, and by the name on top of it.

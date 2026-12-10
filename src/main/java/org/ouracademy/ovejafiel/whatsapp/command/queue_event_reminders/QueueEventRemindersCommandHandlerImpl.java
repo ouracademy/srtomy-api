@@ -1,7 +1,5 @@
 package org.ouracademy.ovejafiel.whatsapp.command.queue_event_reminders;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -26,6 +24,8 @@ import org.ouracademy.ovejafiel.whatsapp.repository.WhatsAppConnectionRepository
 import org.ouracademy.ovejafiel.whatsapp.repository.WhatsAppReminderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -101,7 +101,7 @@ class QueueEventRemindersCommandHandlerImpl implements QueueEventRemindersComman
     try {
       return JSON.writeValueAsString(
           new WhatsAppPayload(churchId.value(), WhatsAppTemplate.EVENT_REMINDER, variables));
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new IllegalStateException(e);
     }
   }

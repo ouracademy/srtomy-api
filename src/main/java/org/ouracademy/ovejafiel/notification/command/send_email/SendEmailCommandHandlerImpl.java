@@ -1,7 +1,5 @@
 package org.ouracademy.ovejafiel.notification.command.send_email;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.outbox.command.enqueue_message.EnqueueMessageCommand;
 import org.ouracademy.ovejafiel.outbox.command.enqueue_message.EnqueueMessageCommandHandler;
@@ -9,6 +7,8 @@ import org.ouracademy.ovejafiel.outbox.domain.OutboxChannel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Queues the email in the caller's transaction (see the outbox): a task sends it soon after the
@@ -35,7 +35,7 @@ class SendEmailCommandHandlerImpl implements SendEmailCommandHandler {
                   command.to(),
                   JSON.writeValueAsString(content)));
       return new SendEmailResult(queued.id());
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new IllegalStateException("Could not write the email content", e);
     }
   }

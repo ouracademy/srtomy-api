@@ -2,7 +2,6 @@ package org.ouracademy.ovejafiel.shared.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -19,6 +18,7 @@ import org.ouracademy.ovejafiel.iam.domain.RoleBindingId;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.ouracademy.ovejafiel.user.domain.UserPersonLinkId;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Every {@link EntityId} record (PartyId, EventId, ...) is expected to behave the same way; this
