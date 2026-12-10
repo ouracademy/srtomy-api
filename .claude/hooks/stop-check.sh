@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Stop hook: before the agent may finish a turn with uncommitted changes, the
-# code must compile, be formatted and pass ArchitectureTests, a changed production class
-# must come with a changed test, and a new migration must pass the migration lint. On failure it
+# code must compile, be formatted, pass ArchitectureTests and the unit and component tests of what
+# changed, a changed production class must come with a changed test, and a new migration must pass the migration lint. On failure it
 # exits 2, which keeps the agent working with the report in front of it. CI
 # runs the same checks inside `./mvnw verify`, so whatever slips past here is
 # stopped there.
 #
-# Budget: about 30-60 s (compile + one test class). The full suite stays in CI.
+# Budget: about 30-90 s (compile + a few test classes). The full suite stays in CI.
 set -uo pipefail
 
 project_dir="${CLAUDE_PROJECT_DIR:-$(pwd)}"
@@ -54,15 +54,16 @@ fi
 
 # -o: offline, so the hook never waits on the network; the dependencies are
 # already in ~/.m2 after the first build.
+tests="$(python3 .claude/hooks/companion-tests.py --to-run)"
 if output="$(./mvnw -q -o -B spotless:check test \
-  -Dtest=ArchitectureTests -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true 2>&1)"; then
+  "-Dtest=ArchitectureTests${tests:+,$tests}" -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true 2>&1)"; then
   exit 0
 fi
 
 {
-  echo "No termines todavía: compilación, formato o ArchitectureTests fallaron."
+  echo "No termines todavía: compilación, formato, ArchitectureTests o una prueba fallaron."
   echo
-  echo "$output" | grep -E '^\[ERROR\]|Architecture Violation|^(Class|Method|Field|Constructor) <' | head -60
+  echo "$output" | grep -E '^\[ERROR\]|Tests run:.*FAIL|Architecture Violation|^(Class|Method|Field|Constructor) <' | head -60
   echo
   echo "Si es formato: ./mvnw spotless:apply. Si es una regla de ArchitectureTests, corrige el código."
   echo "No agregues excepciones (PENDING_MIGRATION_EXCEPTIONS, ENTITIES_WITH_RAW_IDS) ni relajes"

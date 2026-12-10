@@ -4,6 +4,9 @@ Used by the Stop hook (stop-check.sh): a changed class under src/main/java needs
 under src/test/java that has its name (FooTests, FooIntegrationTests for Foo) or mentions it. The
 level of that test is the testing skill's call. Exits 1 and prints the classes when some
 have none.
+
+With --to-run it prints instead the test classes the hook runs: the changed ones and those named
+`<ChangedClass>Tests`. Integration and smoke tests are left to CI: they need Postgres.
 """
 
 import re
@@ -47,7 +50,21 @@ def missing(changed: list[str], read) -> list[str]:
     return result
 
 
+NEEDS_DATABASE = re.compile(r"(Integration|Smoke)Tests$")
+
+
+def to_run(changed: list[str], existing: list[str]) -> list[str]:
+    tests = {Path(p).stem for p in changed if p.startswith(TEST)}
+    named = {Path(p).stem + "Tests" for p in changed if p.startswith(MAIN) and p.endswith(".java")}
+    tests |= named & {Path(p).stem for p in existing}
+    return sorted(t for t in tests if t.endswith("Tests") and not NEEDS_DATABASE.search(t))
+
+
 if __name__ == "__main__":
+    if "--to-run" in sys.argv:
+        existing = [str(p) for p in Path(TEST).rglob("*.java")]
+        print(",".join(to_run(uncommitted(), existing)))
+        sys.exit(0)
     found = missing(uncommitted(), lambda p: Path(p).read_text(encoding="utf-8"))
     if found:
         print("Estas clases cambiaron y ninguna prueba cambiada las toca:")

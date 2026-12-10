@@ -136,6 +136,7 @@ jobs:
       - run: python3 -B -m unittest discover -q -s scripts -p check_docs_test.py
       # scripts/features.py, the catalog of what the API does, and its tests.
       - run: python3 -B -m unittest discover -q -s scripts -p features_test.py
+      - run: python3 -B -m unittest discover -q -s .claude/hooks -p companion_tests_test.py
 
   language-check:
     name: language policy (code must be in English)
