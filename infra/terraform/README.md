@@ -20,6 +20,8 @@ image tag is more trouble than it's worth for a service this size.
 - `modules/tasks/` — the Cloud Tasks queues of the outbox (`outbox-email`, ...), the retry policy, and the
   permissions the API needs to create tasks.
 - `modules/agent/` — the agent's service account and its own secrets (Anthropic, LangSmith, the secret of the webhook Kapso sends it, and the generated secret that signs the approvals of the portal chat), plus the Auth0 tenant, audience and portal origins its `POST /chat` accepts (outputs for the agent's repository variables).
+- `modules/alerts/` — what the owner hears first, with no agent in the loop: an email when the Cloud Run services log ERROR entries (a log-based metric and an alert policy, at most one email an hour) and, when `billing_account_id` is set, the GCP budget with emails at 50, 80 and 100 %. Error Reporting's own "new error" notifications have no Terraform resource, so the metric stands in for them.
+- `modules/studio-reader/` — the read-only identity of the studio's alert workflow (ouracademy/srtomy-studio#8): a provider in the GitHub Actions pool for that repository's `main` branch and a service account with `roles/errorreporting.viewer` and `roles/monitoring.viewer`, nothing else. The outputs `studio_workload_identity_provider` and `studio_alert_reader_service_account_email` go to the studio as repository variables.
 - `modules/db-secrets/` — wires the Neon module's outputs straight into Secret Manager,
   so the actual DB password never has to pass through a person's hands or a chat.
 - `environments/dev/` — `sr-tommy-dev`.
@@ -56,6 +58,8 @@ your shell before running Terraform:
 export NEON_API_KEY="..."
 export TF_VAR_resend_api_key="re_..."   # Resend API key (invitation and sharing emails)
 ```
+
+**Alerts**: export the owner's address as `TF_VAR_alert_emails='["…"]'` (never commit it) and, to create the budget, `TF_VAR_billing_account_id`. The default budget is `budget_usd = 30` per project; the owner's cap is $100 for everything, the Claude plan included, so set the real figure.
 
 **WhatsApp** (issues #128 to #130; the agent is the repo `ouracademy/srtomy-agent`). Export these too, never commit them:
 
