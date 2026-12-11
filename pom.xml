@@ -311,4 +311,47 @@
 		</plugins>
 	</build>
 
+	<profiles>
+		<profile>
+			<!-- Turns on the git hooks of .githooks in every clone that builds with Maven, people and
+			agents alike: a Claude Duet thread runs no session start hook, so the build is what
+			reaches it. Only in a git checkout (a worktree's .git is a file), so a build from a source
+			copy, such as the buildpack's, skips it; and a missing git does not fail the build. -->
+			<id>git-hooks</id>
+			<activation>
+				<file>
+					<exists>${basedir}/.git</exists>
+				</file>
+			</activation>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-antrun-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>git-hooks-path</id>
+								<phase>initialize</phase>
+								<goals>
+									<goal>run</goal>
+								</goals>
+								<configuration>
+									<target>
+										<exec executable="git" failonerror="false" failifexecutionfails="false">
+											<arg value="-C" />
+											<arg value="${project.basedir}" />
+											<arg value="config" />
+											<arg value="core.hooksPath" />
+											<arg value=".githooks" />
+										</exec>
+									</target>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+
 </project>
