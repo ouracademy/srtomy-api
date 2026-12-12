@@ -6,6 +6,9 @@ set -euo pipefail
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0
 cd "${CLAUDE_PROJECT_DIR:-.}"
 
+# A fresh clone has no git hooks: turn on the ones of this repo (.githooks).
+git config core.hooksPath .githooks
+
 DATABASE=srtommy
 
 # The JDK of .java-version (Maven refuses to compile with an older one).

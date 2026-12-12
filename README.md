@@ -7,7 +7,7 @@ The API of Sr. Tommy, a system for churches: Spring Boot on Cloud Run, Postgres,
 - Install [sdkman](https://sdkman.io/) and the Java of `.java-version`: `sdk list java`, then `sdk install java <version>-amzn` and `sdk use java <version>-amzn`.
 - Start Postgres: `docker compose up -d`.
 - Authenticate to GCP (see below), then run the app: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`.
-- The git hooks of `.githooks` turn on by themselves the first time you build with `./mvnw` (the `git-hooks` profile of `pom.xml`); by hand: `git config core.hooksPath .githooks`.
+- The git hooks of `.githooks` turn on by themselves the first time you build with `./mvnw` (the `git-hooks` profile of `pom.xml`) or when a Claude Code cloud session starts; by hand: `git config core.hooksPath .githooks`. `.githooks/pre-push` runs the first stage of CI before a push.
 - Node 22 or later, if you touch a migration: the migration lint (`tools/migration-lint/`) runs on it; install it with `npm ci` there.
 - Before you call a change done: `./mvnw verify`.
 - What the API does, read from its story test classes without the database: `python3 scripts/features.py` (`--md` for Markdown).
