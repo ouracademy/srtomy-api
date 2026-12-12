@@ -16,12 +16,12 @@ import java.lang.annotation.Target;
 
 /**
  * A phone in international format: {@code +}, the country code and the number, 8 to 15 digits in
- * all, with single spaces or dashes allowed between digits ({@code +51 987 654 321}, the way
- * srtomy-ui's phone field sends it). It is stored as received, not normalised (#166).
+ * all, with single spaces or dashes allowed between digits ({@code +51 987 654 321}). It is stored
+ * as received, not normalised (#166).
  *
- * <p>Optional: {@code null}, an empty string and a bare country code ({@code +51}) mean "no phone".
- * The bare code is accepted because srtomy-ui's phone field starts with one and sends it when
- * nothing was typed; rejecting it would break creating a person or a location without a phone.
+ * <p>Optional: {@code null} and an empty string mean "no phone". A country code alone is too short
+ * to be a phone; the request bodies turn it into "no phone" first with {@link PhoneNumbers#orNone},
+ * because srtomy-ui's forms send it when nothing was typed.
  */
 @Documented
 @Pattern(regexp = PhoneNumber.REGEX)
@@ -31,8 +31,8 @@ import java.lang.annotation.Target;
 @Retention(RUNTIME)
 public @interface PhoneNumber {
 
-  /** Empty, a bare country code, or {@code +} and 8 to 15 digits with single separators. */
-  String REGEX = "^(|\\+\\d{1,3}|\\+\\d(?:[ -]?\\d){7,14})$";
+  /** Empty, or {@code +} and 8 to 15 digits with single separators. */
+  String REGEX = "^(|\\+\\d(?:[ -]?\\d){7,14})$";
 
   String message() default "Debe ser un teléfono con código de país, por ejemplo +51 987 654 321";
 

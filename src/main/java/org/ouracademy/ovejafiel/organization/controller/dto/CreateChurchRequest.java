@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
 import org.ouracademy.ovejafiel.shared.PhoneNumber;
+import org.ouracademy.ovejafiel.shared.PhoneNumbers;
 
 /**
  * A new church with its mandatory first location and its initial positions (cargos). {@code
@@ -16,7 +17,7 @@ import org.ouracademy.ovejafiel.shared.PhoneNumber;
  * @param address Street address of the church. Optional.
  * @param phoneNumber Contact phone number in international format: {@code +}, country code and
  *     number, 8 to 15 digits, with spaces or dashes allowed between digits (+51 987 654 321).
- *     Stored as sent. Optional.
+ *     Stored as sent. Optional: a country code alone (+51) counts as no phone.
  * @param socialLinks Its website and social networks. Optional.
  * @param location The first location (sede) of the church.
  * @param positions Positions to create with their access level. Optional.
@@ -35,6 +36,7 @@ public record CreateChurchRequest(
     @NotNull @Valid CreatorRequest creator) {
 
   public CreateChurchRequest {
+    phoneNumber = PhoneNumbers.orNone(phoneNumber);
     positions = positions == null ? List.of() : positions;
   }
 
@@ -73,7 +75,7 @@ public record CreateChurchRequest(
    * @param address Street address of the location. Optional.
    * @param phoneNumber Contact phone number in international format: {@code +}, country code and
    *     number, 8 to 15 digits, with spaces or dashes allowed between digits (+51 987 654 321).
-   *     Stored as sent. Optional.
+   *     Stored as sent. Optional: a country code alone (+51) counts as no phone.
    * @param socialLinks Its website and social networks. Optional.
    */
   public record LocationInfoRequest(
@@ -81,5 +83,10 @@ public record CreateChurchRequest(
       String description,
       String address,
       @PhoneNumber String phoneNumber,
-      @Valid SocialLinksRequest socialLinks) {}
+      @Valid SocialLinksRequest socialLinks) {
+
+    public LocationInfoRequest {
+      phoneNumber = PhoneNumbers.orNone(phoneNumber);
+    }
+  }
 }

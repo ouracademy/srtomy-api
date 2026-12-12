@@ -79,6 +79,30 @@ class OrganizationRequestTests {
     assertThat(validator.validate(church("", "+51987654321"))).isEmpty();
   }
 
+  @ParameterizedTest
+  @MethodSource("nodeRequests")
+  @DisplayName(
+      "al crear o editar una sede, un grupo o un ministerio, el código de país solo se guarda como"
+          + " sin teléfono")
+  void keepsALoneCountryCodeAsNoNodePhone(OrganizationRequest request) {
+    request.setPhoneNumber("+51");
+
+    assertThat(request.getPhoneNumber()).isNull();
+    assertThat(validator.validateProperty(request, "phoneNumber")).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "al crear una iglesia, el código de país solo, en su teléfono o en el de su sede, se guarda"
+          + " como sin teléfono")
+  void keepsALoneCountryCodeAsNoChurchPhone() {
+    var request = church("+57", "+51");
+
+    assertThat(request.phoneNumber()).isNull();
+    assertThat(request.location().phoneNumber()).isNull();
+    assertThat(validator.validate(request)).isEmpty();
+  }
+
   private static CreateChurchRequest church(String churchPhone, String locationPhone) {
     return new CreateChurchRequest(
         "Church",

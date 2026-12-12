@@ -6,6 +6,7 @@ import java.util.UUID;
 import lombok.Data;
 import org.ouracademy.ovejafiel.organization.domain.MemberVisibility;
 import org.ouracademy.ovejafiel.shared.PhoneNumber;
+import org.ouracademy.ovejafiel.shared.PhoneNumbers;
 
 @Data
 public class OrganizationRequest {
@@ -21,7 +22,7 @@ public class OrganizationRequest {
   /**
    * Contact phone number in international format: {@code +}, country code and number, 8 to 15
    * digits, with spaces or dashes allowed between digits (+51 987 654 321). Stored as sent.
-   * Optional.
+   * Optional: a country code alone (+51) counts as no phone.
    */
   @PhoneNumber String phoneNumber;
 
@@ -42,4 +43,8 @@ public class OrganizationRequest {
    * group or ministry.
    */
   UUID parentId;
+
+  public void setPhoneNumber(String phoneNumber) {
+    this.phoneNumber = PhoneNumbers.orNone(phoneNumber);
+  }
 }

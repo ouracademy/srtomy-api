@@ -38,11 +38,7 @@ class PhoneNumberTests {
         "+51-987-654-321",
         "+5712345678", // 10 digits
         "+12345678", // the shortest: 8 digits
-        "+123456789012345", // the longest: 15 digits
-        // Only a country code: the UI's phone field sends it when nothing was typed.
-        "+51",
-        "+57",
-        "+1"
+        "+123456789012345" // the longest: 15 digits
       })
   void acceptsAnInternationalNumberOrNone(String phone) {
     assertThat(validator.validate(new Contact(phone))).isEmpty();
@@ -55,6 +51,9 @@ class PhoneNumberTests {
         "51987654321",
         "+51abc",
         "+51 98765432a",
+        "+51", // only a country code: too short to be a phone
+        "+57",
+        "+1",
         "+1234567", // 7 digits
         "+1234567890123456", // 16 digits
         "+",

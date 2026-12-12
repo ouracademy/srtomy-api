@@ -13,6 +13,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.ouracademy.ovejafiel.person.domain.MemberState;
 import org.ouracademy.ovejafiel.shared.PhoneNumber;
+import org.ouracademy.ovejafiel.shared.PhoneNumbers;
 
 @Getter
 @Setter
@@ -26,7 +27,8 @@ public class CreatePersonRequest {
 
   /**
    * Phone number in international format: {@code +}, country code and number, 8 to 15 digits, with
-   * spaces or dashes allowed between digits (+51 987 654 321). Stored as sent. Optional.
+   * spaces or dashes allowed between digits (+51 987 654 321). Stored as sent. Optional: a country
+   * code alone (+51) counts as no phone.
    */
   @PhoneNumber String phoneNumber;
 
@@ -58,4 +60,8 @@ public class CreatePersonRequest {
 
   /** Id of the node (church, location, group or ministry) the person is registered in. */
   @NotNull UUID organizationId;
+
+  public void setPhoneNumber(String phoneNumber) {
+    this.phoneNumber = PhoneNumbers.orNone(phoneNumber);
+  }
 }

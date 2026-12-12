@@ -642,6 +642,27 @@ class PersonControllerTests {
       verifyNoInteractions(updatePersonCommandHandler);
     }
 
+    @Test
+    @DisplayName(
+        "al crear una persona, el código de país solo, que el portal envía si no se escribió un"
+            + " número, llega al registro como sin teléfono")
+    void createKeepsALoneCountryCodeAsNoPhone() {
+      given(createPersonCommandHandler.handle(any()))
+          .willReturn(new CreatePersonResult(PartyId.generate()));
+
+      assertThat(
+              mvc.post()
+                  .uri("/v1/people")
+                  .header("Authorization", bearerHeader())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(withPhone("+51")))
+          .hasStatus(HttpStatus.CREATED);
+
+      var command = ArgumentCaptor.forClass(CreatePersonCommand.class);
+      verify(createPersonCommandHandler).handle(command.capture());
+      assertThat(command.getValue().info().phoneNumber()).isNull();
+    }
+
     private static String withPhone(String phone) {
       return """
           {"firstName":"Ana","lastName":"Diaz","phoneNumber":"%s","organizationId":"%s"}

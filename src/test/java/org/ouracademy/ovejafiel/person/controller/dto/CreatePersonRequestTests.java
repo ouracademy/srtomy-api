@@ -55,6 +55,18 @@ class CreatePersonRequestTests {
     assertThat(phoneViolations(request)).isEmpty();
   }
 
+  @ParameterizedTest
+  @MethodSource("requests")
+  @DisplayName(
+      "al crear o editar una persona, el código de país solo, que el portal envía si no se escribió"
+          + " un número, se guarda como sin teléfono")
+  void keepsALoneCountryCodeAsNoPhone(CreatePersonRequest request) {
+    request.setPhoneNumber("+51");
+
+    assertThat(request.getPhoneNumber()).isNull();
+    assertThat(phoneViolations(request)).isEmpty();
+  }
+
   private static Set<ConstraintViolation<CreatePersonRequest>> phoneViolations(
       CreatePersonRequest request) {
     return validator.validateProperty(request, "phoneNumber");
