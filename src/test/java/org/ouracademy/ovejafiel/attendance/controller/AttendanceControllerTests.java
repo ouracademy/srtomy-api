@@ -13,6 +13,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.ouracademy.ovejafiel.attendance.command.change_attendance.ChangeAttendanceCommand;
+import org.ouracademy.ovejafiel.attendance.command.change_attendance.ChangeAttendanceCommandHandler;
 import org.ouracademy.ovejafiel.attendance.command.register_attendance.RegisterAttendanceCommand;
 import org.ouracademy.ovejafiel.attendance.command.register_attendance.RegisterAttendanceCommandHandler;
 import org.ouracademy.ovejafiel.attendance.command.register_attendance.RegisterAttendanceResult;
@@ -55,6 +57,7 @@ class AttendanceControllerTests {
       getAttendanceSummaryQueryHandler;
 
   @MockitoBean RegisterAttendanceCommandHandler registerAttendanceCommandHandler;
+  @MockitoBean ChangeAttendanceCommandHandler changeAttendanceCommandHandler;
   @MockitoBean FindEventOrganizationQueryHandler findEventOrganizationQueryHandler;
   @MockitoBean AuthorizeQueryHandler authorizeQueryHandler;
 
@@ -217,5 +220,39 @@ class AttendanceControllerTests {
                 .content("{\"personIds\": []}"))
         .hasStatus(403);
     verifyNoInteractions(registerAttendanceCommandHandler);
+  }
+
+  @Test
+  void changingAttendanceMapsTheListsToACommandAndReturns204() {
+    var eventId = EventId.generate();
+    var personId = UUID.randomUUID();
+
+    assertThat(
+            mvc.patch()
+                .uri("/v1/events/" + eventId.value() + "/attendance")
+                .header("Authorization", bearerHeader())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"present\": [\"%s\"]}".formatted(personId)))
+        .hasStatus(204);
+
+    verify(changeAttendanceCommandHandler)
+        .handle(new ChangeAttendanceCommand(eventId, List.of(new PartyId(personId)), List.of()));
+  }
+
+  @Test
+  void changingAttendanceNeedsAttendanceWriteOnTheEventsNode() {
+    given(
+            authorizeQueryHandler.handle(
+                new AuthorizeQuery("test-user", EVENT_ORGANIZATION, Permission.ATTENDANCE_WRITE)))
+        .willThrow(new AccessDeniedException("no"));
+
+    assertThat(
+            mvc.patch()
+                .uri("/v1/events/" + UUID.randomUUID() + "/attendance")
+                .header("Authorization", bearerHeader())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"absent\": [\"%s\"]}".formatted(UUID.randomUUID())))
+        .hasStatus(403);
+    verifyNoInteractions(changeAttendanceCommandHandler);
   }
 }
