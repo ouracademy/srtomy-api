@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.UUID;
 import lombok.Data;
 import org.ouracademy.ovejafiel.organization.domain.MemberVisibility;
+import org.ouracademy.ovejafiel.shared.PhoneNumber;
 
 @Data
 public class OrganizationRequest {
@@ -17,8 +18,12 @@ public class OrganizationRequest {
   /** Street address where it meets. Optional. */
   String address;
 
-  /** Contact phone number. Optional. */
-  String phoneNumber;
+  /**
+   * Contact phone number in international format: {@code +}, country code and number, 8 to 15
+   * digits, with spaces or dashes allowed between digits (+51 987 654 321). Stored as sent.
+   * Optional.
+   */
+  @PhoneNumber String phoneNumber;
 
   /** Its website and social networks. Optional. */
   @Valid SocialLinksRequest socialLinks;
