@@ -20,6 +20,7 @@ Before writing, changing or reviewing a test, follow the `testing` skill (`.clau
 - Do not restate a config file (package.json, pom.xml, tsconfig.json, the CI workflows, the lint rules): name the file. A copy goes stale, and then two places disagree.
 - When you change behaviour, update the one doc that describes it, and remove what no longer exists.
 - In a review, a repeated or stale fact is a defect, like a bug.
+- A diagram comes with a short paragraph next to it that says what it shows, what each box or arrow means and who or what causes each step; for a state diagram, whether the states are stored or computed. The rule is in [srtomy-studio](https://github.com/ouracademy/srtomy-studio/blob/main/docs/agents/evidence.md).
 - `scripts/check-docs.py` catches what needs no judgement (a path that does not exist, a package that is not a dependency, a sentence copied word for word); the rest is this rule.
 
 ## Pull requests
