@@ -86,12 +86,15 @@ class ChangeAttendanceCommandHandlerImplTests {
     lenient().when(entityManager.getReference(Person.class, luis.getId())).thenReturn(luis);
   }
 
+  private ChangeAttendanceCommand command(List<Person> present, List<Person> absent) {
+    return new ChangeAttendanceCommand(
+        eventId,
+        present.stream().map(Person::getId).toList(),
+        absent.stream().map(Person::getId).toList());
+  }
+
   private ChangeAttendanceResult change(List<Person> present, List<Person> absent) {
-    return handler.handle(
-        new ChangeAttendanceCommand(
-            eventId,
-            present.stream().map(Person::getId).toList(),
-            absent.stream().map(Person::getId).toList()));
+    return handler.handle(command(present, absent));
   }
 
   @Test
@@ -150,7 +153,9 @@ class ChangeAttendanceCommandHandlerImplTests {
 
   @Test
   void theSamePersonInBothListsIsRefused() {
-    assertThatThrownBy(() -> change(List.of(ana, luis), List.of(luis)))
+    var command = command(List.of(ana, luis), List.of(luis));
+
+    assertThatThrownBy(() -> handler.handle(command))
         .isInstanceOf(DomainValidationException.class)
         .hasMessageContaining("absent");
 
@@ -163,7 +168,9 @@ class ChangeAttendanceCommandHandlerImplTests {
 
   @Test
   void nothingToChangeIsRefused() {
-    assertThatThrownBy(() -> change(List.of(), List.of()))
+    var command = command(List.of(), List.of());
+
+    assertThatThrownBy(() -> handler.handle(command))
         .isInstanceOf(DomainValidationException.class)
         .hasMessageContaining("present")
         .hasMessageContaining("absent");
@@ -180,7 +187,9 @@ class ChangeAttendanceCommandHandlerImplTests {
     when(findEventByIdQueryHandler.handle(new FindEventByIdQuery(eventId)))
         .thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> change(List.of(ana), List.of()))
+    var command = command(List.of(ana), List.of());
+
+    assertThatThrownBy(() -> handler.handle(command))
         .isInstanceOf(NoSuchElementException.class)
         .hasMessageContaining(eventId.value().toString());
 
@@ -199,7 +208,9 @@ class ChangeAttendanceCommandHandlerImplTests {
       when(findPeopleByIdsQueryHandler.handle(any(FindPeopleByIdsQuery.class)))
           .thenReturn(List.of(personResult(ana.getId(), "Ana", "Paz")));
 
-      assertThatThrownBy(() -> change(lists.get(0), lists.get(1)))
+      var command = command(lists.get(0), lists.get(1));
+
+      assertThatThrownBy(() -> handler.handle(command))
           .isInstanceOf(NoSuchElementException.class)
           .hasMessageStartingWith("People not found")
           .hasMessageContaining(stranger.getId().value().toString())
