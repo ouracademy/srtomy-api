@@ -4,8 +4,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
+import org.ouracademy.ovejafiel.attendance.command.change_attendance.ChangeAttendanceCommand;
+import org.ouracademy.ovejafiel.attendance.command.change_attendance.ChangeAttendanceCommandHandler;
 import org.ouracademy.ovejafiel.attendance.command.register_attendance.RegisterAttendanceCommand;
 import org.ouracademy.ovejafiel.attendance.command.register_attendance.RegisterAttendanceCommandHandler;
+import org.ouracademy.ovejafiel.attendance.controller.dto.AttendanceChangeRequest;
 import org.ouracademy.ovejafiel.attendance.controller.dto.AttendanceRequest;
 import org.ouracademy.ovejafiel.attendance.controller.dto.AttendanceSummaryResponse;
 import org.ouracademy.ovejafiel.attendance.controller.dto.EventAttendanceResponse;
@@ -21,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -38,6 +42,7 @@ public class AttendanceController {
   GetAttendanceQueryHandler getAttendanceQueryHandler;
   GetAttendanceSummaryQueryHandler getAttendanceSummaryQueryHandler;
   RegisterAttendanceCommandHandler registerAttendanceCommandHandler;
+  ChangeAttendanceCommandHandler changeAttendanceCommandHandler;
   EventAuthorization eventAuthorization;
 
   /**
@@ -86,8 +91,9 @@ public class AttendanceController {
 
   /**
    * Saves the attendance list of an event, replacing the previous one. The people in {@code
-   * personIds} are present and nobody else is, so send the complete list. Needs {@code
-   * attendance.write} on the node of the event.
+   * personIds} are present and nobody else is, so send the complete list: a mark made by QR after
+   * the list was read is lost. To mark or take off only some people, use {@code PATCH} on the same
+   * path. Needs {@code attendance.write} on the node of the event.
    *
    * @param id Id of the event or course.
    */
@@ -101,5 +107,28 @@ public class AttendanceController {
     registerAttendanceCommandHandler.handle(
         new RegisterAttendanceCommand(
             new EventId(id), attendanceRequest.personIds().stream().map(PartyId::new).toList()));
+  }
+
+  /**
+   * Marks some people present and takes others off the attendance list of an event, in one call,
+   * without touching anybody else: marks made by QR in the meantime are kept. Marking someone
+   * already present, or taking off someone who is not on the list, changes nothing. Answers 204;
+   * 400 when both lists are empty or a person is in both. Needs {@code attendance.write} on the
+   * node of the event.
+   *
+   * @param id Id of the event or course.
+   */
+  @PatchMapping("{id}/attendance")
+  @ResponseStatus(code = HttpStatus.NO_CONTENT)
+  public void changeAttendance(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID id,
+      @RequestBody AttendanceChangeRequest request) {
+    eventAuthorization.require(jwt, id, Permission.ATTENDANCE_WRITE);
+    changeAttendanceCommandHandler.handle(
+        new ChangeAttendanceCommand(
+            new EventId(id),
+            request.present().stream().map(PartyId::new).toList(),
+            request.absent().stream().map(PartyId::new).toList()));
   }
 }
