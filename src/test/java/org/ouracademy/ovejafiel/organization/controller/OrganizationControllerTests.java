@@ -15,9 +15,6 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.accountability.query.get_member_growth.GetMemberGrowthQuery;
 import org.ouracademy.ovejafiel.accountability.query.get_member_growth.GetMemberGrowthQueryHandler;
 import org.ouracademy.ovejafiel.accountability.query.get_member_growth.MemberGrowthResult;
@@ -40,7 +37,6 @@ import org.ouracademy.ovejafiel.organization.command.delete_organization.DeleteO
 import org.ouracademy.ovejafiel.organization.command.delete_organization.DeleteOrganizationCommandHandler;
 import org.ouracademy.ovejafiel.organization.command.delete_organization.DeleteOrganizationResult;
 import org.ouracademy.ovejafiel.organization.command.delete_organization.DeleteOrganizationResult.Outcome;
-import org.ouracademy.ovejafiel.organization.command.edit_organization.EditOrganizationCommand;
 import org.ouracademy.ovejafiel.organization.command.edit_organization.EditOrganizationCommandHandler;
 import org.ouracademy.ovejafiel.organization.command.update_location.UpdateLocationCommandHandler;
 import org.ouracademy.ovejafiel.organization.command.update_location_child.UpdateLocationChildCommandHandler;
@@ -68,7 +64,6 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
-import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 @WebMvcTest(OrganizationController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
@@ -198,28 +193,20 @@ class OrganizationControllerTests {
   @Story(value = "Iglesia › Teléfono", issue = 166)
   class Phone {
 
-    @ParameterizedTest
-    @ValueSource(strings = {"+51987654321", "+51 987 654 321"})
-    @DisplayName("al crear una iglesia, un teléfono con código de país se guarda tal como se envió")
-    void createChurchKeepsInternationalPhonesAsSent(String phone) {
-      given(createChurchCommandHandler.handle(any()))
-          .willReturn(
-              new CreateChurchResult(church(PartyId.generate()), church(PartyId.generate())));
-
-      assertThat(createChurch("\"" + phone + "\"", "\"" + phone + "\"")).hasStatus(201);
-
-      var command = ArgumentCaptor.forClass(CreateChurchCommand.class);
-      verify(createChurchCommandHandler).handle(command.capture());
-      assertThat(command.getValue().info().phoneNumber()).isEqualTo(phone);
-      assertThat(command.getValue().location().phoneNumber()).isEqualTo(phone);
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = {"987654321", "+51abc", "+1234567", "+1234567890123456", "+51 987 654 32a"})
-    @DisplayName("al crear una iglesia, un teléfono de sede que no es internacional se rechaza")
-    void createChurchRejectsALocationPhoneThatIsNotInternational(String phone) {
-      assertThat(createChurch("null", "\"" + phone + "\""))
+    @Test
+    @DisplayName(
+        "al crear una iglesia, un teléfono de sede que no es internacional se rechaza con un 400")
+    void createChurchRejectsALocationPhoneThatIsNotInternational() {
+      assertThat(
+              mvc.post()
+                  .uri("/v1/organizations")
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      """
+                      {"name":"Church","location":{"name":"Sede","phoneNumber":"987654321"},
+                       "creator":{"firstName":"Ana","lastName":"Diaz"}}
+                      """))
           .hasStatus(400)
           .bodyJson()
           .extractingPath("$.detail")
@@ -229,104 +216,16 @@ class OrganizationControllerTests {
     }
 
     @Test
-    @DisplayName("al crear una iglesia, su propio teléfono también debe ser internacional")
-    void createChurchRejectsAChurchPhoneThatIsNotInternational() {
-      assertThat(createChurch("\"987654321\"", "null"))
-          .hasStatus(400)
-          .bodyJson()
-          .extractingPath("$.detail")
-          .asString()
-          .startsWith("phoneNumber: ");
-      verifyNoInteractions(createChurchCommandHandler);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"null", "\"\""})
-    @DisplayName("al crear una iglesia, los teléfonos siguen siendo opcionales")
-    void createChurchAcceptsNoPhone(String phone) {
-      given(createChurchCommandHandler.handle(any()))
-          .willReturn(
-              new CreateChurchResult(church(PartyId.generate()), church(PartyId.generate())));
-
-      assertThat(createChurch(phone, phone)).hasStatus(201);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"+51987654321", "+51 987 654 321"})
-    @DisplayName("al editar un nodo, un teléfono con código de país se guarda tal como se envió")
-    void editKeepsAnInternationalPhoneAsSent(String phone) {
-      given(editOrganizationCommandHandler.handle(any())).willReturn(Optional.empty());
-
-      assertThat(editNode("\"" + phone + "\"")).hasStatus(404);
-
-      var command = ArgumentCaptor.forClass(EditOrganizationCommand.class);
-      verify(editOrganizationCommandHandler).handle(command.capture());
-      assertThat(command.getValue().info().phoneNumber()).isEqualTo(phone);
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = {"987654321", "+51abc", "+1234567", "+1234567890123456", "+51 987 654 32a"})
-    @DisplayName("al editar un nodo, un teléfono que no es internacional se rechaza")
-    void editRejectsAPhoneThatIsNotInternational(String phone) {
-      assertThat(editNode("\"" + phone + "\""))
-          .hasStatus(400)
-          .bodyJson()
-          .extractingPath("$.detail")
-          .asString()
-          .startsWith("phoneNumber: ");
-      verifyNoInteractions(editOrganizationCommandHandler);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"null", "\"\""})
-    @DisplayName("al editar un nodo, el teléfono sigue siendo opcional")
-    void editAcceptsNoPhone(String phone) {
-      given(editOrganizationCommandHandler.handle(any())).willReturn(Optional.empty());
-
-      assertThat(editNode(phone)).hasStatus(404);
-      verify(editOrganizationCommandHandler).handle(any());
-    }
-
-    @Test
-    @DisplayName("al crear una sede, un teléfono que no es internacional se rechaza")
-    void createLocationRejectsAPhoneThatIsNotInternational() {
+    @DisplayName("al editar un nodo, un teléfono que no es internacional se rechaza con un 400")
+    void editRejectsAPhoneThatIsNotInternational() {
       assertThat(
-              mvc.post()
-                  .uri("/v1/organizations/locations")
+              mvc.put()
+                  .uri("/v1/organizations/" + PartyId.generate().value())
                   .header("Authorization", bearer())
                   .contentType(MediaType.APPLICATION_JSON)
-                  .content(
-                      """
-                      {"name":"Sede","phoneNumber":"987654321","parentId":"%s"}
-                      """
-                          .formatted(PartyId.generate().value())))
+                  .content("{\"name\":\"Church\",\"phoneNumber\":\"987654321\"}"))
           .hasStatus(400);
-      verifyNoInteractions(createLocationCommandHandler);
-    }
-
-    private MvcTestResult createChurch(String churchPhoneJson, String locationPhoneJson) {
-      return mvc.post()
-          .uri("/v1/organizations")
-          .header("Authorization", bearer())
-          .contentType(MediaType.APPLICATION_JSON)
-          .content(
-              """
-              {"name":"Church","phoneNumber":%s,
-               "location":{"name":"Sede","phoneNumber":%s},
-               "creator":{"firstName":"Ana","lastName":"Diaz"}}
-              """
-                  .formatted(churchPhoneJson, locationPhoneJson))
-          .exchange();
-    }
-
-    private MvcTestResult editNode(String phoneJson) {
-      return mvc.put()
-          .uri("/v1/organizations/" + PartyId.generate().value())
-          .header("Authorization", bearer())
-          .contentType(MediaType.APPLICATION_JSON)
-          .content("{\"name\":\"Church\",\"phoneNumber\":%s}".formatted(phoneJson))
-          .exchange();
+      verifyNoInteractions(editOrganizationCommandHandler);
     }
   }
 

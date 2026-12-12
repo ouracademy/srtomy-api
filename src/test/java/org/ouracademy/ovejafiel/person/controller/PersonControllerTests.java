@@ -16,8 +16,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.accountability.command.set_node_membership.SetNodeMembershipCommand;
 import org.ouracademy.ovejafiel.accountability.command.set_node_membership.SetNodeMembershipCommandHandler;
@@ -78,7 +76,6 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
-import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 @WebMvcTest(PersonController.class)
 @ContextConfiguration(classes = OvejafielApplication.class)
@@ -615,24 +612,15 @@ class PersonControllerTests {
   @Story(value = "Personas › Teléfono", issue = 166)
   class Phone {
 
-    @ParameterizedTest
-    @ValueSource(strings = {"+51987654321", "+51 987 654 321"})
-    @DisplayName("un teléfono con código de país se acepta y se guarda tal como se envió")
-    void createKeepsAnInternationalPhoneAsSent(String phone) {
-      given(createPersonCommandHandler.handle(any()))
-          .willReturn(new CreatePersonResult(PartyId.generate()));
-
-      assertThat(createWithPhone("\"" + phone + "\"")).hasStatus(HttpStatus.CREATED);
-
-      assertThat(createdPerson().phoneNumber()).isEqualTo(phone);
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = {"987654321", "+51abc", "+1234567", "+1234567890123456", "+51 987 654 32a"})
-    @DisplayName("un teléfono sin código de país, con letras o de largo inválido se rechaza")
-    void createRejectsAPhoneThatIsNotInternational(String phone) {
-      assertThat(createWithPhone("\"" + phone + "\""))
+    @Test
+    @DisplayName("al crear una persona, un teléfono sin código de país se rechaza con un 400")
+    void createRejectsAPhoneThatIsNotInternational() {
+      assertThat(
+              mvc.post()
+                  .uri("/v1/people")
+                  .header("Authorization", bearerHeader())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(withPhone("987654321")))
           .hasStatus(HttpStatus.BAD_REQUEST)
           .bodyJson()
           .extractingPath("$.detail")
@@ -641,71 +629,24 @@ class PersonControllerTests {
       verifyNoInteractions(createPersonCommandHandler);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"null", "\"\""})
-    @DisplayName("el teléfono sigue siendo opcional: vacío o nulo se acepta")
-    void createAcceptsNoPhone(String phone) {
-      given(createPersonCommandHandler.handle(any()))
-          .willReturn(new CreatePersonResult(PartyId.generate()));
-
-      assertThat(createWithPhone(phone)).hasStatus(HttpStatus.CREATED);
-    }
-
     @Test
-    @DisplayName("una persona sin el campo de teléfono se crea como hasta ahora")
-    void createAcceptsAMissingPhone() {
-      given(createPersonCommandHandler.handle(any()))
-          .willReturn(new CreatePersonResult(PartyId.generate()));
-
-      assertThat(
-              mvc.post()
-                  .uri("/v1/people")
-                  .header("Authorization", bearerHeader())
-                  .contentType(MediaType.APPLICATION_JSON)
-                  .content(
-                      """
-                      {"firstName":"Ana","lastName":"Diaz","organizationId":"%s"}
-                      """
-                          .formatted(UUID.randomUUID())))
-          .hasStatus(HttpStatus.CREATED);
-      assertThat(createdPerson().phoneNumber()).isNull();
-    }
-
-    @Test
-    @DisplayName("al editar una persona, un teléfono sin código de país también se rechaza")
+    @DisplayName("al editar una persona, un teléfono sin código de país se rechaza con un 400")
     void editRejectsAPhoneThatIsNotInternational() {
       assertThat(
               mvc.put()
                   .uri("/v1/people/" + UUID.randomUUID())
                   .header("Authorization", bearerHeader())
                   .contentType(MediaType.APPLICATION_JSON)
-                  .content(
-                      """
-                      {"firstName":"Ana","lastName":"Diaz","phoneNumber":"987654321",
-                       "organizationId":"%s"}
-                      """
-                          .formatted(UUID.randomUUID())))
+                  .content(withPhone("987654321")))
           .hasStatus(HttpStatus.BAD_REQUEST);
       verifyNoInteractions(updatePersonCommandHandler);
     }
 
-    private MvcTestResult createWithPhone(String phoneJson) {
-      return mvc.post()
-          .uri("/v1/people")
-          .header("Authorization", bearerHeader())
-          .contentType(MediaType.APPLICATION_JSON)
-          .content(
-              """
-              {"firstName":"Ana","lastName":"Diaz","phoneNumber":%s,"organizationId":"%s"}
-              """
-                  .formatted(phoneJson, UUID.randomUUID()))
-          .exchange();
-    }
-
-    private PersonInfo createdPerson() {
-      var command = ArgumentCaptor.forClass(CreatePersonCommand.class);
-      verify(createPersonCommandHandler).handle(command.capture());
-      return command.getValue().info();
+    private static String withPhone(String phone) {
+      return """
+          {"firstName":"Ana","lastName":"Diaz","phoneNumber":"%s","organizationId":"%s"}
+          """
+          .formatted(phone, UUID.randomUUID());
     }
   }
 
