@@ -8,7 +8,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.UUID;
 import lombok.Getter;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
@@ -19,7 +18,7 @@ public class EventNotice {
 
   public static final int MAX_LENGTH = 1000;
 
-  @Id UUID id = UUID.randomUUID();
+  @Id EventNoticeId id = EventNoticeId.generate();
 
   @ManyToOne(optional = false)
   Event event;

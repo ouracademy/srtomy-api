@@ -3,10 +3,8 @@ package org.ouracademy.ovejafiel.accountability.domain;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import java.time.LocalDateTime;
-import java.util.UUID;
 import lombok.Getter;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
-import org.ouracademy.ovejafiel.shared.domain.IdGenerator;
 
 /**
  * One step in how a person relates to a node: they joined (no {@code fromState}), changed state
@@ -17,7 +15,7 @@ import org.ouracademy.ovejafiel.shared.domain.IdGenerator;
 @Getter
 public class MemberStateEvent {
 
-  @Id UUID id = IdGenerator.newUuidV7();
+  @Id MemberStateEventId id = MemberStateEventId.generate();
 
   PartyId personId;
 

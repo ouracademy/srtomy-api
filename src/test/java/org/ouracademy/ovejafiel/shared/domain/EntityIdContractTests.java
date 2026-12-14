@@ -11,8 +11,11 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityId;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityTypeId;
+import org.ouracademy.ovejafiel.accountability.domain.MemberStateEventId;
 import org.ouracademy.ovejafiel.complaint.domain.ComplaintId;
 import org.ouracademy.ovejafiel.event.domain.EventId;
+import org.ouracademy.ovejafiel.event.domain.EventNoticeId;
+import org.ouracademy.ovejafiel.event.domain.SubEventCheckInId;
 import org.ouracademy.ovejafiel.iam.domain.IamRoleId;
 import org.ouracademy.ovejafiel.iam.domain.RoleBindingId;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
@@ -38,7 +41,10 @@ class EntityIdContractTests {
         idType("UserId", UserId::generate, UserId::new),
         idType("UserPersonLinkId", UserPersonLinkId::generate, UserPersonLinkId::new),
         idType("IamRoleId", IamRoleId::generate, IamRoleId::new),
-        idType("RoleBindingId", RoleBindingId::generate, RoleBindingId::new));
+        idType("RoleBindingId", RoleBindingId::generate, RoleBindingId::new),
+        idType("MemberStateEventId", MemberStateEventId::generate, MemberStateEventId::new),
+        idType("EventNoticeId", EventNoticeId::generate, EventNoticeId::new),
+        idType("SubEventCheckInId", SubEventCheckInId::generate, SubEventCheckInId::new));
   }
 
   private static Arguments idType(

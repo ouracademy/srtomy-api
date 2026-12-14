@@ -5,10 +5,12 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.ouracademy.ovejafiel.accountability.domain.MemberStateEvent;
+import org.ouracademy.ovejafiel.accountability.domain.MemberStateEventId;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
-public interface MemberStateEventRepository extends JpaRepository<MemberStateEvent, UUID> {
+public interface MemberStateEventRepository
+    extends JpaRepository<MemberStateEvent, MemberStateEventId> {
 
   /** Every event in those organizations, in the order they happened. */
   @Query(

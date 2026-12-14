@@ -8,7 +8,6 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.domain.JavaParameterizedType;
@@ -78,17 +77,6 @@ class ArchitectureTests {
    * now that every module has been migrated.
    */
   private static final Map<String, List<String>> PENDING_MIGRATION_EXCEPTIONS = Map.of();
-
-  /**
-   * Entities that still use a raw id instead of their own {@code EntityId} record
-   * (docs/code-style.md, "Entity ids"). Changing them touches their mapping and migrations; see
-   * item 41 of docs/tech-debt-and-future-work.md. Do not add new ones.
-   */
-  private static final List<String> ENTITIES_WITH_RAW_IDS =
-      List.of(
-          "org.ouracademy.ovejafiel.accountability.domain.MemberStateEvent",
-          "org.ouracademy.ovejafiel.event.domain.EventNotice",
-          "org.ouracademy.ovejafiel.event.domain.SubEventCheckIn");
 
   /**
    * The one class of {@code shared} allowed to know the modules: Hibernate needs every {@code
@@ -345,10 +333,6 @@ class ArchitectureTests {
       fields()
           .that()
           .areAnnotatedWith("jakarta.persistence.Id")
-          .and(
-              DescribedPredicate.describe(
-                  "are not in " + ENTITIES_WITH_RAW_IDS,
-                  (JavaField field) -> !ENTITIES_WITH_RAW_IDS.contains(field.getOwner().getName())))
           .should()
           .haveRawType(
               DescribedPredicate.describe(

@@ -15,12 +15,15 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityId;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityTypeId;
+import org.ouracademy.ovejafiel.accountability.domain.MemberStateEventId;
 import org.ouracademy.ovejafiel.complaint.domain.ComplaintId;
 import org.ouracademy.ovejafiel.event.domain.EventId;
+import org.ouracademy.ovejafiel.event.domain.EventNoticeId;
 import org.ouracademy.ovejafiel.event.domain.EventRegistrationId;
 import org.ouracademy.ovejafiel.event.domain.EventRegistrationSetupId;
 import org.ouracademy.ovejafiel.event.domain.EventSeriesId;
 import org.ouracademy.ovejafiel.event.domain.EventShareId;
+import org.ouracademy.ovejafiel.event.domain.SubEventCheckInId;
 import org.ouracademy.ovejafiel.event.domain.TicketTypeId;
 import org.ouracademy.ovejafiel.iam.domain.IamRoleId;
 import org.ouracademy.ovejafiel.iam.domain.RoleBindingId;
@@ -44,7 +47,7 @@ class EntityIdTypeContributorTests {
 
     @SuppressWarnings("unchecked")
     ArgumentCaptor<JavaType<?>> captor = ArgumentCaptor.forClass(JavaType.class);
-    verify(javaTypeRegistry, times(16)).addDescriptor(captor.capture());
+    verify(javaTypeRegistry, times(19)).addDescriptor(captor.capture());
 
     assertThat(captor.getAllValues())
         .<Class<?>>extracting(JavaType::getJavaTypeClass)
@@ -64,6 +67,9 @@ class EntityIdTypeContributorTests {
             UserPersonLinkId.class,
             IamRoleId.class,
             RoleBindingId.class,
-            OutboxMessageId.class);
+            OutboxMessageId.class,
+            MemberStateEventId.class,
+            EventNoticeId.class,
+            SubEventCheckInId.class);
   }
 }
