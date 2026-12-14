@@ -7,7 +7,7 @@ The README says how to set up and run the API and `docs/code-style.md` how the c
 
 ## Checks
 
-- Never add entries to the exception lists of `ArchitectureTests` (`PENDING_MIGRATION_EXCEPTIONS`, `ENTITIES_WITH_RAW_IDS`) to make it pass: fix the code.
+- Never add entries to the exception list of `ArchitectureTests` (`PENDING_MIGRATION_EXCEPTIONS`) to make it pass: fix the code.
 - The Claude Code hooks in `.claude/` format on every edit (Spotless) and run the checks when a turn ends. The migration lint (`tools/migration-lint/run.sh`) runs in that end-of-turn hook and in `.githooks/pre-commit`; both do nothing without that folder or its `npm ci`. A migration that is already on `main` is never edited: `tools/migration-lint/immutable.sh` refuses it, in pre-commit and in CI.
 
 ## Tests

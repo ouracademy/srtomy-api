@@ -164,6 +164,19 @@
 	<dependencyManagement>
 		<dependencies>
 			<dependency>
+				<!-- Spring Boot already manages OpenTelemetry (opentelemetry.version),
+				but BOMs imported here are processed before the ones inherited from
+				the parent, so spring-cloud-gcp-dependencies would win with an older
+				opentelemetry-api (GHSA-ccrj-gw8r-854m, #200). Importing Boot's own
+				version first keeps it. Remove when spring-cloud-gcp's BOM brings
+				OpenTelemetry at Boot's version or later (tech debt item 46). -->
+				<groupId>io.opentelemetry</groupId>
+				<artifactId>opentelemetry-bom</artifactId>
+				<version>${opentelemetry.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+			<dependency>
 				<groupId>org.springframework.cloud</groupId>
 				<artifactId>spring-cloud-dependencies</artifactId>
 				<version>${spring-cloud.version}</version>

@@ -9,7 +9,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.UUID;
 import lombok.Getter;
 
 /**
@@ -21,7 +20,7 @@ import lombok.Getter;
 @Table(name = "event_registration_check_in")
 public class SubEventCheckIn {
 
-  @Id UUID id = UUID.randomUUID();
+  @Id SubEventCheckInId id = SubEventCheckInId.generate();
 
   @ManyToOne(optional = false)
   EventRegistration registration;
