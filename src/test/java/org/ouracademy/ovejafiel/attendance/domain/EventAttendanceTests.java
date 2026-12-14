@@ -78,6 +78,34 @@ class EventAttendanceTests {
   }
 
   @Test
+  void unmarkingSomeoneTakesOnlyThemOff() {
+    var attendance = eventAttendance(event, List.of());
+    var ana = person(PartyId.generate(), "Ana", "Paz");
+    var luis = person(PartyId.generate(), "Luis", "Rey");
+    attendance.markPresent(ana, CheckInSource.MANUAL, null);
+    attendance.markPresent(luis, CheckInSource.QR_EVENT, null);
+
+    var removed = attendance.markAbsent(ana.getId());
+
+    assertThat(removed).isTrue();
+    assertThat(attendance.getPersonIds()).containsExactly(luis.getId());
+    assertThat(attendance.getPersonEventAttendances().get(0).getSource())
+        .isEqualTo(CheckInSource.QR_EVENT);
+  }
+
+  @Test
+  void unmarkingSomeoneWhoIsNotPresentChangesNothing() {
+    var attendance = eventAttendance(event, List.of());
+    var ana = person(PartyId.generate(), "Ana", "Paz");
+    attendance.markPresent(ana, CheckInSource.MANUAL, null);
+
+    var removed = attendance.markAbsent(PartyId.generate());
+
+    assertThat(removed).isFalse();
+    assertThat(attendance.getPersonIds()).containsExactly(ana.getId());
+  }
+
+  @Test
   void theGuestsWithoutANameCannotBeNegative() {
     var attendance = eventAttendance(event, List.of());
 

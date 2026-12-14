@@ -100,6 +100,11 @@ public class EventAttendance {
     return true;
   }
 
+  /** Takes {@code personId} off the attendees; false (and nothing changes) when they were not. */
+  public boolean markAbsent(PartyId personId) {
+    return personEventAttendances.removeIf(mark -> mark.getPerson().getId().equals(personId));
+  }
+
   public void setGuestCount(int guestCount) {
     if (guestCount < 0) {
       throw new DomainValidationException("La cantidad de visitantes no puede ser negativa");

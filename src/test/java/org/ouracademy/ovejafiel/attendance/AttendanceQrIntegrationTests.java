@@ -31,11 +31,14 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Attendance end to end over the real schema: a service without registration, visitors, the QR the
- * usher shows, the QR of a ticket and the visitors who give no name.
+ * usher shows, the QR of a ticket, the visitors who give no name and the leader's changes to the
+ * list next to the marks made by QR.
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, TestEmailConfig.class})
-@Story(value = "Eventos › Asistencia", issue = 124)
+@Story(
+    value = "Eventos › Asistencia",
+    issue = {124, 192})
 class AttendanceQrIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -241,6 +244,52 @@ class AttendanceQrIntegrationTests {
     assertThat(publicGet("/public/attendance/" + laterQr).get("status").asText())
         .isEqualTo("OUT_OF_WINDOW");
     assertThat(statusPublic(HttpMethod.POST, "/public/attendance/" + laterQr)).isEqualTo(400);
+  }
+
+  // --- the leader's changes to the list
+
+  @Test
+  @DisplayName("marcar y quitar personas de la lista no borra a quien marcó su ingreso por QR")
+  void markingAndUnmarkingPeopleKeepsWhoCheckedInByQr() {
+    holdAccess(bob, group, PredefinedRoles.MEMBER.value());
+    read(bodyAs(bob, "/public/attendance/" + qr(serviceId), "{}"));
+    var uri = "/events/" + serviceId + "/attendance";
+    var bobPerson = json(alice, uri).get("marks").get(0).get("personId").asText();
+    var luis =
+        read(body(
+                alice,
+                HttpMethod.POST,
+                "/people",
+                "{\"firstName\":\"Luis\",\"lastName\":\"Rey\",\"organizationId\":\"%s\"}"
+                    .formatted(group)))
+            .asText();
+
+    assertThat(status(alice, HttpMethod.PATCH, uri, "{\"present\":[\"%s\"]}".formatted(luis)))
+        .isEqualTo(204);
+    var attendance = json(alice, uri);
+    assertThat(attendance.get("personIds"))
+        .extracting(JsonNode::asText)
+        .containsExactlyInAnyOrder(bobPerson, luis);
+    assertThat(attendance.get("marks"))
+        .filteredOn(mark -> mark.get("personId").asText().equals(bobPerson))
+        .singleElement()
+        .satisfies(mark -> assertThat(mark.get("source").asText()).isEqualTo("QR_EVENT"));
+
+    // The same person in both lists is refused and the list stays as it was.
+    assertThat(
+            status(
+                alice,
+                HttpMethod.PATCH,
+                uri,
+                "{\"present\":[\"%s\"],\"absent\":[\"%s\"]}".formatted(luis, luis)))
+        .isEqualTo(400);
+    assertThat(json(alice, uri).get("personIds")).hasSize(2);
+
+    assertThat(status(alice, HttpMethod.PATCH, uri, "{\"absent\":[\"%s\"]}".formatted(bobPerson)))
+        .isEqualTo(204);
+    assertThat(json(alice, uri).get("personIds"))
+        .extracting(JsonNode::asText)
+        .containsExactly(luis);
   }
 
   // --- the QR of the ticket
