@@ -153,7 +153,7 @@ class WhatsAppIdentityIntegrationTests {
     @Test
     @DisplayName("un miembro sin cuenta actúa con nivel de miembro y nada más")
     void aMemberWithoutAccountActsAtMemberLevelAndNothingMore() {
-      createPerson("Lucía", "999 111 222", group, null);
+      createPerson("Lucía", "+51 999 111 222", group, null);
 
       var identity = identity("51999111222");
 
@@ -184,7 +184,7 @@ class WhatsAppIdentityIntegrationTests {
                   + " and name = 'Pastor' and category = 'POSITION'",
               String.class,
               churchId);
-      var carlos = createPerson("Carlos", "999 333 444", churchId, pastorType);
+      var carlos = createPerson("Carlos", "+51 999 333 444", churchId, pastorType);
 
       var identity = identity("51999333444");
 
@@ -234,8 +234,8 @@ class WhatsAppIdentityIntegrationTests {
     @Test
     @DisplayName("teléfonos desconocidos, ambiguos o de otros números no reciben token")
     void unknownAndAmbiguousPhonesAndOtherNumbersGetNoToken() {
-      createPerson("Marta", "999 777 888", group, null);
-      createPerson("Mario", "999 777 888", group, null);
+      createPerson("Marta", "+51 999 777 888", group, null);
+      createPerson("Mario", "+51 999 777 888", group, null);
 
       assertThat(identity("51999000000").get("status").asText()).isEqualTo("UNKNOWN");
       assertThat(identity("51999777888").get("status").asText()).isEqualTo("AMBIGUOUS");
@@ -273,7 +273,7 @@ class WhatsAppIdentityIntegrationTests {
     @Test
     @DisplayName("una iglesia desconectada no reconoce a nadie")
     void aDisconnectedChurchRecognizesNobody() {
-      createPerson("Lucía", "999 111 222", group, null);
+      createPerson("Lucía", "+51 999 111 222", group, null);
       jdbc.update(
           "update whatsapp_connection set status = 'DISCONNECTED' where organization_id = ?::uuid",
           churchId);
@@ -304,7 +304,7 @@ class WhatsAppIdentityIntegrationTests {
     @Test
     @DisplayName("STOP apaga los avisos para ese teléfono")
     void stopTurnsTheNoticesOffForThatPhone() {
-      var lucia = createPerson("Lucía", "999 111 222", group, null);
+      var lucia = createPerson("Lucía", "+51 999 111 222", group, null);
 
       var status =
           client
@@ -326,7 +326,7 @@ class WhatsAppIdentityIntegrationTests {
     @Test
     @DisplayName("ALTA vuelve a encender los avisos, y solo el asistente puede pedirlo")
     void altaTurnsTheNoticesBackOnAndOnlyTheAgentCanAskForIt() {
-      var lucia = createPerson("Lucía", "999 111 222", group, null);
+      var lucia = createPerson("Lucía", "+51 999 111 222", group, null);
       jdbc.update("update person set whatsapp_consent = false where id = ?::uuid", lucia);
 
       var answer =
@@ -359,7 +359,7 @@ class WhatsAppIdentityIntegrationTests {
     @Test
     @DisplayName("una cuenta real vinculada después reemplaza al usuario creado para WhatsApp")
     void aRealAccountLinkedLaterReplacesTheUserMadeForWhatsApp() {
-      var lucia = createPerson("Lucía", "999 111 222", group, null);
+      var lucia = createPerson("Lucía", "+51 999 111 222", group, null);
       assertThat(identity("51999111222").get("status").asText()).isEqualTo("LINKED");
       var shadows =
           jdbc.queryForObject(

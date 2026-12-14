@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -123,6 +125,28 @@ class OpenApiDocumentationIntegrationTests {
     assertThat(missing.stream().distinct().toList())
         .as("fields of a request without a Javadoc comment")
         .isEmpty();
+  }
+
+  /** Whoever fills a phone (srtomy-ui, the agent) learns its format from the document (#166). */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "CreatePersonRequest",
+        "OrganizationRequest",
+        "CreateChurchRequest",
+        "LocationInfoRequest"
+      })
+  void thePhoneOfAPersonOrANodeSaysItsFormat(String request) {
+    var description =
+        spec.path("components")
+            .path("schemas")
+            .path(request)
+            .path("properties")
+            .path("phoneNumber")
+            .path("description")
+            .asString("");
+
+    assertThat(description).contains("international format").contains("+51 987 654 321");
   }
 
   private void undescribedFields(

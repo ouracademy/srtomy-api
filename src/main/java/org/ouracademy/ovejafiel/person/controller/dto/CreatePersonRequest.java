@@ -12,6 +12,8 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 import org.ouracademy.ovejafiel.person.domain.MemberState;
+import org.ouracademy.ovejafiel.shared.PhoneNumber;
+import org.ouracademy.ovejafiel.shared.PhoneNumbers;
 
 @Getter
 @Setter
@@ -23,8 +25,12 @@ public class CreatePersonRequest {
   /** Last names. */
   @NotBlank String lastName;
 
-  /** Phone number, with country code (+51987654321). Optional. */
-  String phoneNumber;
+  /**
+   * Phone number in international format: {@code +}, country code and number, 8 to 15 digits, with
+   * spaces or dashes allowed between digits (+51 987 654 321). Stored as sent. Optional: a country
+   * code alone (+51) counts as no phone.
+   */
+  @PhoneNumber String phoneNumber;
 
   /** Email. Optional. */
   @Email String email;
@@ -54,4 +60,8 @@ public class CreatePersonRequest {
 
   /** Id of the node (church, location, group or ministry) the person is registered in. */
   @NotNull UUID organizationId;
+
+  public void setPhoneNumber(String phoneNumber) {
+    this.phoneNumber = PhoneNumbers.orNone(phoneNumber);
+  }
 }

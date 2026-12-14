@@ -126,7 +126,7 @@ class OrganizationControllerTests {
                   "Church",
                   "desc",
                   "addr",
-                  "123",
+                  "+51987654321",
                   new SocialLinks(null, "https://facebook.com/x", null, null, null)),
               new OrganizationInfo("Sede", null, "Av. 1", null, SocialLinks.NONE),
               List.of(
@@ -146,7 +146,7 @@ class OrganizationControllerTests {
                   .contentType(MediaType.APPLICATION_JSON)
                   .content(
                       """
-                      {"name":"Church","description":"desc","address":"addr","phoneNumber":"123",
+                      {"name":"Church","description":"desc","address":"addr","phoneNumber":"+51987654321",
                        "socialLinks":{"facebookUrl":"https://facebook.com/x","website":" "},
                        "location":{"name":"Sede","address":"Av. 1"},
                        "positions":[{"name":"Pastor","roleIds":["%s"],"permissions":["events.write"]}],
@@ -186,6 +186,46 @@ class OrganizationControllerTests {
                        "location":{"name":"Sede"}}
                       """))
           .hasStatus(400);
+    }
+  }
+
+  @Nested
+  @Story(value = "Iglesia › Teléfono", issue = 166)
+  class Phone {
+
+    @Test
+    @DisplayName(
+        "al crear una iglesia, un teléfono de sede que no es internacional se rechaza con un 400")
+    void createChurchRejectsALocationPhoneThatIsNotInternational() {
+      assertThat(
+              mvc.post()
+                  .uri("/v1/organizations")
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      """
+                      {"name":"Church","location":{"name":"Sede","phoneNumber":"987654321"},
+                       "creator":{"firstName":"Ana","lastName":"Diaz"}}
+                      """))
+          .hasStatus(400)
+          .bodyJson()
+          .extractingPath("$.detail")
+          .asString()
+          .startsWith("location.phoneNumber: ");
+      verifyNoInteractions(createChurchCommandHandler);
+    }
+
+    @Test
+    @DisplayName("al editar un nodo, un teléfono que no es internacional se rechaza con un 400")
+    void editRejectsAPhoneThatIsNotInternational() {
+      assertThat(
+              mvc.put()
+                  .uri("/v1/organizations/" + PartyId.generate().value())
+                  .header("Authorization", bearer())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"name\":\"Church\",\"phoneNumber\":\"987654321\"}"))
+          .hasStatus(400);
+      verifyNoInteractions(editOrganizationCommandHandler);
     }
   }
 

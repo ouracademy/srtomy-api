@@ -192,7 +192,8 @@ class PersonControllerTests {
     var expected =
         new CreatePersonCommand(
             "test-user",
-            new PersonInfo("Ana", "Diaz", "999", null, 30, LocalDate.of(1995, 5, 17), true),
+            new PersonInfo(
+                "Ana", "Diaz", "+51987654321", null, 30, LocalDate.of(1995, 5, 17), true),
             new PartyId(organizationId),
             Set.of(new AccountabilityTypeId(roleId)));
     given(createPersonCommandHandler.handle(expected)).willReturn(new CreatePersonResult(newId));
@@ -230,7 +231,8 @@ class PersonControllerTests {
         new UpdatePersonCommand(
             "test-user",
             id,
-            new PersonInfo("Ana", "Diaz", "999", null, 30, LocalDate.of(1995, 5, 17), true),
+            new PersonInfo(
+                "Ana", "Diaz", "+51987654321", null, 30, LocalDate.of(1995, 5, 17), true),
             new PartyId(organizationId),
             Set.of(new AccountabilityTypeId(roleId)));
     given(updatePersonCommandHandler.handle(expected))
@@ -267,7 +269,7 @@ class PersonControllerTests {
         {
           "firstName": "%s",
           "lastName": "Diaz",
-          "phoneNumber": "999",
+          "phoneNumber": "+51987654321",
           "age": 30,
           "birthdate": "1995-05-17",
           "hasBeenBaptized": true,
@@ -604,6 +606,69 @@ class PersonControllerTests {
                 .content("{}"))
         .hasStatus(HttpStatus.BAD_REQUEST);
     verifyNoInteractions(setNodeMembershipCommandHandler);
+  }
+
+  @Nested
+  @Story(value = "Personas › Teléfono", issue = 166)
+  class Phone {
+
+    @Test
+    @DisplayName("al crear una persona, un teléfono sin código de país se rechaza con un 400")
+    void createRejectsAPhoneThatIsNotInternational() {
+      assertThat(
+              mvc.post()
+                  .uri("/v1/people")
+                  .header("Authorization", bearerHeader())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(withPhone("987654321")))
+          .hasStatus(HttpStatus.BAD_REQUEST)
+          .bodyJson()
+          .extractingPath("$.detail")
+          .asString()
+          .startsWith("phoneNumber: ");
+      verifyNoInteractions(createPersonCommandHandler);
+    }
+
+    @Test
+    @DisplayName("al editar una persona, un teléfono sin código de país se rechaza con un 400")
+    void editRejectsAPhoneThatIsNotInternational() {
+      assertThat(
+              mvc.put()
+                  .uri("/v1/people/" + UUID.randomUUID())
+                  .header("Authorization", bearerHeader())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(withPhone("987654321")))
+          .hasStatus(HttpStatus.BAD_REQUEST);
+      verifyNoInteractions(updatePersonCommandHandler);
+    }
+
+    @Test
+    @DisplayName(
+        "al crear una persona, el código de país solo, que el portal envía si no se escribió un"
+            + " número, llega al registro como sin teléfono")
+    void createKeepsALoneCountryCodeAsNoPhone() {
+      given(createPersonCommandHandler.handle(any()))
+          .willReturn(new CreatePersonResult(PartyId.generate()));
+
+      assertThat(
+              mvc.post()
+                  .uri("/v1/people")
+                  .header("Authorization", bearerHeader())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(withPhone("+51")))
+          .hasStatus(HttpStatus.CREATED);
+
+      var command = ArgumentCaptor.forClass(CreatePersonCommand.class);
+      verify(createPersonCommandHandler).handle(command.capture());
+      assertThat(command.getValue().info().phoneNumber()).isNull();
+    }
+
+    private static String withPhone(String phone) {
+      return """
+          {"firstName":"Ana","lastName":"Diaz","phoneNumber":"%s","organizationId":"%s"}
+          """
+          .formatted(phone, UUID.randomUUID());
+    }
   }
 
   private void aPersonExists(PartyId id) {
