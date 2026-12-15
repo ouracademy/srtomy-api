@@ -25,7 +25,7 @@ Before writing, changing or reviewing a test, follow the `testing` skill (`.clau
 
 ## Pull requests
 
-Keep each PR short enough to review in one sitting, and stack PRs when a change does not fit in one: the `small-prs` skill (`.claude/skills/small-prs/SKILL.md`).
+Each PR delivers one usable function, end to end, never one technical layer; about 300 lines is a reference a PR may pass if it says why: the `small-prs` skill (`.claude/skills/small-prs/SKILL.md`).
 
 ## Dependencies
 
