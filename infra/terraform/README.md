@@ -90,6 +90,18 @@ What Terraform now creates for them:
 
 The agent deploys itself from its own repo (`.github/workflows/deploy-dev.yml` there, Google buildpacks, no Dockerfile). `modules/agent/` also creates what that needs: a provider `agent-github-actions` in the same Workload Identity pool (only `ouracademy/srtomy-agent` on `main`) and the account `gh-agent-deploy` (Cloud Run admin, Artifact Registry writer, and permission to act as `srtomy-agent` only). After `apply`, set these variables in the agent's repo (Settings > Variables): `DEV_WORKLOAD_IDENTITY_PROVIDER` = output `agent_deploy_workload_identity_provider`, `DEV_DEPLOY_SERVICE_ACCOUNT` = output `agent_deploy_service_account_email`, `DEV_ARTIFACT_REGISTRY_URL` = output `artifact_registry_repository_url`, and `DEV_API_URL` = the API's URL.
 
+## Feature flags (PostHog)
+
+The API reads its feature flags from PostHog (ADR 0003 of the studio, ADR 0008). Remote evaluation needs only the project token, a public client key: the secret personal API key is for local evaluation, which the API does not use, so there is no Terraform secret for it. Set two plain repository variables per environment (Settings > Variables), then redeploy; the deploy workflow passes them to Cloud Run as `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST`:
+
+```sh
+gh variable set DEV_POSTHOG_PROJECT_TOKEN --repo ouracademy/srtomy-api --body "<project token, phc_...>"
+gh variable set DEV_POSTHOG_HOST --repo ouracademy/srtomy-api --body "https://us.i.posthog.com"
+# the same with PROD_ for production
+```
+
+Until both are set the API answers every flag with its default (off) and calls nothing.
+
 ## Cloud Scheduler and Cloud Tasks
 
 After the first `terraform apply` (dev or prod):
