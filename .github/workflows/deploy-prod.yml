@@ -90,4 +90,6 @@ jobs:
             TASKS_PROJECT=sr-tommy-prod
             TASKS_LOCATION=southamerica-east1
             TASKS_TARGET_URL=${{ vars.PROD_API_URL }}
+            POSTHOG_PROJECT_TOKEN=${{ vars.PROD_POSTHOG_PROJECT_TOKEN }}
+            POSTHOG_HOST=${{ vars.PROD_POSTHOG_HOST }}
           flags: --allow-unauthenticated --memory=1Gi --cpu=1 --cpu-boost
