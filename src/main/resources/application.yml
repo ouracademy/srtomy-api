@@ -56,3 +56,9 @@ cors_origin: "*"
 # Origin of the web app: the links in emails point to it.
 app:
   url: ${APP_URL:http://localhost:3000}
+
+# Feature flags read from PostHog (ADR 0003 of the studio). Both must be set, else every flag
+# answers its default (off) and no call is made. The token is a public client key, not a secret.
+posthog:
+  project-token: ${POSTHOG_PROJECT_TOKEN:}
+  host: ${POSTHOG_HOST:}

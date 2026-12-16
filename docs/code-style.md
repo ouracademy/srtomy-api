@@ -116,7 +116,7 @@ A state with more than two values (`OutboxStatus`, `InvitationStatus`…) is an 
 
 ## Feature flags
 
-New behaviour goes behind a flag that is off. Flags are global (no per-user evaluation) and are read through `shared.flags.FeatureFlags`; the real implementation answers every flag with its declared default (off) until a provider is connected. Tests inject `InMemoryFeatureFlags` to turn any flag on or off.
+New behaviour goes behind a flag that is off. Flags are global (no per-user evaluation) and are read through `shared.flags.FeatureFlags`; the real implementation reads PostHog (ADR 0003 of the studio, ADR 0008) when `posthog.project-token` and `posthog.host` are both set, and otherwise answers every flag with its declared default (off) without calling anything. A timeout (500 ms), an error or an unknown key also answer the default; answers are cached 30 s per process (5 s for a failure), see `PostHogFeatureFlags`. Tests inject `InMemoryFeatureFlags` to turn any flag on or off.
 
 Each flag is declared once, in `FeatureFlagRegistry`: key (`<type>_<function>`, lowercase with underscores; emergency flags are named by their emergency state, `ops_disable_<function>`, so `false` is normal), type (`release`, `experiment` or `ops`), default (always off), ticket and, for `release` only, expiration date and cleanup ticket. `FeatureFlagRegistryTests` (part of `./mvnw verify`) fails on a missing field, a default that is on, a bad key or an expired `release` flag.
 
