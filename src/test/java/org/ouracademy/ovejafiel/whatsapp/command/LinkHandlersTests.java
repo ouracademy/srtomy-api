@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -76,7 +77,7 @@ class LinkHandlersTests {
 
   WhatsAppConnection connected() {
     var connection = new WhatsAppConnection(church, "cus-1", ConnectionMode.DEDICATED);
-    connection.markConnected("pn-1", "+51 999 888 777", LocalDateTime.now());
+    connection.markConnected("pn-1", "+51 999 888 777", LocalDateTime.now(ZoneOffset.UTC));
     when(connections.findById(church)).thenReturn(Optional.of(connection));
     when(connections.findByPhoneNumberId("pn-1")).thenReturn(Optional.of(connection));
     return connection;
@@ -112,7 +113,9 @@ class LinkHandlersTests {
       assertThat(result.code()).matches("[0-9A-Z]{4}-[0-9A-Z]{4}");
       assertThat(result.displayNumber()).isEqualTo("+51 999 888 777");
       assertThat(result.expiresAt())
-          .isBetween(LocalDateTime.now().plusMinutes(9), LocalDateTime.now().plusMinutes(11));
+          .isBetween(
+              LocalDateTime.now(ZoneOffset.UTC).plusMinutes(9),
+              LocalDateTime.now(ZoneOffset.UTC).plusMinutes(11));
       verify(links)
           .saveCode(
               eq(user.value()),
@@ -218,7 +221,7 @@ class LinkHandlersTests {
     @DisplayName("el vínculo se muestra con el número oculto")
     void theLinkIsShownWithTheNumberMasked() {
       signedIn();
-      var verified = LocalDateTime.now();
+      var verified = LocalDateTime.now(ZoneOffset.UTC);
       when(links.findIdentity(user.value(), church.value()))
           .thenReturn(
               Optional.of(
