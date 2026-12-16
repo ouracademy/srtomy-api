@@ -1,0 +1,28 @@
+# The description of every pull request follows .github/pull_request_template.md (see AGENTS.md,
+# "Pull requests"). Its own workflow, not a job of ci.yml, because it must run again when the
+# description is edited (`edited`), and ci.yml should not rerun its tests for that.
+name: pr-body
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-body:
+    name: pr description follows the template
+    # Dependabot writes its own descriptions.
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: validate the description
+        env:
+          # Through the environment, never inlined in the script: the text is the author's.
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          bash .githooks/lib/validate-pr-body_test.sh
+          source .githooks/lib/validate-pr-body.sh
+          validate_pr_body "$PR_BODY"
