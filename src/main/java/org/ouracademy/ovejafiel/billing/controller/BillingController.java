@@ -1,0 +1,52 @@
+package org.ouracademy.ovejafiel.billing.controller;
+
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+import lombok.AllArgsConstructor;
+import org.ouracademy.ovejafiel.billing.controller.dto.BillingResponse;
+import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingQuery;
+import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingQueryHandler;
+import org.ouracademy.ovejafiel.iam.domain.Permission;
+import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQuery;
+import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQueryHandler;
+import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The plan of a church. Anyone who can see the node ({@code org.read}) can see the plan, because
+ * the web app needs it to tell what is locked.
+ */
+@RestController
+@AllArgsConstructor
+@Tag(name = "billing")
+public class BillingController {
+
+  GetBillingQueryHandler getBillingQueryHandler;
+  AuthorizeQueryHandler authorizeQueryHandler;
+  FeatureFlags featureFlags;
+
+  /**
+   * Shows the plan of the church: the plan it is on (FREE, BASIC or COMPLETE) and its status, how
+   * many people and locations it uses against the maximum of the plan, and every plan with what it
+   * includes and what it costs a month and a year. Answers 404 while plans are not available. Needs
+   * {@code org.read}.
+   *
+   * @param id Id of the node: a church, location, group or ministry. The plan is the church's.
+   */
+  @GetMapping("organizations/{id}/billing")
+  public BillingResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+    if (!featureFlags.isEnabled(FeatureFlagRegistry.PLANS_AND_PAYMENTS)) {
+      throw new NoSuchElementException("Plans are not available");
+    }
+    var node = new PartyId(id);
+    authorizeQueryHandler.handle(new AuthorizeQuery(jwt.getSubject(), node, Permission.ORG_READ));
+    return BillingResponse.from(getBillingQueryHandler.handle(new GetBillingQuery(node)));
+  }
+}

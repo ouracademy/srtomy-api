@@ -1,0 +1,51 @@
+package org.ouracademy.ovejafiel.billing.query.get_billing;
+
+import java.util.Arrays;
+import lombok.RequiredArgsConstructor;
+import org.ouracademy.ovejafiel.billing.domain.BillingProperties;
+import org.ouracademy.ovejafiel.billing.domain.Plan;
+import org.ouracademy.ovejafiel.billing.query.Entitlements;
+import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult.PlanResult;
+import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQuery;
+import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQueryHandler;
+import org.ouracademy.ovejafiel.person.query.count_people.CountPeopleQuery;
+import org.ouracademy.ovejafiel.person.query.count_people.CountPeopleQueryHandler;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+class GetBillingQueryHandlerImpl implements GetBillingQueryHandler {
+
+  private final Entitlements entitlements;
+  private final BillingProperties properties;
+  private final CountPeopleQueryHandler countPeople;
+  private final CountLocationsQueryHandler countLocations;
+
+  @Override
+  @Transactional(readOnly = true)
+  public GetBillingResult handle(GetBillingQuery query) {
+    var state = entitlements.of(query.organizationId());
+    return new GetBillingResult(
+        state.churchId(),
+        state.plan(),
+        state.status(),
+        countPeople.handle(new CountPeopleQuery(state.churchId())).count(),
+        countLocations.handle(new CountLocationsQuery(state.churchId())).count(),
+        state.limits().getMaxPeople(),
+        state.limits().getMaxLocations(),
+        properties.getCurrency(),
+        Arrays.stream(Plan.values()).map(this::planResult).toList());
+  }
+
+  private PlanResult planResult(Plan plan) {
+    var p = properties.of(plan);
+    return new PlanResult(
+        plan,
+        p.getName(),
+        p.getMaxPeople(),
+        p.getMaxLocations(),
+        p.getMonthlyPrice(),
+        properties.yearlyPrice(plan));
+  }
+}

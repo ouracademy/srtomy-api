@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
+import org.ouracademy.ovejafiel.shared.domain.PlanLimitException;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -34,6 +35,20 @@ class GlobalExceptionHandlerTests {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     var body = (ProblemDetail) response.getBody();
     assertThat(body.getStatus()).isEqualTo(404);
+  }
+
+  @Test
+  void aPlanLimitBecomesA402ProblemWithItsCodeAndMessage() {
+    var response =
+        handler.handlePlanLimit(
+            new PlanLimitException("limit.people", "El plan Gratis incluye hasta 50 personas."),
+            request);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.PAYMENT_REQUIRED);
+    var body = (ProblemDetail) response.getBody();
+    assertThat(body.getStatus()).isEqualTo(402);
+    assertThat(body.getDetail()).isEqualTo("El plan Gratis incluye hasta 50 personas.");
+    assertThat(body.getProperties()).containsEntry("code", "limit.people");
   }
 
   @Test
