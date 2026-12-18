@@ -51,6 +51,8 @@ What the API does is told by its tests (the story test classes, see the `testing
 
 **Recommend the flow first.** Every time someone asks for a change, before starting, tell them which flow you recommend and with which commands, and why: for example «this is small, use plan mode» or «this changes behaviour: let's start with `/grill-me` and then `/to-spec`». The command skills (`/grill-me`, `/to-spec`, `/to-tickets`, `/implement`) never run on their own: the person types them. The one exception is the agents of the studio ([srtomy-studio](https://github.com/ouracademy/srtomy-studio), issue 1): they run this whole flow alone, with the studio's own copies of the skills, and they leave what they decide in the issue or the PR.
 
+**Name the loop.** Every time you recommend a flow, and in `/grill-me` and `/to-spec`, also say which loop (an issue labelled `loop` in [srtomy-studio](https://github.com/ouracademy/srtomy-studio); see the Loop entry of its `GLOSSARY.md`) the change serves and recommend one, or say that it is a bug or internal work, which need none. If no loop fits, say so and recommend opening one; do not let a ticket reach `ready-for-agent` without its `Loop:` line.
+
 ## Agent skills
 
 ### Issue tracker
