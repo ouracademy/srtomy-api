@@ -36,6 +36,14 @@ exports.onExecutePostLogin = async (event, api) => {
 };
 ```
 
+## Public endpoints
+
+The endpoints anyone can call without signing in and that write (signing up to an event, cancelling
+with the code, marking attendance with the QR, the complaints book) allow `rate-limit.public.per-minute`
+calls a minute per IP (30 by default), counted in Postgres (`public_rate_limit`) so it holds with
+several instances; over it the answer is 429 with `Retry-After`. It is behind the flag
+`release_plans_and_payments` (`PublicRateLimitFilter`).
+
 ## Invitations and email
 
 Leaders invite people by email (#120). Emails go through
