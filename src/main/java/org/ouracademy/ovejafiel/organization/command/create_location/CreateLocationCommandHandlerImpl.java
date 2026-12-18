@@ -1,6 +1,9 @@
 package org.ouracademy.ovejafiel.organization.command.create_location;
 
 import lombok.RequiredArgsConstructor;
+import org.ouracademy.ovejafiel.billing.query.check_capacity.CheckCapacityQuery;
+import org.ouracademy.ovejafiel.billing.query.check_capacity.CheckCapacityQuery.Resource;
+import org.ouracademy.ovejafiel.billing.query.check_capacity.CheckCapacityQueryHandler;
 import org.ouracademy.ovejafiel.organization.command.OrganizationWriter;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.organization.query.FindOrganizationResult;
@@ -12,10 +15,13 @@ import org.springframework.transaction.annotation.Transactional;
 class CreateLocationCommandHandlerImpl implements CreateLocationCommandHandler {
 
   private final OrganizationWriter organizationWriter;
+  private final CheckCapacityQueryHandler checkCapacityQueryHandler;
 
   @Override
   @Transactional
   public CreateLocationResult handle(CreateLocationCommand command) {
+    checkCapacityQueryHandler.handle(
+        new CheckCapacityQuery(command.parentId(), Resource.LOCATIONS));
     var location =
         organizationWriter.create(command.info(), Organization.Type.LOCATION, command.parentId());
     return new CreateLocationResult(FindOrganizationResult.from(location));

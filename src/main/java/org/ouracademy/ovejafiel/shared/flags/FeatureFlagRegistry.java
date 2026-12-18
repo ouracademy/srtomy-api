@@ -1,5 +1,6 @@
 package org.ouracademy.ovejafiel.shared.flags;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -9,8 +10,22 @@ import java.util.List;
  */
 public final class FeatureFlagRegistry {
 
-  /** Every flag of the API; empty until the first one is declared. */
-  public static final List<FeatureFlag> ALL = List.of();
+  /**
+   * Plans with limits, and later payments (ouracademy/srtomy-api#211). One key for the whole
+   * function; srtomy-ui and srtomy-agent declare the same one. Off: nothing is counted or limited
+   * and {@code GET /billing} answers 404.
+   */
+  public static final FeatureFlag PLANS_AND_PAYMENTS =
+      new FeatureFlag(
+          "release_plans_and_payments",
+          FlagType.RELEASE,
+          false,
+          "ouracademy/srtomy-api#212",
+          LocalDate.of(2027, 4, 30),
+          "ouracademy/srtomy-api#228");
+
+  /** Every flag of the API. */
+  public static final List<FeatureFlag> ALL = List.of(PLANS_AND_PAYMENTS);
 
   private FeatureFlagRegistry() {}
 }
