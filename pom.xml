@@ -19,7 +19,7 @@
 		<therapi-javadoc.version>0.16.0</therapi-javadoc.version>
 		<spring-cloud-gcp.version>8.3.2</spring-cloud-gcp.version>
 		<spring-cloud.version>2026.0.0</spring-cloud.version>
-		<posthog-server.version>2.29.1</posthog-server.version>
+		<posthog-server.version>2.30.0</posthog-server.version>
 		<!-- SonarCloud; adjust org/projectKey if they differ in your SonarCloud
 		account -->
 		<sonar.organization>ouracademy</sonar.organization>
