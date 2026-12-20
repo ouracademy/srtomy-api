@@ -1,6 +1,7 @@
 package org.ouracademy.ovejafiel.billing.query.get_billing;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import org.ouracademy.ovejafiel.billing.domain.Plan;
 import org.ouracademy.ovejafiel.billing.domain.PlanStatus;
@@ -10,6 +11,8 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
  * The plan of the church: what it has, what it uses, and every plan with its price.
  *
  * @param maxPeople null when the plan has no maximum (and so for {@code maxLocations})
+ * @param endsOn the last day of the trial; null when the church is not on it
+ * @param daysLeft days of trial left counting today; null when the church is not on it
  * @param plans every plan, in the order of their prices
  */
 public record GetBillingResult(
@@ -21,6 +24,8 @@ public record GetBillingResult(
     Integer maxPeople,
     Integer maxLocations,
     String currency,
+    LocalDate endsOn,
+    Integer daysLeft,
     List<PlanResult> plans) {
 
   /**

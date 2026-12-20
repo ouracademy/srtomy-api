@@ -1,6 +1,9 @@
 package org.ouracademy.ovejafiel.billing.domain;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.function.Function;
@@ -30,6 +33,9 @@ public class BillingProperties {
   /** The currency of every price. */
   private String currency = "PEN";
 
+  /** The zone whose calendar counts the days of the trial, so a day is a day in Lima. */
+  private ZoneId zone = ZoneId.of("America/Lima");
+
   /** One plan: {@code billing.<plan>.*}. A null maximum means no maximum. */
   @Getter
   @Setter
@@ -47,6 +53,11 @@ public class BillingProperties {
       this.maxLocations = maxLocations;
       this.monthlyPrice = new BigDecimal(monthlyPrice);
     }
+  }
+
+  /** Today's date on the calendar of {@link #zone}. */
+  public LocalDate today(Clock clock) {
+    return LocalDate.now(clock.withZone(zone));
   }
 
   public PlanProperties of(Plan plan) {

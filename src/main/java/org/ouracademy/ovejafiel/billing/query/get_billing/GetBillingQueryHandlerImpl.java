@@ -35,6 +35,8 @@ class GetBillingQueryHandlerImpl implements GetBillingQueryHandler {
         state.limits().getMaxPeople(),
         state.limits().getMaxLocations(),
         properties.getCurrency(),
+        state.endsOn(),
+        state.daysLeft(),
         Arrays.stream(Plan.values()).map(this::planResult).toList());
   }
 
