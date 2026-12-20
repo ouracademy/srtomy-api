@@ -16,7 +16,7 @@ The rules for working on this repo are in [AGENTS.md](./AGENTS.md).
 
 ## Users and access
 
-There is no seeded church: anyone who signs in creates their own (`POST /v1/organizations`)
+There is no seeded church in the real environments (the demo church below is only for dev): anyone who signs in creates their own (`POST /v1/organizations`)
 and becomes its Owner. Access is checked per request with GCP-style roles inherited down the
 church → location → group/ministry tree (`iam` module, #117). Access comes
 from **positions** (cargos): each position may carry an access level, and whoever holds it
@@ -42,6 +42,23 @@ Leaders invite people by email (#120). Emails go through
 [Resend](https://resend.com): set `resend.api-key` (`sm@resend-api-key` in prod) and, optionally,
 `resend.from`. Without a key (local runs, tests) the email is only written to the log, where you
 can copy the link. The links point to `app.url` (env `APP_URL`, default `http://localhost:3000`).
+
+## Demo church
+
+`demo.seed.run=true` makes the app write a demo church with only made-up people, events and attendance
+(all of it listed in `DemoChurchData`) and then stop. Running it again changes nothing: what is already
+there, even if edited, is left as it is, and what is missing is added. It refuses, writing nothing,
+unless `demo.seed.environment` is `local` or `dev`.
+
+```sh
+# Local Postgres (docker compose up -d):
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local \
+  -Dspring-boot.run.arguments="--demo.seed.run=true --demo.seed.environment=local"
+```
+
+For dev, use the same command with the `prod` profile (the default) and Application Default Credentials
+of the dev service account (see below), `--demo.seed.environment=dev`. Do not run it against dev until
+the owner has confirmed on the ticket (#222) that dev holds no real data. Never use prod credentials.
 
 ## Google Cloud Platform
 
