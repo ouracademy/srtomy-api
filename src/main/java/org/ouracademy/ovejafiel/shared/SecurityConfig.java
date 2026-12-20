@@ -22,8 +22,8 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Every endpoint requires a valid Auth0 JWT, except the actuator health probes (public, so
- * Kubernetes liveness/readiness checks work without credentials) and the {@code GET /v1/public/**}
- * pages. Flat "authenticated = full access" for now — no per-role authorization yet.
+ * Kubernetes liveness/readiness checks work without credentials) and the public endpoints listed in
+ * {@link #filterChain}. Flat "authenticated = full access" for now — no per-role authorization yet.
  */
 @Configuration
 @EnableWebSecurity
@@ -54,6 +54,8 @@ public class SecurityConfig {
                   .permitAll();
               // Marking your own attendance by scanning the QR of the event needs no account.
               authorize.requestMatchers(HttpMethod.POST, "/v1/public/attendance/*").permitAll();
+              // The complaints book is a public legal form: filing a complaint needs no account.
+              authorize.requestMatchers(HttpMethod.POST, "/v1/complaints").permitAll();
               // Kapso calls this one; the controller refuses anything without a valid signature.
               authorize.requestMatchers(HttpMethod.POST, "/v1/webhooks/whatsapp").permitAll();
               // Swagger UI is only ever exposed locally — Cloud Run (dev and prod)

@@ -97,6 +97,29 @@ class ComplaintControllerTests {
   }
 
   @Test
+  void anyoneCanFileAComplaintWithoutSigningIn() {
+    givenTheHandlerSavesWith(ComplaintId.generate(), LocalDateTime.now());
+
+    var requestBody =
+        """
+        {
+          "firstName": "Juan",
+          "lastName": "Perez",
+          "email": "juan@example.com",
+          "comment": "Everything was great"
+        }
+        """;
+
+    assertThat(
+            mvc.post()
+                .uri("/v1/complaints")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody))
+        .hasStatus(201);
+    verify(createComplaintCommandHandler).handle(any(CreateComplaintCommand.class));
+  }
+
+  @Test
   void createWithoutRequiredFieldsIsABadRequest() {
     assertThat(
             mvc.post()
