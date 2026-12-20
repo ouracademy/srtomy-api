@@ -42,3 +42,10 @@ fi
 if [ "$(as_postgres "psql -tAc \"select 1 from pg_database where datname = '$DATABASE'\"")" != "1" ]; then
   as_postgres "createdb -O root $DATABASE"
 fi
+
+# The format hook (format-on-edit.sh) runs Maven offline, and a fresh cloud container has an empty
+# ~/.m2: it would silently format nothing. Resolve the Spotless plugin and google-java-format once,
+# online, so the hook finds them. `check` changes no file; a failure here must not stop the session.
+if [ ! -d "$HOME/.m2/repository/com/google/googlejavaformat" ]; then
+  ./mvnw -q -B com.diffplug.spotless:spotless-maven-plugin:check >/dev/null 2>&1 || true
+fi
