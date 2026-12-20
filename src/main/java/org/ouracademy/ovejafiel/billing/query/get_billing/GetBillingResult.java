@@ -10,6 +10,8 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
  * The plan of the church: what it has, what it uses, and every plan with its price.
  *
  * @param maxPeople null when the plan has no maximum (and so for {@code maxLocations})
+ * @param aiMessages messages the AI assistant answered this month (Lima)
+ * @param maxAiMessages messages the plan allows each month
  * @param plans every plan, in the order of their prices
  */
 public record GetBillingResult(
@@ -21,6 +23,8 @@ public record GetBillingResult(
     Integer maxPeople,
     Integer maxLocations,
     String currency,
+    int aiMessages,
+    int maxAiMessages,
     List<PlanResult> plans) {
 
   /**

@@ -18,6 +18,9 @@ import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult;
  * @param maxPeople people the plan allows; null when it has no maximum
  * @param maxLocations locations the plan allows; null when it has no maximum
  * @param currency the currency of every price, such as PEN
+ * @param aiMessages messages the AI assistant answered for the church this month (the calendar of
+ *     Lima)
+ * @param maxAiMessages messages the AI assistant may answer each month on the plan
  * @param plans every plan with what it includes and what it costs, to compare them
  */
 public record BillingResponse(
@@ -29,6 +32,8 @@ public record BillingResponse(
     Integer maxPeople,
     Integer maxLocations,
     String currency,
+    int aiMessages,
+    int maxAiMessages,
     List<PlanResponse> plans) {
 
   /**
@@ -54,6 +59,8 @@ public record BillingResponse(
         result.maxPeople(),
         result.maxLocations(),
         result.currency(),
+        result.aiMessages(),
+        result.maxAiMessages(),
         result.plans().stream()
             .map(
                 p ->

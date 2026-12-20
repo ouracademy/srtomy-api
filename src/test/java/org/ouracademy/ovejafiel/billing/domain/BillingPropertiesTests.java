@@ -27,6 +27,26 @@ class BillingPropertiesTests {
   }
 
   @Test
+  void theAssistantQuotaAndTheDollarCapPerPlanAreThoseOfTheSpec() {
+    assertThat(defaults.of(Plan.FREE).getAiMessages()).isEqualTo(20);
+    assertThat(defaults.of(Plan.BASIC).getAiMessages()).isEqualTo(150);
+    assertThat(defaults.of(Plan.COMPLETE).getAiMessages()).isEqualTo(800);
+    assertThat(defaults.of(Plan.FREE).getAiMaxCostUsd()).isEqualByComparingTo("1.00");
+    assertThat(defaults.of(Plan.BASIC).getAiMaxCostUsd()).isEqualByComparingTo("4.86");
+    assertThat(defaults.of(Plan.COMPLETE).getAiMaxCostUsd()).isEqualByComparingTo("10.69");
+  }
+
+  @Test
+  void aMonthIsAMonthOfLimaNotOfUtc() {
+    // 22:30 in Lima on March 31 is already April 1 in UTC.
+    var clock =
+        java.time.Clock.fixed(
+            java.time.Instant.parse("2027-04-01T03:30:00Z"), java.time.ZoneOffset.UTC);
+
+    assertThat(defaults.currentMonth(clock)).isEqualTo(java.time.LocalDate.of(2027, 3, 1));
+  }
+
+  @Test
   void aYearCostsTenMonths() {
     assertThat(defaults.yearlyPrice(Plan.BASIC)).isEqualByComparingTo("450");
     assertThat(defaults.yearlyPrice(Plan.COMPLETE)).isEqualByComparingTo("990");
@@ -42,6 +62,7 @@ class BillingPropertiesTests {
                 new MapConfigurationPropertySource(
                     Map.of(
                         "billing.free.max-people", "20",
+                        "billing.basic.ai-messages", "300",
                         "billing.basic.monthly-price", "50",
                         "billing.yearly-months-charged", "11")))
             .bind("billing", Bindable.ofInstance(new BillingProperties()))
@@ -49,6 +70,8 @@ class BillingPropertiesTests {
 
     assertThat(configured.of(Plan.FREE).getMaxPeople()).isEqualTo(20);
     assertThat(configured.of(Plan.FREE).getMaxLocations()).isEqualTo(1);
+    assertThat(configured.of(Plan.BASIC).getAiMessages()).isEqualTo(300);
+    assertThat(configured.of(Plan.FREE).getAiMessages()).isEqualTo(20);
     assertThat(configured.yearlyPrice(Plan.BASIC)).isEqualByComparingTo(new BigDecimal("550"));
   }
 

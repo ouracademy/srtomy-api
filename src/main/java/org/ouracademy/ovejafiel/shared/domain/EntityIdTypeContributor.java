@@ -6,6 +6,7 @@ import org.hibernate.service.ServiceRegistry;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityId;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityTypeId;
 import org.ouracademy.ovejafiel.accountability.domain.MemberStateEventId;
+import org.ouracademy.ovejafiel.billing.domain.AiUsageId;
 import org.ouracademy.ovejafiel.complaint.domain.ComplaintId;
 import org.ouracademy.ovejafiel.event.domain.EventId;
 import org.ouracademy.ovejafiel.event.domain.EventNoticeId;
@@ -31,6 +32,7 @@ public class EntityIdTypeContributor implements TypeContributor {
     var javaTypeRegistry = typeContributions.getTypeConfiguration().getJavaTypeRegistry();
     javaTypeRegistry.addDescriptor(new EntityIdJavaType<>(PartyId.class, PartyId::new));
     javaTypeRegistry.addDescriptor(new EntityIdJavaType<>(EventId.class, EventId::new));
+    javaTypeRegistry.addDescriptor(new EntityIdJavaType<>(AiUsageId.class, AiUsageId::new));
     javaTypeRegistry.addDescriptor(new EntityIdJavaType<>(EventSeriesId.class, EventSeriesId::new));
     javaTypeRegistry.addDescriptor(
         new EntityIdJavaType<>(AccountabilityId.class, AccountabilityId::new));
