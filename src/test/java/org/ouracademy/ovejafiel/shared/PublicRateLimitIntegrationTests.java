@@ -2,11 +2,11 @@ package org.ouracademy.ovejafiel.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
+import io.github.bucket4j.TimeMeter;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,12 +33,13 @@ import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * The rate per IP of the public endpoints, with a limit of two a minute. Each test calls from an IP
- * of its own, because the counters stay in the database between runs.
+ * The rate per IP of the public endpoints, with a limit of two a minute (three for attendance).
+ * Each test calls from an IP of its own, because the counters stay in the database between runs.
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, PublicRateLimitIntegrationTests.Flags.class})
-@TestPropertySource(properties = "rate-limit.public.per-minute=2")
+@TestPropertySource(
+    properties = {"rate-limit.public.per-minute=2", "rate-limit.public.attendance-per-minute=3"})
 @Story(value = "Iglesia › Plan y pagos", issue = 220)
 class PublicRateLimitIntegrationTests {
 
@@ -55,6 +56,7 @@ class PublicRateLimitIntegrationTests {
   @LocalServerPort int port;
   @Autowired FeatureFlags featureFlags;
   @Autowired JdbcTemplate jdbc;
+  @Autowired DataSource dataSource;
   @Autowired JwtEncoder jwtEncoder;
   @Autowired SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
 
@@ -73,6 +75,16 @@ class PublicRateLimitIntegrationTests {
   static String randomIp() {
     var bits = UUID.randomUUID().getMostSignificantBits();
     return "10." + (bits & 0xff) + "." + ((bits >> 8) & 0xff) + "." + ((bits >> 16) & 0xff);
+  }
+
+  static String randomIpv6Block() {
+    var bits = UUID.randomUUID().getMostSignificantBits();
+    return "2001:db8:%x:%x".formatted(bits & 0xffff, (bits >> 16) & 0xffff);
+  }
+
+  /** Signing up to an event that does not exist: refused, but it counts. */
+  EntityExchangeResult<String> signUp(String forwardedFor) {
+    return post("/public/events/some-event/registrations", forwardedFor);
   }
 
   /** Marking attendance with a QR code that does not exist: refused, but it counts. */
@@ -100,23 +112,48 @@ class PublicRateLimitIntegrationTests {
   @DisplayName("una IP que pasa el límite recibe 429 con Retry-After, y otra IP no se ve afectada")
   void anIpOverTheLimitGets429WithRetryAfterAndAnotherIpIsNotAffected() {
     var ip = randomIp();
-    assertThat(status(checkIn(ip))).isNotEqualTo(429);
-    assertThat(status(checkIn(ip))).isNotEqualTo(429);
+    assertThat(status(signUp(ip))).isNotEqualTo(429);
+    assertThat(status(signUp(ip))).isNotEqualTo(429);
 
-    var third = checkIn(ip);
+    var third = signUp(ip);
 
     assertThat(status(third)).isEqualTo(429);
     assertThat(Integer.parseInt(third.getResponseHeaders().getFirst("Retry-After")))
         .isBetween(1, 60);
     assertThat(third.getResponseBody()).contains("rate.limit").contains("Espera");
-    assertThat(status(checkIn(randomIp()))).isNotEqualTo(429);
+    assertThat(status(signUp(randomIp()))).isNotEqualTo(429);
   }
 
   @Test
-  @DisplayName("los cuatro endpoints públicos que escriben comparten el límite de la IP")
-  void theFourWritingPublicEndpointsShareTheLimitOfTheIp() {
+  @DisplayName("el navegador puede leer el 429 y su espera desde el dominio de la web")
+  void theBrowserCanReadThe429FromTheOriginOfTheWeb() {
     var ip = randomIp();
-    post("/public/events/some-event/registrations", ip);
+    signUp(ip);
+    signUp(ip);
+
+    var refused =
+        client
+            .post()
+            .uri("/public/events/some-event/registrations")
+            .header("X-Forwarded-For", ip)
+            .header("Origin", "https://web.example.org")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body("{}")
+            .exchange()
+            .expectBody(String.class)
+            .returnResult();
+
+    assertThat(status(refused)).isEqualTo(429);
+    assertThat(refused.getResponseHeaders().getFirst("Access-Control-Allow-Origin")).isNotNull();
+    assertThat(refused.getResponseHeaders().getAccessControlExposeHeaders())
+        .contains("Retry-After");
+  }
+
+  @Test
+  @DisplayName("inscribirse, cancelar y reclamar comparten el límite de la IP")
+  void signingUpCancellingAndComplainingShareTheLimitOfTheIp() {
+    var ip = randomIp();
+    signUp(ip);
     client
         .delete()
         .uri("/public/registrations/some-code")
@@ -126,17 +163,40 @@ class PublicRateLimitIntegrationTests {
         .returnResult();
 
     assertThat(status(post("/complaints", ip))).isEqualTo(429);
+  }
+
+  @Test
+  @DisplayName("marcar asistencia con el QR tiene su propio límite, más alto")
+  void attendanceWithTheQrHasItsOwnHigherLimit() {
+    var ip = randomIp();
+    signUp(ip);
+    signUp(ip);
+
+    for (var i = 0; i < 3; i++) {
+      assertThat(status(checkIn(ip))).isNotEqualTo(429);
+    }
     assertThat(status(checkIn(ip))).isEqualTo(429);
+  }
+
+  @Test
+  @DisplayName("cambiar de dirección IPv6 dentro del mismo bloque /64 no salta el límite")
+  void changingTheIpv6AddressInsideTheSame64DoesNotSkipTheLimit() {
+    var block = randomIpv6Block();
+    signUp(block + "::1");
+    signUp(block + ":aaaa:bbbb:cccc:dddd");
+
+    assertThat(status(signUp(block + "::2"))).isEqualTo(429);
+    assertThat(status(signUp(randomIpv6Block() + "::1"))).isNotEqualTo(429);
   }
 
   @Test
   @DisplayName("quien llama no elige su IP con la primera dirección de X-Forwarded-For")
   void theCallerCannotPickItsIpWithTheFirstForwardedAddress() {
     var ip = randomIp();
-    checkIn("1.1.1.1, " + ip);
-    checkIn("2.2.2.2, " + ip);
+    signUp("1.1.1.1, " + ip);
+    signUp("2.2.2.2, " + ip);
 
-    assertThat(status(checkIn("3.3.3.3, " + ip))).isEqualTo(429);
+    assertThat(status(signUp("3.3.3.3, " + ip))).isEqualTo(429);
   }
 
   @Test
@@ -175,39 +235,63 @@ class PublicRateLimitIntegrationTests {
   @Test
   @DisplayName("el límite vale entre instancias porque la cuenta está en Postgres")
   void theLimitHoldsAcrossInstancesBecauseTheCountIsInPostgres() {
-    var ip = randomIp();
-    var first = new PublicRateLimiter(jdbc, 2, Clock.systemUTC());
-    var second = new PublicRateLimiter(jdbc, 2, Clock.systemUTC());
+    var key = randomIp();
+    var first = new PublicRateLimiter(dataSource, 2, TimeMeter.SYSTEM_MILLISECONDS);
+    var second = new PublicRateLimiter(dataSource, 2, TimeMeter.SYSTEM_MILLISECONDS);
 
-    assertThat(first.tryAcquire(ip)).isEmpty();
-    assertThat(second.tryAcquire(ip)).isEmpty();
+    assertThat(first.tryAcquire(key)).isEmpty();
+    assertThat(second.tryAcquire(key)).isEmpty();
 
-    assertThat(first.tryAcquire(ip)).isPresent();
-    assertThat(second.tryAcquire(ip)).isPresent();
+    assertThat(first.tryAcquire(key)).isPresent();
+    assertThat(second.tryAcquire(key)).isPresent();
   }
 
   @Test
-  @DisplayName("al terminar el minuto la IP puede volver a llamar, y las cuentas viejas se borran")
-  void afterTheMinuteTheIpMayCallAgainAndOldCountsAreDeleted() {
-    var ip = randomIp();
-    var start = Instant.now();
-    var limiter = new PublicRateLimiter(jdbc, 1, Clock.fixed(start, ZoneOffset.UTC));
-    assertThat(limiter.tryAcquire(ip)).isEmpty();
-    var wait = limiter.tryAcquire(ip);
+  @DisplayName("al pasar el tiempo la IP puede volver a llamar")
+  void afterAWhileTheIpMayCallAgain() {
+    var key = randomIp();
+    var millis = new AtomicLong(System.currentTimeMillis());
+    var limiter = new PublicRateLimiter(dataSource, 1, clock(millis));
+    assertThat(limiter.tryAcquire(key)).isEmpty();
+    var wait = limiter.tryAcquire(key);
     assertThat(wait).isPresent();
-    assertThat(wait.get()).isBetween(Duration.ofSeconds(59), Duration.ofSeconds(61));
+    assertThat(wait.get()).isBetween(Duration.ofSeconds(59), Duration.ofSeconds(60));
 
-    var later = new PublicRateLimiter(jdbc, 1, Clock.fixed(start.plusSeconds(61), ZoneOffset.UTC));
-    assertThat(later.tryAcquire(ip)).isEmpty();
+    millis.addAndGet(Duration.ofSeconds(61).toMillis());
 
-    var muchLater =
-        new PublicRateLimiter(
-            jdbc, 1, Clock.fixed(start.plus(Duration.ofHours(2)), ZoneOffset.UTC));
-    muchLater.purgeOld();
+    assertThat(limiter.tryAcquire(key)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("las cuentas que ya no frenan a nadie se borran")
+  void bucketsThatAreFullAgainAreDeleted() throws InterruptedException {
+    var key = randomIp();
+    // So many a minute that the bucket is full again in ten milliseconds. The expiry that
+    // Bucket4j stores follows the real clock, so this one cannot be faked.
+    var limiter = new PublicRateLimiter(dataSource, 6_000, TimeMeter.SYSTEM_MILLISECONDS);
+    limiter.tryAcquire(key);
+    Thread.sleep(100);
+
+    limiter.removeExpired(10_000);
+
     assertThat(
             jdbc.queryForObject(
-                "select count(*) from public_rate_limit where ip = ?", Integer.class, ip))
+                "select count(*) from public_rate_limit where id = ?", Integer.class, key))
         .isZero();
+  }
+
+  static TimeMeter clock(AtomicLong millis) {
+    return new TimeMeter() {
+      @Override
+      public long currentTimeNanos() {
+        return Duration.ofMillis(millis.get()).toNanos();
+      }
+
+      @Override
+      public boolean isWallClockBased() {
+        return true;
+      }
+    };
   }
 
   @Test

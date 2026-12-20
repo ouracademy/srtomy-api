@@ -40,8 +40,10 @@ exports.onExecutePostLogin = async (event, api) => {
 
 The endpoints anyone can call without signing in and that write (signing up to an event, cancelling
 with the code, marking attendance with the QR, the complaints book) allow `rate-limit.public.per-minute`
-calls a minute per IP (30 by default), counted in Postgres (`public_rate_limit`) so it holds with
-several instances; over it the answer is 429 with `Retry-After`. It is behind the flag
+calls a minute per IP (30 by default); marking attendance counts apart, with
+`rate-limit.public.attendance-per-minute` (300 by default), and an IPv6 address counts as its `/64`.
+Bucket4j keeps the count in Postgres (`public_rate_limit`) so it holds with several instances; over
+it the answer is 429 with `Retry-After`. It is behind the flag
 `release_plans_and_payments` (`PublicRateLimitFilter`).
 
 ## Invitations and email

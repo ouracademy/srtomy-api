@@ -1,8 +1,8 @@
--- The count of calls per IP to the public endpoints that write (ouracademy/srtomy-api#220), kept in
--- Postgres so it holds with any number of instances. One row per IP: the minute it started and the
--- calls made in it.
+-- The buckets of Bucket4j for the rate per IP of the public endpoints that write
+-- (ouracademy/srtomy-api#220), shared by every instance. The columns are the ones Bucket4j expects.
 CREATE TABLE public_rate_limit (
-    ip character varying(100) PRIMARY KEY,
-    window_start timestamp with time zone NOT NULL,
-    requests integer NOT NULL
+    id text PRIMARY KEY,
+    state bytea,
+    -- Milliseconds since the epoch after which the bucket is full again and the row can go.
+    expires_at bigint
 );

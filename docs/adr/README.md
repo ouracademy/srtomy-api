@@ -15,3 +15,4 @@ Formato: `NNNN-titulo-corto.md` con Estado, Contexto, Decisión, Motivo y Consec
 | 0007 | [Lint de las migraciones nuevas con eslint-plugin-postgresql](0007-eslint-plugin-postgresql-for-migrations.md) |
 | 0008 | [El SDK de servidor de PostHog para leer los feature flags](0008-posthog-server-sdk-for-feature-flags.md) |
 | 0009 | [El módulo `billing` decide el plan y los topes; los demás le preguntan](0009-billing-module-decides-plan-limits.md) |
+| 0010 | [Bucket4j para el límite por IP de los endpoints públicos](0010-bucket4j-for-public-rate-limit.md) |
