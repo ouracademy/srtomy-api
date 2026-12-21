@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Real git hook (pre-commit); see commit-msg for how to enable it.
-# Refuses a change to an applied migration (tools/migration-lint/immutable.sh) and lints the ones the
+# Refuses a change to an applied migration (tools/migration-lint/immutable.sh), a duplicated or
+# sequentially named new version (versions.sh) and lints the ones the
 # commit adds with tools/migration-lint/run.sh (ouracademy/srtomy-api#171).
 # The lint does nothing when that folder is missing, or when `npm ci` has not been run there.
 set -euo pipefail
@@ -8,6 +9,9 @@ set -euo pipefail
 root="${MIGRATION_LINT_ROOT:-$(git rev-parse --show-toplevel)}"
 immutable="$root/tools/migration-lint/immutable.sh"
 [[ ! -f "$immutable" ]] || bash "$immutable"
+
+versions="$root/tools/migration-lint/versions.sh"
+[[ ! -f "$versions" ]] || bash "$versions"
 
 lint="$root/tools/migration-lint/run.sh"
 [[ -f "$lint" ]] || exit 0
