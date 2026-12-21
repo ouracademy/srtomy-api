@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.ouracademy.ovejafiel.billing.domain.BillingProperties;
 import org.ouracademy.ovejafiel.billing.query.Entitlements;
 import org.ouracademy.ovejafiel.billing.query.check_capacity.CheckCapacityQuery.Resource;
+import org.ouracademy.ovejafiel.billing.repository.SubscriptionRepository;
 import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsResult;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
@@ -33,6 +35,7 @@ class CheckCapacityQueryHandlerImplTests {
   @Mock FindChurchOfOrganizationQueryHandler findChurch;
   @Mock CountPeopleQueryHandler countPeople;
   @Mock CountLocationsQueryHandler countLocations;
+  @Mock SubscriptionRepository subscriptions;
 
   InMemoryFeatureFlags flags = new InMemoryFeatureFlags();
   CheckCapacityQueryHandlerImpl handler;
@@ -45,7 +48,7 @@ class CheckCapacityQueryHandlerImplTests {
     var properties = new BillingProperties();
     handler =
         new CheckCapacityQueryHandlerImpl(
-            new Entitlements(findChurch, properties),
+            new Entitlements(findChurch, properties, subscriptions, Clock.systemUTC()),
             properties,
             countPeople,
             countLocations,

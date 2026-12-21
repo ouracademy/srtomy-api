@@ -24,6 +24,8 @@ import org.ouracademy.ovejafiel.accountability.command.create_position.CreatePos
 import org.ouracademy.ovejafiel.accountability.command.create_position.CreatePositionResult;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityTypeId;
 import org.ouracademy.ovejafiel.accountability.query.PositionResult;
+import org.ouracademy.ovejafiel.billing.command.start_trial.StartTrialCommand;
+import org.ouracademy.ovejafiel.billing.command.start_trial.StartTrialCommandHandler;
 import org.ouracademy.ovejafiel.iam.command.grant_role.GrantRoleCommand;
 import org.ouracademy.ovejafiel.iam.command.grant_role.GrantRoleCommandHandler;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
@@ -59,6 +61,7 @@ class CreateChurchCommandHandlerImplTests {
   @Mock GrantRoleCommandHandler grantRoleCommandHandler;
   @Mock CreatePersonCommandHandler createPersonCommandHandler;
   @Mock LinkUserToPersonCommandHandler linkUserToPersonCommandHandler;
+  @Mock StartTrialCommandHandler startTrialCommandHandler;
 
   CreateChurchCommandHandlerImpl handler;
 
@@ -71,7 +74,8 @@ class CreateChurchCommandHandlerImplTests {
             createPositionCommandHandler,
             grantRoleCommandHandler,
             createPersonCommandHandler,
-            linkUserToPersonCommandHandler);
+            linkUserToPersonCommandHandler,
+            startTrialCommandHandler);
   }
 
   Organization church;
@@ -191,5 +195,17 @@ class CreateChurchCommandHandlerImplTests {
     var created = ArgumentCaptor.forClass(CreatePersonCommand.class);
     verify(createPersonCommandHandler).handle(created.capture());
     assertThat(created.getValue().positionIds()).isEqualTo(Set.of());
+  }
+
+  @Test
+  @DisplayName("el alta empieza la prueba de la iglesia, no la de la sede")
+  void creatingTheChurchStartsItsTrial() {
+    givenUserAndTree(UserId.generate());
+    when(createPersonCommandHandler.handle(any()))
+        .thenReturn(new CreatePersonResult(PartyId.generate()));
+
+    handler.handle(command(List.of(), new Creator("Ana", "Diaz", null)));
+
+    verify(startTrialCommandHandler).handle(new StartTrialCommand(church.getId()));
   }
 }

@@ -3,7 +3,12 @@ package org.ouracademy.ovejafiel.billing.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -60,5 +65,16 @@ class BillingPropertiesTests {
     // Basic holds one location too, so only Complete allows more.
     assertThat(defaults.nextWithMoreLocations(Plan.FREE)).contains(Plan.COMPLETE);
     assertThat(defaults.nextWithMoreLocations(Plan.COMPLETE)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("el día se cuenta en Lima: a las 23:59 y a las 00:01 son días distintos")
+  void theDayIsCountedInLima() {
+    var beforeMidnight = Clock.fixed(Instant.parse("2026-03-11T04:59:00Z"), ZoneOffset.UTC);
+    var afterMidnight = Clock.fixed(Instant.parse("2026-03-11T05:01:00Z"), ZoneOffset.UTC);
+
+    assertThat(defaults.getZone().getId()).isEqualTo("America/Lima");
+    assertThat(defaults.today(beforeMidnight)).isEqualTo(LocalDate.of(2026, 3, 10));
+    assertThat(defaults.today(afterMidnight)).isEqualTo(LocalDate.of(2026, 3, 11));
   }
 }

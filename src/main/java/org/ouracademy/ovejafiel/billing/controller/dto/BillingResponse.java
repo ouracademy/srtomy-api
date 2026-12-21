@@ -1,6 +1,7 @@
 package org.ouracademy.ovejafiel.billing.controller.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.ouracademy.ovejafiel.billing.domain.Plan;
@@ -12,12 +13,17 @@ import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult;
  *
  * @param churchId the church the plan belongs to
  * @param plan the plan in force today: FREE, BASIC or COMPLETE
- * @param status where the church is with that plan; only FREE for now
+ * @param status where the church is with that plan: TRIAL during its first 15 days (it has the plan
+ *     COMPLETE, minus its own WhatsApp number) and FREE otherwise
  * @param people people the church has, without the removed ones
  * @param locations locations (sedes) the church has
  * @param maxPeople people the plan allows; null when it has no maximum
  * @param maxLocations locations the plan allows; null when it has no maximum
  * @param currency the currency of every price, such as PEN
+ * @param endsOn last day of the trial, as a date such as 2026-03-24; null unless the status is
+ *     TRIAL
+ * @param daysLeft days of trial left counting today (15 on the first day, 1 on the last); null
+ *     unless the status is TRIAL
  * @param plans every plan with what it includes and what it costs, to compare them
  */
 public record BillingResponse(
@@ -29,6 +35,8 @@ public record BillingResponse(
     Integer maxPeople,
     Integer maxLocations,
     String currency,
+    LocalDate endsOn,
+    Integer daysLeft,
     List<PlanResponse> plans) {
 
   /**
@@ -54,6 +62,8 @@ public record BillingResponse(
         result.maxPeople(),
         result.maxLocations(),
         result.currency(),
+        result.endsOn(),
+        result.daysLeft(),
         result.plans().stream()
             .map(
                 p ->

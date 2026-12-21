@@ -6,6 +6,8 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.accountability.command.create_position.CreatePositionCommand;
 import org.ouracademy.ovejafiel.accountability.command.create_position.CreatePositionCommandHandler;
+import org.ouracademy.ovejafiel.billing.command.start_trial.StartTrialCommand;
+import org.ouracademy.ovejafiel.billing.command.start_trial.StartTrialCommandHandler;
 import org.ouracademy.ovejafiel.iam.command.grant_role.GrantRoleCommand;
 import org.ouracademy.ovejafiel.iam.command.grant_role.GrantRoleCommandHandler;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
@@ -33,6 +35,7 @@ class CreateChurchCommandHandlerImpl implements CreateChurchCommandHandler {
   private final GrantRoleCommandHandler grantRoleCommandHandler;
   private final CreatePersonCommandHandler createPersonCommandHandler;
   private final LinkUserToPersonCommandHandler linkUserToPersonCommandHandler;
+  private final StartTrialCommandHandler startTrialCommandHandler;
 
   @Override
   @Transactional
@@ -46,6 +49,9 @@ class CreateChurchCommandHandlerImpl implements CreateChurchCommandHandler {
     var church = organizationWriter.create(command.info(), Organization.Type.CHURCH, null);
     var location =
         organizationWriter.create(command.location(), Organization.Type.LOCATION, church.getId());
+
+    // The 15-day trial begins with the church and in the same transaction: no church, no trial.
+    startTrialCommandHandler.handle(new StartTrialCommand(church.getId()));
 
     // Owner first: creating positions with access is checked against what the creator holds.
     grantRoleCommandHandler.handle(
