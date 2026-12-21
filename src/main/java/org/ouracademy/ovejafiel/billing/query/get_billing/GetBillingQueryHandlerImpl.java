@@ -40,6 +40,8 @@ class GetBillingQueryHandlerImpl implements GetBillingQueryHandler {
         state.limits().getMaxPeople(),
         state.limits().getMaxLocations(),
         properties.getCurrency(),
+        state.endsOn(),
+        state.daysLeft(),
         aiUsages
             .findByOrganizationIdAndMonth(state.churchId(), properties.currentMonth(clock))
             .map(AiUsage::getMessages)

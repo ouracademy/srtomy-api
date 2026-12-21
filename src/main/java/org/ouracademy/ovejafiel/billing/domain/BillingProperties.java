@@ -33,7 +33,7 @@ public class BillingProperties {
   /** The currency of every price. */
   private String currency = "PEN";
 
-  /** The zone whose calendar counts the days and the months, so a month is a month in Lima. */
+  /** The zone whose calendar counts the days and the months, so a day or a month is Lima's. */
   private ZoneId zone = ZoneId.of("America/Lima");
 
   /**
@@ -69,9 +69,14 @@ public class BillingProperties {
     }
   }
 
+  /** Today's date on the calendar of {@link #zone}. */
+  public LocalDate today(Clock clock) {
+    return LocalDate.now(clock.withZone(zone));
+  }
+
   /** First day of the month {@code clock} is in, on the calendar of {@link #zone}. */
   public LocalDate currentMonth(Clock clock) {
-    return LocalDate.now(clock.withZone(zone)).withDayOfMonth(1);
+    return today(clock).withDayOfMonth(1);
   }
 
   public PlanProperties of(Plan plan) {

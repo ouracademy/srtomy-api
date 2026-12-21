@@ -1,4 +1,4 @@
-# 0010. La cuota del asistente se reserva por mensaje, en una sentencia
+# 0011. La cuota del asistente se reserva por mensaje, en una sentencia
 
 - **Estado**: Aceptada (2026-12-20). Ticket: ouracademy/srtomy-api#218, parte de la spec ouracademy/srtomy-api#211. Plan del Arquitecto en ese ticket.
 

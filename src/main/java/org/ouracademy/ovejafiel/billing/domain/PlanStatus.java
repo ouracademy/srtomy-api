@@ -1,9 +1,10 @@
 package org.ouracademy.ovejafiel.billing.domain;
 
 /**
- * Where a church is with its plan. It is computed, never stored: today every church is {@code
- * FREE}, because nothing can be paid yet.
+ * Where a church is with its plan. It is computed, never stored: {@code TRIAL} during the first 15
+ * days (the church has the limits of {@code COMPLETE}), {@code FREE} otherwise.
  */
 public enum PlanStatus {
+  TRIAL,
   FREE
 }

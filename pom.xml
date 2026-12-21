@@ -17,9 +17,10 @@
 	<properties>
 		<java.version>25</java.version>
 		<therapi-javadoc.version>0.16.0</therapi-javadoc.version>
-		<spring-cloud-gcp.version>8.3.2</spring-cloud-gcp.version>
+		<spring-cloud-gcp.version>9.0.0</spring-cloud-gcp.version>
 		<spring-cloud.version>2026.0.0</spring-cloud.version>
 		<posthog-server.version>2.30.0</posthog-server.version>
+		<bucket4j.version>8.23.0</bucket4j.version>
 		<!-- SonarCloud; adjust org/projectKey if they differ in your SonarCloud
 		account -->
 		<sonar.organization>ouracademy</sonar.organization>
@@ -72,6 +73,12 @@
 			<artifactId>spring-boot-devtools</artifactId>
 			<scope>runtime</scope>
 			<optional>true</optional>
+		</dependency>
+		<dependency>
+			<!-- rate per IP of the public endpoints, shared by every instance (PublicRateLimiter) -->
+			<groupId>com.bucket4j</groupId>
+			<artifactId>bucket4j_jdk17-postgresql</artifactId>
+			<version>${bucket4j.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.postgresql</groupId>

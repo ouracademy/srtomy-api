@@ -18,3 +18,4 @@ Se descartó poner el tope en cada handler (se olvidaría uno) y guardar el cont
 
 - `person` y `organization` dependen de `billing` por su `QueryHandler`, y `billing` de ellos por sus consultas de conteo; `ArchitectureTests` lo acepta (el módulo está en `MODULES`).
 - Todo se lee detrás del flag `release_plans_and_payments`: apagado, `check_capacity` no cuenta ni rechaza y `GET /billing` responde 404.
+- La tabla `billing_subscription` llega con ouracademy/srtomy-api#213: guarda solo el día en que empezó la prueba de 15 días de Completo (al crear la iglesia, una sola vez). El estado (`TRIAL` o `FREE`) se calcula con ese día y el reloj; una iglesia sin fila sigue en `FREE`.

@@ -44,8 +44,9 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * The monthly quota of the AI assistant from the outside, as the agent calls it, against the real
- * schema and with the clock fixed by the test. The free plan holds two messages and five cents here
- * so its caps are quick to reach; the real defaults are pinned in {@code BillingPropertiesTests}.
+ * schema and with the clock fixed by the test. The free plan (a church whose trial is over) holds
+ * two messages and five cents here so its caps are quick to reach; the real defaults are pinned in
+ * {@code BillingPropertiesTests}.
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, AiUsageIntegrationTests.Fixed.class})
@@ -129,6 +130,8 @@ class AiUsageIntegrationTests {
                         .formatted(PredefinedRoles.ADMIN.value()))
                 .body());
     church = created.get("id").asText();
+    // A new church starts a trial of the Complete plan; these tests are about the free plan.
+    jdbc.update("delete from billing_subscription where organization_id = ?::uuid", church);
     location =
         read(send(token(owner), HttpMethod.GET, "/organizations/" + church + "/childs", null)
                 .body())

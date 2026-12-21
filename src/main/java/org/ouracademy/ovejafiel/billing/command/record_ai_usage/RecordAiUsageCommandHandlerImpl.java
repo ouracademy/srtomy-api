@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Settles a reservation once: the row is consumed, and only whoever consumed it adds the tokens, so
- * a repeated call counts nothing (ADR 0010).
+ * a repeated call counts nothing (ADR 0011).
  */
 @Service
 @RequiredArgsConstructor

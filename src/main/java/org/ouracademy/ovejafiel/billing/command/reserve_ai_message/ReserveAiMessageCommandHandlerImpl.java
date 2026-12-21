@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Checks and counts in one statement ({@link AiUsageRepository#reserveMessage}), so two instances
- * of the agent never let a church go past its caps at the same time (ADR 0010).
+ * of the agent never let a church go past its caps at the same time (ADR 0011).
  */
 @Service
 @RequiredArgsConstructor
