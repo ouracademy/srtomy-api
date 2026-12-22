@@ -30,4 +30,9 @@ class FlywaySettingsTests {
     assertThat(mainConfig().getProperty("spring.flyway.validate-migration-naming"))
         .isEqualTo("true");
   }
+
+  @Test
+  void outOfOrderMigrationsAreAllowedExplicitly() {
+    assertThat(mainConfig().getProperty("spring.flyway.out-of-order")).isEqualTo("true");
+  }
 }

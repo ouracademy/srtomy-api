@@ -1,7 +1,6 @@
 -- What the AI assistant used per church and month (ouracademy/srtomy-api#218). The agent reserves
 -- one message before calling the model and records the tokens after it; the counters only change
--- with one atomic statement, so several instances never go past the limit. Must merge after
--- V1.32.0 (ouracademy/srtomy-api#213).
+-- with one atomic statement, so several instances never go past the limit.
 CREATE TABLE billing_ai_usage (
     id uuid PRIMARY KEY,
     organization_id uuid NOT NULL REFERENCES organization(id),
