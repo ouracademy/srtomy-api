@@ -2,6 +2,8 @@ package org.ouracademy.ovejafiel.billing.domain;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -10,8 +12,9 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.domain.DomainObject;
 
 /**
- * What a church has with its plan. A church with no row is on the free plan. Only the day the trial
- * began is stored: whether it is still going is computed from it and today, never stored.
+ * What a church has with its plan: the template it is linked to (ADR 0013) and the day its trial
+ * began. Whether the trial is still going is computed from that day and today, never stored; the
+ * trial gives the limits of {@code COMPLETE} without changing the link.
  */
 @Entity
 @Table(name = "billing_subscription")
@@ -26,13 +29,19 @@ public class Subscription extends DomainObject {
   /** Day 1 of the trial, in the zone of the church; null when the church never had one. */
   LocalDate trialStartedOn;
 
+  /** The plan the church is on, outside the trial. */
+  @ManyToOne(optional = false)
+  @JoinColumn(name = "plan_template_id")
+  PlanTemplate plan;
+
   protected Subscription() {
     // jpa only
   }
 
-  public Subscription(PartyId organizationId, LocalDate trialStartedOn) {
+  public Subscription(PartyId organizationId, LocalDate trialStartedOn, PlanTemplate plan) {
     this.organizationId = organizationId;
     this.trialStartedOn = trialStartedOn;
+    this.plan = plan;
   }
 
   /** The last day of the trial (day 15); null when the church never had one. */
@@ -40,17 +49,24 @@ public class Subscription extends DomainObject {
     return trialStartedOn == null ? null : trialStartedOn.plusDays(TRIAL_DAYS - 1L);
   }
 
-  /** {@code TRIAL} through the last day of the trial, {@code FREE} from the next day: no grace. */
+  /** Whether {@code today} is a day of the trial: through its last day, with no grace. */
+  public boolean onTrial(LocalDate today) {
+    return trialEndsOn() != null && !today.isAfter(trialEndsOn());
+  }
+
+  /**
+   * {@code TRIAL} through the last day of the trial; from the next day {@code FREE} on the free
+   * plan and {@code ACTIVE} on a paid one.
+   */
   public PlanStatus status(LocalDate today) {
-    return trialEndsOn() != null && !today.isAfter(trialEndsOn())
-        ? PlanStatus.TRIAL
-        : PlanStatus.FREE;
+    if (onTrial(today)) {
+      return PlanStatus.TRIAL;
+    }
+    return plan.getCode() == Plan.FREE ? PlanStatus.FREE : PlanStatus.ACTIVE;
   }
 
   /** Days of trial left counting {@code today}: 15 on the first day, 1 on the last, 0 after. */
   public int trialDaysLeft(LocalDate today) {
-    return status(today) == PlanStatus.TRIAL
-        ? (int) ChronoUnit.DAYS.between(today, trialEndsOn()) + 1
-        : 0;
+    return onTrial(today) ? (int) ChronoUnit.DAYS.between(today, trialEndsOn()) + 1 : 0;
   }
 }

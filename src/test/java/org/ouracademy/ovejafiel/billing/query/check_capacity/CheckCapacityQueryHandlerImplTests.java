@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ouracademy.ovejafiel.billing.PlanTemplates;
 import org.ouracademy.ovejafiel.billing.domain.BillingProperties;
 import org.ouracademy.ovejafiel.billing.query.Entitlements;
 import org.ouracademy.ovejafiel.billing.query.check_capacity.CheckCapacityQuery.Resource;
@@ -45,11 +46,12 @@ class CheckCapacityQueryHandlerImplTests {
   @BeforeEach
   void setUp() {
     flags.set(FeatureFlagRegistry.PLANS_AND_PAYMENTS.key(), true);
-    var properties = new BillingProperties();
+    var catalog = PlanTemplates.catalog();
     handler =
         new CheckCapacityQueryHandlerImpl(
-            new Entitlements(findChurch, properties, subscriptions, Clock.systemUTC()),
-            properties,
+            new Entitlements(
+                findChurch, new BillingProperties(), subscriptions, catalog, Clock.systemUTC()),
+            catalog,
             countPeople,
             countLocations,
             flags);

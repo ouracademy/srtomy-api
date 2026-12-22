@@ -22,4 +22,4 @@ Se descartó contar en el agente (no sabe el plan y cada instancia tendría su p
 
 - Una reserva sin `record` (el agente se cayó) queda contada, que es lo prudente; sus filas se limpian aparte (`docs/tech-debt-and-future-work.md`).
 - Los endpoints no salen en el OpenAPI público (`/v1/internal/**`).
-- Cuotas, topes y precios por modelo son configuración (`billing.<plan>.ai-*`, `billing.ai.*`), no código.
+- Los precios por modelo son configuración (`billing.ai.*`), no código; la cuota y el tope de cada plan están en su plantilla ([0013](0013-plan-templates-in-the-database.md)).

@@ -1,6 +1,6 @@
 # 0009. El módulo `billing` decide el plan y los topes; los demás le preguntan
 
-- **Estado**: Aceptada (2026-12-18). Ticket: ouracademy/srtomy-api#212, parte de la spec ouracademy/srtomy-api#211. Plan del Arquitecto en ese ticket.
+- **Estado**: Aceptada (2026-12-18). Ticket: ouracademy/srtomy-api#212, parte de la spec ouracademy/srtomy-api#211. Plan del Arquitecto en ese ticket. Dónde viven precios y topes: reemplazado por [0013](0013-plan-templates-in-the-database.md).
 
 ## Contexto
 

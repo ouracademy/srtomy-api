@@ -11,8 +11,8 @@ import org.springframework.data.jpa.repository.Query;
 public interface SubscriptionRepository extends JpaRepository<Subscription, PartyId> {
 
   /**
-   * Starts the trial on {@code today} unless the church already has a row; answers 0 then, so
-   * nothing restarts it. Runs in the transaction that creates the church.
+   * Starts the trial on {@code today}, linked to the free plan, unless the church already has a
+   * row; answers 0 then, so nothing restarts it. Runs in the transaction that creates the church.
    */
   @Modifying
   @Query(
@@ -20,8 +20,10 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Part
       value =
           """
           insert into billing_subscription
-              (organization_id, trial_started_on, create_date, last_modified_date)
-          values (:organizationId, :today, now(), now())
+              (organization_id, trial_started_on, plan_template_id, create_date, last_modified_date)
+          select :organizationId, :today, id, now(), now()
+          from billing_plan_template
+          where code = 'FREE'
           on conflict do nothing
           """)
   int startTrial(UUID organizationId, LocalDate today);

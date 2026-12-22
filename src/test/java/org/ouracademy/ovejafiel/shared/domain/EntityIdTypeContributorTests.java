@@ -17,6 +17,7 @@ import org.ouracademy.ovejafiel.accountability.domain.AccountabilityId;
 import org.ouracademy.ovejafiel.accountability.domain.AccountabilityTypeId;
 import org.ouracademy.ovejafiel.accountability.domain.MemberStateEventId;
 import org.ouracademy.ovejafiel.billing.domain.AiUsageId;
+import org.ouracademy.ovejafiel.billing.domain.PlanTemplateId;
 import org.ouracademy.ovejafiel.complaint.domain.ComplaintId;
 import org.ouracademy.ovejafiel.event.domain.EventId;
 import org.ouracademy.ovejafiel.event.domain.EventNoticeId;
@@ -48,7 +49,7 @@ class EntityIdTypeContributorTests {
 
     @SuppressWarnings("unchecked")
     ArgumentCaptor<JavaType<?>> captor = ArgumentCaptor.forClass(JavaType.class);
-    verify(javaTypeRegistry, times(20)).addDescriptor(captor.capture());
+    verify(javaTypeRegistry, times(21)).addDescriptor(captor.capture());
 
     assertThat(captor.getAllValues())
         .<Class<?>>extracting(JavaType::getJavaTypeClass)
@@ -72,6 +73,7 @@ class EntityIdTypeContributorTests {
             MemberStateEventId.class,
             EventNoticeId.class,
             SubEventCheckInId.class,
-            AiUsageId.class);
+            AiUsageId.class,
+            PlanTemplateId.class);
   }
 }
