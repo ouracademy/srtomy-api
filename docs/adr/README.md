@@ -18,3 +18,4 @@ Formato: `NNNN-titulo-corto.md` con Estado, Contexto, Decisión, Motivo y Consec
 | 0010 | [Bucket4j para el límite por IP de los endpoints públicos](0010-bucket4j-for-public-rate-limit.md) |
 | 0011 | [Versiones por fecha para las migraciones nuevas](0011-timestamp-versions-for-migrations.md) |
 | 0012 | [La cuota del asistente se reserva por mensaje, en una sola sentencia](0012-ai-quota-reserved-per-message.md) |
+| 0013 | [Los planes son plantillas en la base de datos, y cada iglesia está enlazada a la suya](0013-plan-templates-in-the-database.md) |

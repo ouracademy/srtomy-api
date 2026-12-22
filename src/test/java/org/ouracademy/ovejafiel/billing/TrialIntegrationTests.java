@@ -13,7 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.billing.command.start_trial.StartTrialCommand;
 import org.ouracademy.ovejafiel.billing.command.start_trial.StartTrialCommandHandler;
-import org.ouracademy.ovejafiel.billing.domain.BillingProperties;
+import org.ouracademy.ovejafiel.billing.query.PlanCatalog;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
@@ -100,7 +100,7 @@ class TrialIntegrationTests {
   @Autowired FeatureFlags featureFlags;
   @Autowired MovableClock clock;
   @Autowired JdbcTemplate jdbc;
-  @Autowired BillingProperties properties;
+  @Autowired PlanCatalog catalog;
   @Autowired StartTrialCommandHandler startTrial;
 
   RestTestClient client;
@@ -155,7 +155,7 @@ class TrialIntegrationTests {
   void duringTheTrialBillingShowsTheLimitsOfComplete() {
     var billing = billing(church);
 
-    var complete = properties.of(org.ouracademy.ovejafiel.billing.domain.Plan.COMPLETE);
+    var complete = catalog.of(org.ouracademy.ovejafiel.billing.domain.Plan.COMPLETE);
     assertThat(billing.get("maxPeople").isNull()).isEqualTo(complete.getMaxPeople() == null);
     assertThat(billing.get("maxLocations").isNull()).isEqualTo(complete.getMaxLocations() == null);
   }

@@ -34,7 +34,7 @@ public record GetBillingResult(
 
   /**
    * @param monthlyPrice what a month costs, with taxes; 0 for the free plan
-   * @param yearlyPrice what a year costs; 0 for the free plan
+   * @param yearlyPrice what a year costs; null when the plan cannot be paid by the year
    */
   public record PlanResult(
       Plan plan,

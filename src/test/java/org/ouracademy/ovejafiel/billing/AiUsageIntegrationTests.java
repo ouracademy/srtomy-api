@@ -9,9 +9,11 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Collections;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
@@ -37,7 +39,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -46,12 +47,10 @@ import tools.jackson.databind.ObjectMapper;
  * The monthly quota of the AI assistant from the outside, as the agent calls it, against the real
  * schema and with the clock fixed by the test. The free plan (a church whose trial is over) holds
  * two messages and five cents here so its caps are quick to reach; the real defaults are pinned in
- * {@code BillingPropertiesTests}.
+ * {@code PlanCatalogIntegrationTests} ({@link FreePlanOverride}).
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, AiUsageIntegrationTests.Fixed.class})
-@TestPropertySource(
-    properties = {"billing.free.ai-messages=2", "billing.free.ai-max-cost-usd=0.05"})
 @Story(value = "Iglesia › Plan y pagos", issue = 218)
 class AiUsageIntegrationTests {
 
@@ -104,14 +103,23 @@ class AiUsageIntegrationTests {
   @Autowired FeatureFlags featureFlags;
   @Autowired MovableClock clock;
   @Autowired JdbcTemplate jdbc;
+  FreePlanOverride freePlan;
 
   RestTestClient client;
   String owner;
   String church;
   String location;
 
+  @AfterEach
+  void restoreFreePlan() {
+    freePlan.restore();
+  }
+
   @BeforeEach
   void setUp() {
+    freePlan =
+        FreePlanOverride.set(
+            jdbc, Map.of("ai_messages", 2, "ai_max_cost_usd", new java.math.BigDecimal("0.05")));
     flag(true);
     clock.at(LocalDate.of(2027, 3, 10), 12, 0);
     client = RestTestClient.bindToServer().baseUrl("http://localhost:" + port + "/v1").build();

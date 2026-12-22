@@ -2,9 +2,9 @@ package org.ouracademy.ovejafiel.billing.query.check_capacity;
 
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import org.ouracademy.ovejafiel.billing.domain.BillingProperties;
-import org.ouracademy.ovejafiel.billing.domain.Plan;
+import org.ouracademy.ovejafiel.billing.domain.PlanTemplate;
 import org.ouracademy.ovejafiel.billing.query.Entitlements;
+import org.ouracademy.ovejafiel.billing.query.PlanCatalog;
 import org.ouracademy.ovejafiel.billing.query.check_capacity.CheckCapacityQuery.Resource;
 import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQuery;
 import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQueryHandler;
@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 class CheckCapacityQueryHandlerImpl implements CheckCapacityQueryHandler {
 
   private final Entitlements entitlements;
-  private final BillingProperties properties;
+  private final PlanCatalog catalog;
   private final CountPeopleQueryHandler countPeople;
   private final CountLocationsQueryHandler countLocations;
   private final FeatureFlags featureFlags;
@@ -42,23 +42,22 @@ class CheckCapacityQueryHandlerImpl implements CheckCapacityQueryHandler {
     if (max != null && used >= max) {
       var next =
           people
-              ? properties.nextWithMorePeople(state.plan())
-              : properties.nextWithMoreLocations(state.plan());
+              ? catalog.nextWithMorePeople(state.plan())
+              : catalog.nextWithMoreLocations(state.plan());
       throw new PlanLimitException(
-          people ? "limit.people" : "limit.locations", message(state.plan(), people, max, next));
+          people ? "limit.people" : "limit.locations", message(state.limits(), people, max, next));
     }
     return new CheckCapacityResult(used, max);
   }
 
   /** What the plan includes and which plan allows more, in Spanish. */
-  private String message(Plan plan, boolean people, int max, Optional<Plan> next) {
+  private static String message(
+      PlanTemplate plan, boolean people, int max, Optional<PlanTemplate> next) {
     var includes =
         people
             ? "hasta " + max + (max == 1 ? " persona" : " personas")
             : max + (max == 1 ? " sede" : " sedes");
-    var move =
-        next.map(n -> " Pasa al plan " + properties.of(n).getName() + " para tener más.")
-            .orElse("");
-    return "El plan " + properties.of(plan).getName() + " incluye " + includes + "." + move;
+    var move = next.map(n -> " Pasa al plan " + n.getName() + " para tener más.").orElse("");
+    return "El plan " + plan.getName() + " incluye " + includes + "." + move;
   }
 }

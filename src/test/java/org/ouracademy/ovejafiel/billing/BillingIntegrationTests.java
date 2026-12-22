@@ -2,7 +2,9 @@ package org.ouracademy.ovejafiel.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +29,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -35,11 +36,10 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * The free plan (of a church that has no trial) from the outside, against the real schema. The free
  * plan holds two people here (the creator of the church and one more), so its limit is quick to
- * reach; the default of 50 is pinned in {@code BillingPropertiesTests}.
+ * reach ({@link FreePlanOverride}); the real 50 is pinned in {@code PlanCatalogIntegrationTests}.
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, BillingIntegrationTests.Flags.class})
-@TestPropertySource(properties = "billing.free.max-people=2")
 @Story(value = "Iglesia › Plan y pagos", issue = 212)
 class BillingIntegrationTests {
 
@@ -60,6 +60,7 @@ class BillingIntegrationTests {
   @Autowired SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
   @Autowired FeatureFlags featureFlags;
   @Autowired JdbcTemplate jdbc;
+  FreePlanOverride freePlan;
 
   RestTestClient client;
   String owner;
@@ -67,8 +68,14 @@ class BillingIntegrationTests {
   String church;
   String location;
 
+  @AfterEach
+  void restoreFreePlan() {
+    freePlan.restore();
+  }
+
   @BeforeEach
   void setUp() {
+    freePlan = FreePlanOverride.set(jdbc, Map.of("max_people", 2));
     flag(true);
     client = RestTestClient.bindToServer().baseUrl("http://localhost:" + port + "/v1").build();
     owner = signUp("owner");

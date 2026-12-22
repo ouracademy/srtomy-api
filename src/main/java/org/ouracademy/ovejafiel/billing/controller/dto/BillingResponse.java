@@ -14,7 +14,8 @@ import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult;
  * @param churchId the church the plan belongs to
  * @param plan the plan in force today: FREE, BASIC or COMPLETE
  * @param status where the church is with that plan: TRIAL during its first 15 days (it has the plan
- *     COMPLETE, minus its own WhatsApp number) and FREE otherwise
+ *     COMPLETE, minus its own WhatsApp number); otherwise FREE on the free plan and ACTIVE on a
+ *     paid one
  * @param people people the church has, without the removed ones
  * @param locations locations (sedes) the church has
  * @param maxPeople people the plan allows; null when it has no maximum
@@ -47,7 +48,7 @@ public record BillingResponse(
   /**
    * @param name how the plan is called for the end user
    * @param monthlyPrice what a month costs, taxes included; 0 for the free plan
-   * @param yearlyPrice what a year costs; 0 for the free plan
+   * @param yearlyPrice what a year costs; null when the plan cannot be paid by the year
    */
   public record PlanResponse(
       Plan plan,

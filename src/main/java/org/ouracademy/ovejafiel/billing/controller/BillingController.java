@@ -1,18 +1,24 @@
 package org.ouracademy.ovejafiel.billing.controller;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.Duration;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import org.ouracademy.ovejafiel.billing.controller.dto.BillingResponse;
+import org.ouracademy.ovejafiel.billing.controller.dto.PlansResponse;
 import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingQuery;
 import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingQueryHandler;
+import org.ouracademy.ovejafiel.billing.query.list_plans.ListPlansQuery;
+import org.ouracademy.ovejafiel.billing.query.list_plans.ListPlansQueryHandler;
 import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQuery;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
 import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,15 +26,19 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The plan of a church. Anyone who can see the node ({@code org.read}) can see the plan, because
- * the web app needs it to tell what is locked.
+ * The plans. Anyone can compare the plan templates; anyone who can see a node ({@code org.read})
+ * can see the plan of its church, because the web app needs it to tell what is locked.
  */
 @RestController
 @AllArgsConstructor
 @Tag(name = "billing")
 public class BillingController {
 
+  /** How long a browser or a CDN may keep the catalog: a price changes with a migration. */
+  private static final Duration CATALOG_MAX_AGE = Duration.ofMinutes(5);
+
   GetBillingQueryHandler getBillingQueryHandler;
+  ListPlansQueryHandler listPlansQueryHandler;
   AuthorizeQueryHandler authorizeQueryHandler;
   FeatureFlags featureFlags;
 
@@ -49,5 +59,23 @@ public class BillingController {
     var node = new PartyId(id);
     authorizeQueryHandler.handle(new AuthorizeQuery(jwt.getSubject(), node, Permission.ORG_READ));
     return BillingResponse.from(getBillingQueryHandler.handle(new GetBillingQuery(node)));
+  }
+
+  /**
+   * Lists the plans anyone can choose (FREE, BASIC and COMPLETE), from the cheapest, as their
+   * templates write them: name, who each is for, monthly and yearly price with taxes, limits of
+   * people, locations, AI assistant messages and WhatsApp reminders, the price of the church's own
+   * WhatsApp number on top, which plan to recommend and what else each includes; also how many days
+   * of trial a new church gets and of which plan. Needs no session: the landing shows it. Answers
+   * 404 while plans are not available.
+   */
+  @GetMapping("public/plans")
+  public ResponseEntity<PlansResponse> listPlans() {
+    if (!featureFlags.isEnabled(FeatureFlagRegistry.PLANS_AND_PAYMENTS)) {
+      throw new NoSuchElementException("Plans are not available");
+    }
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.maxAge(CATALOG_MAX_AGE).cachePublic())
+        .body(PlansResponse.from(listPlansQueryHandler.handle(new ListPlansQuery())));
   }
 }
