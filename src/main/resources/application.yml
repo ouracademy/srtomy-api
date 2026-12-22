@@ -16,6 +16,10 @@ spring:
     clean-disabled: true
     # A file that does not match V<version>__<description>.sql fails the start instead of being skipped.
     validate-migration-naming: true
+    # Migrations are named by timestamp (docs/adr/0011-timestamp-versions-for-migrations.md), so a
+    # branch merged later can carry an older version than one already applied; without this Flyway
+    # would refuse to start on it. The immutable check and the unique-version check keep it safe.
+    out-of-order: true
   mvc:
     # Belt-and-suspenders alongside GlobalExceptionHandler: this makes
     # Spring's *default* exception handling (for anything that doesn't go
