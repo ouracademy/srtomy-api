@@ -4,10 +4,10 @@ import java.util.Locale;
 
 /**
  * What only some plans include. Which plan includes each is written in its {@link PlanTemplate}
- * (ADR 0013); {@code OWN_NUMBER} is in none, because it is bought apart.
+ * (ADR 0013); {@code OWN_NUMBER} is in none, because it is bought apart. Own access levels are not
+ * here: every plan has them, the free one too.
  */
 public enum Feature {
-  CUSTOM_ROLES("Niveles de acceso propios", "los"),
   EXCEL_EXPORT("Exportar a Excel", "lo"),
   CHURCH_FEATURES("Correos a grupos, ofrendas, turnos y voluntarios", "los"),
   OWN_NUMBER("Número de WhatsApp propio", "lo");
@@ -30,7 +30,7 @@ public enum Feature {
     return pronoun;
   }
 
-  /** The stable code of the 402 answer, such as {@code feature.custom_roles}. */
+  /** The stable code of the 402 answer, such as {@code feature.excel_export}. */
   public String code() {
     return "feature." + name().toLowerCase(Locale.ROOT);
   }

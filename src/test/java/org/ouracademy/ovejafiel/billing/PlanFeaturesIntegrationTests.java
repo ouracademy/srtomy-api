@@ -30,13 +30,13 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The paid feature "custom access levels" from the outside, against the real schema and the plan
- * templates the migrations write.
+ * Which paid features each plan includes, from the outside, against the real schema and the plan
+ * templates the migrations write. Own access levels are not one of them: every plan has them.
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, BillingIntegrationTests.Flags.class})
 @Story(value = "Iglesia › Plan y pagos", issue = 216)
-class CustomRolesPlanIntegrationTests {
+class PlanFeaturesIntegrationTests {
 
   @LocalServerPort int port;
   @Autowired JwtEncoder jwtEncoder;
@@ -72,37 +72,13 @@ class CustomRolesPlanIntegrationTests {
 
   @Test
   @DisplayName(
-      "en el plan Gratis, crear un nivel de acceso propio responde 402 y el nivel no se crea")
-  void onTheFreePlanCreatingACustomRoleIs402AndNothingIsCreated() {
+      "en el plan Gratis, después de la prueba, se crea un nivel de acceso propio como en cualquier"
+          + " plan")
+  void onTheFreePlanACustomRoleIsCreatedLikeOnAnyPlan() {
     endTrial();
 
-    var refused = createRole("Tesorero");
-
-    assertThat(refused.status()).isEqualTo(402);
-    assertThat(refused.json().get("code").asText()).isEqualTo("feature.custom_roles");
-    assertThat(refused.json().get("detail").asText())
-        .isEqualTo(
-            "El plan Gratis no incluye niveles de acceso propios. Pasa al plan Básico para"
-                + " tenerlos.");
-    assertThat(roleNames()).doesNotContain("Tesorero");
-  }
-
-  @Test
-  @DisplayName("durante la prueba de 15 días se crea un nivel de acceso propio")
-  void duringTheTrialACustomRoleIsCreated() {
     assertThat(createRole("Tesorero").status()).isEqualTo(201);
     assertThat(roleNames()).contains("Tesorero");
-  }
-
-  @Test
-  @DisplayName("un nivel creado antes se sigue pudiendo editar y borrar en el plan Gratis")
-  void aRoleCreatedBeforeCanStillBeEditedAndDeletedOnTheFreePlan() {
-    var id = createRole("Tesorero").json().get("id").asText();
-    endTrial();
-
-    assertThat(send(HttpMethod.PUT, "/roles/" + id, role("Caja")).status()).isEqualTo(200);
-    assertThat(roleNames()).contains("Caja");
-    assertThat(send(HttpMethod.DELETE, "/roles/" + id, null).status()).isEqualTo(204);
   }
 
   @Test
@@ -113,10 +89,9 @@ class CustomRolesPlanIntegrationTests {
     var billing = billing();
 
     assertThat(included(billing)).isEmpty();
-    assertThat(billing.get("features")).hasSize(4);
-    assertThat(billing.get("features").get(0).get("feature").asText()).isEqualTo("CUSTOM_ROLES");
-    assertThat(billing.get("features").get(0).get("name").asText())
-        .isEqualTo("Niveles de acceso propios");
+    assertThat(billing.get("features").valueStream().map(f -> f.get("feature").asText()))
+        .containsExactly("EXCEL_EXPORT", "CHURCH_FEATURES", "OWN_NUMBER");
+    assertThat(billing.get("features").get(0).get("name").asText()).isEqualTo("Exportar a Excel");
   }
 
   @Test
@@ -125,19 +100,18 @@ class CustomRolesPlanIntegrationTests {
   void theTrialIncludesWhatCompleteDoesAndEachPlanListsItsOwn() {
     var billing = billing();
 
-    assertThat(included(billing))
-        .containsExactly("CUSTOM_ROLES", "EXCEL_EXPORT", "CHURCH_FEATURES");
+    assertThat(included(billing)).containsExactly("EXCEL_EXPORT", "CHURCH_FEATURES");
     var plans = billing.get("plans");
     assertThat(plans.get(0).get("features")).isEmpty();
     assertThat(plans.get(1).get("features").valueStream().map(JsonNode::asText))
-        .containsExactly("CUSTOM_ROLES", "EXCEL_EXPORT");
+        .containsExactly("EXCEL_EXPORT");
     assertThat(plans.get(2).get("features").valueStream().map(JsonNode::asText))
-        .containsExactly("CUSTOM_ROLES", "EXCEL_EXPORT", "CHURCH_FEATURES");
+        .containsExactly("EXCEL_EXPORT", "CHURCH_FEATURES");
   }
 
   @Test
-  @DisplayName("con la bandera apagada se crea un nivel propio en cualquier plan, como antes")
-  void withTheFlagOffACustomRoleIsCreatedOnAnyPlan() {
+  @DisplayName("con la bandera apagada no hay plan que mostrar y el nivel propio se crea igual")
+  void withTheFlagOffThereIsNoBillingAndACustomRoleIsStillCreated() {
     endTrial();
     flag(false);
 

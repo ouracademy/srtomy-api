@@ -67,9 +67,8 @@ public final class PlanTemplates {
         List.of(),
         switch (code) {
           case FREE -> List.of();
-          case BASIC -> List.of(Feature.CUSTOM_ROLES, Feature.EXCEL_EXPORT);
-          case COMPLETE ->
-              List.of(Feature.CUSTOM_ROLES, Feature.EXCEL_EXPORT, Feature.CHURCH_FEATURES);
+          case BASIC -> List.of(Feature.EXCEL_EXPORT);
+          case COMPLETE -> List.of(Feature.EXCEL_EXPORT, Feature.CHURCH_FEATURES);
         });
   }
 }

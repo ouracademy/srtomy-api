@@ -83,7 +83,8 @@ class PlanCatalogIntegrationTests {
     assertThat(free.get("aiMessages").asInt()).isEqualTo(20);
     assertThat(free.get("whatsappReminders").isNull()).isTrue();
     assertThat(free.get("ownNumberMonthlyPrice").isNull()).isTrue();
-    assertThat(free.get("features")).hasSize(2);
+    assertThat(free.get("features").valueStream().map(JsonNode::asText))
+        .contains("Niveles de acceso propios");
 
     var basic = plans.get(1);
     assertThat(basic.get("name").asText()).isEqualTo("Básico");
@@ -95,6 +96,8 @@ class PlanCatalogIntegrationTests {
     assertThat(basic.get("whatsappReminders").asInt()).isEqualTo(50);
     assertThat(basic.get("ownNumberMonthlyPrice").decimalValue()).isEqualByComparingTo("49");
     assertThat(basic.get("highlighted").asBoolean()).isFalse();
+    assertThat(basic.get("features").valueStream().map(JsonNode::asText))
+        .containsExactly("Exportar a Excel");
 
     var complete = plans.get(2);
     assertThat(complete.get("name").asText()).isEqualTo("Completo");

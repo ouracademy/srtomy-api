@@ -4,9 +4,23 @@
 ALTER TABLE billing_plan_template ADD COLUMN included_features varchar(32)[] NOT NULL DEFAULT '{}';
 
 UPDATE billing_plan_template
-SET included_features = ARRAY['CUSTOM_ROLES', 'EXCEL_EXPORT']
+SET included_features = ARRAY['EXCEL_EXPORT']
 WHERE code = 'BASIC';
 
 UPDATE billing_plan_template
-SET included_features = ARRAY['CUSTOM_ROLES', 'EXCEL_EXPORT', 'CHURCH_FEATURES']
+SET included_features = ARRAY['EXCEL_EXPORT', 'CHURCH_FEATURES']
 WHERE code = 'COMPLETE';
+
+-- Own access levels are not a paid feature: every plan has them, the free one too (owner's
+-- decision, 2026-12-22). The landing lists them with the free plan and no longer as part of BASIC.
+UPDATE billing_plan_template
+SET features = ARRAY[
+    'Eventos y cursos con asistencia desde el celular',
+    'Enlace público para compartir tus eventos',
+    'Niveles de acceso propios'
+]
+WHERE code = 'FREE';
+
+UPDATE billing_plan_template
+SET features = ARRAY['Exportar a Excel']
+WHERE code = 'BASIC';

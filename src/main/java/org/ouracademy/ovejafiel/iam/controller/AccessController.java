@@ -157,9 +157,7 @@ public class AccessController {
 
   /**
    * Creates an access level of its own for a church: a named set of permissions to give to
-   * positions. Needs {@code iam.manage}. While plans are available, a church whose plan does not
-   * include its own access levels (the free one) gets 402 {@code feature.custom_roles} and nothing
-   * is created.
+   * positions. Needs {@code iam.manage}.
    *
    * @param id Id of any node of the church.
    */

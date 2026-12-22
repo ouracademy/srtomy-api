@@ -52,8 +52,7 @@ public record BillingResponse(
    * @param name how the plan is called for the end user
    * @param monthlyPrice what a month costs, taxes included; 0 for the free plan
    * @param yearlyPrice what a year costs; null when the plan cannot be paid by the year
-   * @param features the paid features the plan includes: CUSTOM_ROLES, EXCEL_EXPORT or
-   *     CHURCH_FEATURES
+   * @param features the paid features the plan includes: EXCEL_EXPORT or CHURCH_FEATURES
    */
   public record PlanResponse(
       Plan plan,
@@ -65,7 +64,7 @@ public record BillingResponse(
       List<Feature> features) {}
 
   /**
-   * @param feature CUSTOM_ROLES, EXCEL_EXPORT, CHURCH_FEATURES or OWN_NUMBER
+   * @param feature EXCEL_EXPORT, CHURCH_FEATURES or OWN_NUMBER
    * @param name how the feature is called for the end user, in Spanish
    * @param included whether the church may use it today
    */

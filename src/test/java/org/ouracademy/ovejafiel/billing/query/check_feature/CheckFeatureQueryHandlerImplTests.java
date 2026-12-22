@@ -42,12 +42,22 @@ class CheckFeatureQueryHandlerImplTests {
   @EnumSource(
       value = Plan.class,
       names = {"BASIC", "COMPLETE"})
-  void thePaidPlansMayCreateTheirOwnAccessLevels(Plan plan) {
+  void thePaidPlansMayExportToExcel(Plan plan) {
     on(plan, false);
 
-    var result = handler.handle(new CheckFeatureQuery(church, Feature.CUSTOM_ROLES));
+    var result = handler.handle(new CheckFeatureQuery(church, Feature.EXCEL_EXPORT));
 
-    assertThat(result.feature()).isEqualTo(Feature.CUSTOM_ROLES);
+    assertThat(result.feature()).isEqualTo(Feature.EXCEL_EXPORT);
+  }
+
+  @Test
+  void theFreePlanIsRefusedAPaidFeatureNamingTheCheapestPlanWithIt() {
+    on(Plan.FREE, false);
+
+    refused(
+        Feature.EXCEL_EXPORT,
+        "feature.excel_export",
+        "El plan Gratis no incluye exportar a Excel. Pasa al plan Básico para tenerlo.");
   }
 
   @Test
@@ -83,7 +93,7 @@ class CheckFeatureQueryHandlerImplTests {
   void withTheFlagOffNothingIsReadAndNothingIsRefused() {
     flags.set(FeatureFlagRegistry.PLANS_AND_PAYMENTS.key(), false);
 
-    handler.handle(new CheckFeatureQuery(church, Feature.CUSTOM_ROLES));
+    handler.handle(new CheckFeatureQuery(church, Feature.EXCEL_EXPORT));
 
     verifyNoInteractions(entitlements);
   }
