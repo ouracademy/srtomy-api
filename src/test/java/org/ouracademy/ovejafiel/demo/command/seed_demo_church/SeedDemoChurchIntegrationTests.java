@@ -29,6 +29,7 @@ import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -38,7 +39,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * database keeps it from one test to the next: the tests do not assume it is absent, and prove
  * repeatability by comparing what a run leaves with what the run before left.
  */
-@SpringBootTest(classes = OvejafielApplication.class)
+@SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
 @Story(value = "Iglesia › Iglesia de demo", issue = 222)
 class SeedDemoChurchIntegrationTests {
