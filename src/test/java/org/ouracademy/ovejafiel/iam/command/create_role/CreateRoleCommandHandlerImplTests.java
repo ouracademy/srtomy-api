@@ -9,6 +9,7 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.ouracademy.ovejafiel.billing.query.check_feature.CheckFeatureQueryHandler;
 import org.ouracademy.ovejafiel.iam.command.RoleRules;
 import org.ouracademy.ovejafiel.iam.domain.IamRole;
 import org.ouracademy.ovejafiel.iam.repository.IamRoleRepository;
@@ -35,7 +36,8 @@ class CreateRoleCommandHandlerImplTests {
     when(repository.save(any(IamRole.class))).thenAnswer(call -> call.getArgument(0));
 
     var created =
-        new CreateRoleCommandHandlerImpl(repository, rules, entityManager)
+        new CreateRoleCommandHandlerImpl(
+                repository, rules, entityManager, mock(CheckFeatureQueryHandler.class))
             .handle(
                 new CreateRoleCommand(
                     "me", church, " Tesorero ", "d", List.of("org.read", "org.read")))

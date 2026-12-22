@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.ouracademy.ovejafiel.billing.domain.Feature;
 import org.ouracademy.ovejafiel.billing.domain.Plan;
 import org.ouracademy.ovejafiel.billing.domain.PlanStatus;
 import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult;
@@ -29,6 +30,7 @@ import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult;
  *     Lima)
  * @param maxAiMessages messages the AI assistant may answer each month on the plan
  * @param plans every plan with what it includes and what it costs, to compare them
+ * @param features every paid feature and whether the church may use it today with its plan
  */
 public record BillingResponse(
     UUID churchId,
@@ -43,12 +45,15 @@ public record BillingResponse(
     Integer daysLeft,
     int aiMessages,
     int maxAiMessages,
-    List<PlanResponse> plans) {
+    List<PlanResponse> plans,
+    List<FeatureResponse> features) {
 
   /**
    * @param name how the plan is called for the end user
    * @param monthlyPrice what a month costs, taxes included; 0 for the free plan
    * @param yearlyPrice what a year costs; null when the plan cannot be paid by the year
+   * @param features the paid features the plan includes: CUSTOM_ROLES, EXCEL_EXPORT or
+   *     CHURCH_FEATURES
    */
   public record PlanResponse(
       Plan plan,
@@ -56,7 +61,15 @@ public record BillingResponse(
       Integer maxPeople,
       Integer maxLocations,
       BigDecimal monthlyPrice,
-      BigDecimal yearlyPrice) {}
+      BigDecimal yearlyPrice,
+      List<Feature> features) {}
+
+  /**
+   * @param feature CUSTOM_ROLES, EXCEL_EXPORT, CHURCH_FEATURES or OWN_NUMBER
+   * @param name how the feature is called for the end user, in Spanish
+   * @param included whether the church may use it today
+   */
+  public record FeatureResponse(Feature feature, String name, boolean included) {}
 
   public static BillingResponse from(GetBillingResult result) {
     return new BillingResponse(
@@ -81,7 +94,11 @@ public record BillingResponse(
                         p.maxPeople(),
                         p.maxLocations(),
                         p.monthlyPrice(),
-                        p.yearlyPrice()))
+                        p.yearlyPrice(),
+                        p.features()))
+            .toList(),
+        result.features().stream()
+            .map(f -> new FeatureResponse(f.feature(), f.name(), f.included()))
             .toList());
   }
 }
