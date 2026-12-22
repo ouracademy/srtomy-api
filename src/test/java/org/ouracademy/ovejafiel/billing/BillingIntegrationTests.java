@@ -25,6 +25,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -32,9 +33,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * The free plan from the outside, against the real schema. The free plan holds two people here (the
- * creator of the church and one more), so its limit is quick to reach; the default of 50 is pinned
- * in {@code BillingPropertiesTests}.
+ * The free plan (of a church that has no trial) from the outside, against the real schema. The free
+ * plan holds two people here (the creator of the church and one more), so its limit is quick to
+ * reach; the default of 50 is pinned in {@code BillingPropertiesTests}.
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, BillingIntegrationTests.Flags.class})
@@ -58,6 +59,7 @@ class BillingIntegrationTests {
   @Autowired JwtEncoder jwtEncoder;
   @Autowired SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
   @Autowired FeatureFlags featureFlags;
+  @Autowired JdbcTemplate jdbc;
 
   RestTestClient client;
   String owner;
@@ -85,6 +87,9 @@ class BillingIntegrationTests {
                         .formatted(PredefinedRoles.ADMIN.value()))
                 .body());
     church = created.get("id").asText();
+    // These tests are about the free plan: a church created before the 15-day trial existed has no
+    // trial row and is free. The trial itself is in TrialIntegrationTests.
+    jdbc.update("delete from billing_subscription where organization_id = ?::uuid", church);
     location =
         read(send(owner, HttpMethod.GET, "/organizations/" + church + "/childs", null).body())
             .get(0)

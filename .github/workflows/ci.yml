@@ -138,6 +138,19 @@ jobs:
       - run: python3 -B -m unittest discover -q -s scripts -p features_test.py
 
   # In this workflow, which always runs, so the branch rules can require it.
+  # Runs on the merge of the PR with its base (the default checkout), so it sees what two parallel
+  # branches could not see alone: the same migration version twice. Also on every push to main.
+  migration-versions:
+    name: migration versions unique
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: tools/migration-lint/versions.sh
+        env:
+          MIGRATION_LINT_BASE: origin/${{ github.base_ref || 'main' }}
+
   applied-migrations:
     name: applied migrations unchanged
     if: github.event_name == 'pull_request'

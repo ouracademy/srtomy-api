@@ -1,6 +1,9 @@
 package org.ouracademy.ovejafiel.billing.domain;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.function.Function;
@@ -20,9 +23,9 @@ import org.springframework.stereotype.Component;
 @Setter
 public class BillingProperties {
 
-  private PlanProperties free = new PlanProperties("Gratis", 50, 1, "0");
-  private PlanProperties basic = new PlanProperties("Básico", 150, 1, "45");
-  private PlanProperties complete = new PlanProperties("Completo", null, null, "99");
+  private PlanProperties free = new PlanProperties("Gratis", 50, 1, "0", 20, "1.00");
+  private PlanProperties basic = new PlanProperties("Básico", 150, 1, "45", 150, "4.86");
+  private PlanProperties complete = new PlanProperties("Completo", null, null, "99", 800, "10.69");
 
   /** What a year costs, in months of the plan: the yearly price is this many monthly ones. */
   private int yearlyMonthsCharged = 10;
@@ -30,7 +33,14 @@ public class BillingProperties {
   /** The currency of every price. */
   private String currency = "PEN";
 
-  /** One plan: {@code billing.<plan>.*}. A null maximum means no maximum. */
+  /** The zone whose calendar counts the days and the months, so a day or a month is Lima's. */
+  private ZoneId zone = ZoneId.of("America/Lima");
+
+  /**
+   * One plan: {@code billing.<plan>.*}. A null maximum means no maximum. The two AI caps are the
+   * assistant's monthly quota of the plan ({@code ai-messages}) and the estimated cost in dollars
+   * the church may reach in the month ({@code ai-max-cost-usd}, inclusive).
+   */
   @Getter
   @Setter
   public static class PlanProperties {
@@ -38,15 +48,35 @@ public class BillingProperties {
     private Integer maxPeople;
     private Integer maxLocations;
     private BigDecimal monthlyPrice;
+    private int aiMessages;
+    private BigDecimal aiMaxCostUsd;
 
     public PlanProperties() {}
 
-    PlanProperties(String name, Integer maxPeople, Integer maxLocations, String monthlyPrice) {
+    PlanProperties(
+        String name,
+        Integer maxPeople,
+        Integer maxLocations,
+        String monthlyPrice,
+        int aiMessages,
+        String aiMaxCostUsd) {
       this.name = name;
       this.maxPeople = maxPeople;
       this.maxLocations = maxLocations;
       this.monthlyPrice = new BigDecimal(monthlyPrice);
+      this.aiMessages = aiMessages;
+      this.aiMaxCostUsd = new BigDecimal(aiMaxCostUsd);
     }
+  }
+
+  /** Today's date on the calendar of {@link #zone}. */
+  public LocalDate today(Clock clock) {
+    return LocalDate.now(clock.withZone(zone));
+  }
+
+  /** First day of the month {@code clock} is in, on the calendar of {@link #zone}. */
+  public LocalDate currentMonth(Clock clock) {
+    return today(clock).withDayOfMonth(1);
   }
 
   public PlanProperties of(Plan plan) {
