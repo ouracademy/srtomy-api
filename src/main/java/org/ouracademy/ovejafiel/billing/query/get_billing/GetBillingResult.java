@@ -13,6 +13,8 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
  * @param maxPeople null when the plan has no maximum (and so for {@code maxLocations})
  * @param endsOn the last day of the trial; null when the church is not on it
  * @param daysLeft days of trial left counting today; null when the church is not on it
+ * @param aiMessages messages the AI assistant answered this month (Lima)
+ * @param maxAiMessages messages the plan allows each month
  * @param plans every plan, in the order of their prices
  */
 public record GetBillingResult(
@@ -26,6 +28,8 @@ public record GetBillingResult(
     String currency,
     LocalDate endsOn,
     Integer daysLeft,
+    int aiMessages,
+    int maxAiMessages,
     List<PlanResult> plans) {
 
   /**

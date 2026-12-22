@@ -24,6 +24,9 @@ import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult;
  *     TRIAL
  * @param daysLeft days of trial left counting today (15 on the first day, 1 on the last); null
  *     unless the status is TRIAL
+ * @param aiMessages messages the AI assistant answered for the church this month (the calendar of
+ *     Lima)
+ * @param maxAiMessages messages the AI assistant may answer each month on the plan
  * @param plans every plan with what it includes and what it costs, to compare them
  */
 public record BillingResponse(
@@ -37,6 +40,8 @@ public record BillingResponse(
     String currency,
     LocalDate endsOn,
     Integer daysLeft,
+    int aiMessages,
+    int maxAiMessages,
     List<PlanResponse> plans) {
 
   /**
@@ -64,6 +69,8 @@ public record BillingResponse(
         result.currency(),
         result.endsOn(),
         result.daysLeft(),
+        result.aiMessages(),
+        result.maxAiMessages(),
         result.plans().stream()
             .map(
                 p ->

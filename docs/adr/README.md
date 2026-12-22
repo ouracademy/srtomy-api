@@ -17,3 +17,4 @@ Formato: `NNNN-titulo-corto.md` con Estado, Contexto, Decisión, Motivo y Consec
 | 0009 | [El módulo `billing` decide el plan y los topes; los demás le preguntan](0009-billing-module-decides-plan-limits.md) |
 | 0010 | [Bucket4j para el límite por IP de los endpoints públicos](0010-bucket4j-for-public-rate-limit.md) |
 | 0011 | [Versiones por fecha para las migraciones nuevas](0011-timestamp-versions-for-migrations.md) |
+| 0012 | [La cuota del asistente se reserva por mensaje, en una sola sentencia](0012-ai-quota-reserved-per-message.md) |
