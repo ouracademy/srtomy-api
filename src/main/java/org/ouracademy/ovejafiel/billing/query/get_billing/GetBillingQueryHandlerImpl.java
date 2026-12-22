@@ -1,12 +1,15 @@
 package org.ouracademy.ovejafiel.billing.query.get_billing;
 
 import java.time.Clock;
+import java.util.Arrays;
 import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.billing.domain.AiUsage;
 import org.ouracademy.ovejafiel.billing.domain.BillingProperties;
+import org.ouracademy.ovejafiel.billing.domain.Feature;
 import org.ouracademy.ovejafiel.billing.domain.PlanTemplate;
 import org.ouracademy.ovejafiel.billing.query.Entitlements;
 import org.ouracademy.ovejafiel.billing.query.PlanCatalog;
+import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult.FeatureResult;
 import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult.PlanResult;
 import org.ouracademy.ovejafiel.billing.repository.AiUsageRepository;
 import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQuery;
@@ -48,7 +51,10 @@ class GetBillingQueryHandlerImpl implements GetBillingQueryHandler {
             .map(AiUsage::getMessages)
             .orElse(0),
         state.limits().getAiMessages(),
-        catalog.all().stream().map(GetBillingQueryHandlerImpl::planResult).toList());
+        catalog.all().stream().map(GetBillingQueryHandlerImpl::planResult).toList(),
+        Arrays.stream(Feature.values())
+            .map(f -> new FeatureResult(f, f.label(), state.includes(f)))
+            .toList());
   }
 
   private static PlanResult planResult(PlanTemplate template) {
@@ -58,6 +64,7 @@ class GetBillingQueryHandlerImpl implements GetBillingQueryHandler {
         template.getMaxPeople(),
         template.getMaxLocations(),
         template.getMonthlyPrice(),
-        template.getYearlyPrice());
+        template.getYearlyPrice(),
+        template.getIncludedFeatures());
   }
 }

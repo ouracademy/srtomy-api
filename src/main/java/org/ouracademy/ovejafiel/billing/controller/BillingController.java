@@ -45,9 +45,10 @@ public class BillingController {
   /**
    * Shows the plan of the church: the plan it is on (FREE, BASIC or COMPLETE) and its status, how
    * many people and locations it uses against the maximum of the plan, and every plan with what it
-   * includes and what it costs a month and a year. During the first 15 days of a church the plan is
-   * COMPLETE with status TRIAL, and the answer says when the trial ends and how many days are left.
-   * Answers 404 while plans are not available. Needs {@code org.read}.
+   * includes and what it costs a month and a year, and which paid features (Excel export, group
+   * emails and the like, own WhatsApp number) the church may use today. During the first 15 days of
+   * a church the plan is COMPLETE with status TRIAL, and the answer says when the trial ends and
+   * how many days are left. Answers 404 while plans are not available. Needs {@code org.read}.
    *
    * @param id Id of the node: a church, location, group or ministry. The plan is the church's.
    */

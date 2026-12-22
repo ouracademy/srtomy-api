@@ -3,6 +3,7 @@ package org.ouracademy.ovejafiel.billing.query.get_billing;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import org.ouracademy.ovejafiel.billing.domain.Feature;
 import org.ouracademy.ovejafiel.billing.domain.Plan;
 import org.ouracademy.ovejafiel.billing.domain.PlanStatus;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
@@ -30,7 +31,11 @@ public record GetBillingResult(
     Integer daysLeft,
     int aiMessages,
     int maxAiMessages,
-    List<PlanResult> plans) {
+    List<PlanResult> plans,
+    List<FeatureResult> features) {
+
+  /** A paid feature and whether the church may use it today. */
+  public record FeatureResult(Feature feature, String name, boolean included) {}
 
   /**
    * @param monthlyPrice what a month costs, with taxes; 0 for the free plan
@@ -42,5 +47,6 @@ public record GetBillingResult(
       Integer maxPeople,
       Integer maxLocations,
       BigDecimal monthlyPrice,
-      BigDecimal yearlyPrice) {}
+      BigDecimal yearlyPrice,
+      List<Feature> features) {}
 }

@@ -5,6 +5,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
+import org.ouracademy.ovejafiel.billing.domain.Feature;
 import org.ouracademy.ovejafiel.billing.domain.Plan;
 import org.ouracademy.ovejafiel.billing.domain.PlanTemplate;
 import org.ouracademy.ovejafiel.billing.repository.PlanTemplateRepository;
@@ -33,6 +34,13 @@ public class PlanCatalog {
         .filter(template -> template.getCode() == plan)
         .findFirst()
         .orElseThrow(() -> new NoSuchElementException("No template for the plan " + plan));
+  }
+
+  /** The cheapest plan that includes {@code feature}; none if no plan does. */
+  public Optional<PlanTemplate> cheapestWith(Feature feature) {
+    return all().stream()
+        .filter(template -> template.getIncludedFeatures().contains(feature))
+        .findFirst();
   }
 
   /** The first plan after {@code plan} that holds more people; none if no plan does. */

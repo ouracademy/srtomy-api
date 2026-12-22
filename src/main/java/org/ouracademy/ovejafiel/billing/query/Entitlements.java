@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.billing.domain.BillingProperties;
+import org.ouracademy.ovejafiel.billing.domain.Feature;
 import org.ouracademy.ovejafiel.billing.domain.Plan;
 import org.ouracademy.ovejafiel.billing.domain.PlanStatus;
 import org.ouracademy.ovejafiel.billing.domain.PlanTemplate;
@@ -48,7 +49,15 @@ public class Entitlements {
       PlanTemplate limits,
       boolean ownNumber,
       LocalDate endsOn,
-      Integer daysLeft) {}
+      Integer daysLeft) {
+
+    /** Whether the church may use {@code feature} today. */
+    public boolean includes(Feature feature) {
+      return feature == Feature.OWN_NUMBER
+          ? ownNumber
+          : limits.getIncludedFeatures().contains(feature);
+    }
+  }
 
   /**
    * @throws NoSuchElementException when {@code organizationId} is not a node

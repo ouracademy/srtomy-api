@@ -74,6 +74,11 @@ public class PlanTemplate extends DomainObject {
   /** What else the plan includes, one line each, in Spanish, after its limits. */
   List<String> features;
 
+  /** The paid features the plan includes: what billing lets the church use. */
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false)
+  List<Feature> includedFeatures;
+
   protected PlanTemplate() {
     // jpa only
   }
@@ -95,7 +100,8 @@ public class PlanTemplate extends DomainObject {
       Integer whatsappReminders,
       BigDecimal ownNumberMonthlyPrice,
       boolean highlighted,
-      List<String> features) {
+      List<String> features,
+      List<Feature> includedFeatures) {
     this.code = code;
     this.position = position;
     this.name = name;
@@ -111,5 +117,6 @@ public class PlanTemplate extends DomainObject {
     this.ownNumberMonthlyPrice = ownNumberMonthlyPrice;
     this.highlighted = highlighted;
     this.features = List.copyOf(features);
+    this.includedFeatures = List.copyOf(includedFeatures);
   }
 }

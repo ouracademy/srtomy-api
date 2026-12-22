@@ -6,6 +6,7 @@ import static org.mockito.Mockito.withSettings;
 import java.math.BigDecimal;
 import java.util.List;
 import org.mockito.quality.Strictness;
+import org.ouracademy.ovejafiel.billing.domain.Feature;
 import org.ouracademy.ovejafiel.billing.domain.Plan;
 import org.ouracademy.ovejafiel.billing.domain.PlanTemplate;
 import org.ouracademy.ovejafiel.billing.query.PlanCatalog;
@@ -63,6 +64,11 @@ public final class PlanTemplates {
         null,
         ownNumber == null ? null : new BigDecimal(ownNumber),
         code == Plan.COMPLETE,
-        List.of());
+        List.of(),
+        switch (code) {
+          case FREE -> List.of();
+          case BASIC -> List.of(Feature.EXCEL_EXPORT);
+          case COMPLETE -> List.of(Feature.EXCEL_EXPORT, Feature.CHURCH_FEATURES);
+        });
   }
 }
