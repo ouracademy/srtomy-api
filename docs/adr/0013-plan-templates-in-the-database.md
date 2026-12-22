@@ -22,4 +22,4 @@ Un solo lugar para cada valor: el que pidió el dueño («si quiero cambiar el v
 
 - Un ajuste propio de una iglesia (un descuento, un extra) no existe hoy; si llega, va como columna sobre su fila de `billing_subscription`, sin copiar el plan ni romper el enlace.
 - Asignar un plan pagado a una iglesia llega con el pago (ouracademy/srtomy-api#214). Fuera de la prueba, una iglesia en un plan pagado está en `ACTIVE`.
-- El catálogo público responde 404 mientras `release_plans_and_payments` esté apagado, como `GET /billing`.
+- El catálogo público responde aunque `release_plans_and_payments` esté apagado: son precios públicos y la landing los muestra siempre (el dueño pidió quitar los planes viejos de la landing). `GET /billing` y los topes siguen detrás de la bandera.

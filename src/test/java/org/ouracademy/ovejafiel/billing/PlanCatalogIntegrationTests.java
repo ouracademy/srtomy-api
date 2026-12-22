@@ -124,13 +124,14 @@ class PlanCatalogIntegrationTests {
   }
 
   @Test
-  @DisplayName("con los planes apagados el catálogo responde 404")
-  void withPlansOffTheCatalogAnswers404() {
+  @DisplayName("con los planes apagados el catálogo igual responde: la landing siempre lo muestra")
+  void withPlansOffTheCatalogStillAnswers() {
     flag(false);
 
-    var status = client.get().uri("/public/plans").exchange().returnResult(String.class);
+    var result = client.get().uri("/public/plans").exchange().returnResult(String.class);
 
-    assertThat(status.getStatus().value()).isEqualTo(404);
+    assertThat(result.getStatus().value()).isEqualTo(200);
+    assertThat(read(result.getResponseBody()).get("plans")).hasSize(3);
   }
 
   @Test

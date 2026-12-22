@@ -66,14 +66,11 @@ public class BillingController {
    * templates write them: name, who each is for, monthly and yearly price with taxes, limits of
    * people, locations, AI assistant messages and WhatsApp reminders, the price of the church's own
    * WhatsApp number on top, which plan to recommend and what else each includes; also how many days
-   * of trial a new church gets and of which plan. Needs no session: the landing shows it. Answers
-   * 404 while plans are not available.
+   * of trial a new church gets and of which plan. Needs no session, and answers whatever the flag
+   * of plans says: these prices are public and the landing always shows them.
    */
   @GetMapping("public/plans")
   public ResponseEntity<PlansResponse> listPlans() {
-    if (!featureFlags.isEnabled(FeatureFlagRegistry.PLANS_AND_PAYMENTS)) {
-      throw new NoSuchElementException("Plans are not available");
-    }
     return ResponseEntity.ok()
         .cacheControl(CacheControl.maxAge(CATALOG_MAX_AGE).cachePublic())
         .body(PlansResponse.from(listPlansQueryHandler.handle(new ListPlansQuery())));
