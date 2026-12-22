@@ -1,5 +1,6 @@
 package org.ouracademy.ovejafiel.demo.command.seed_demo_church;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -164,7 +165,7 @@ class SeedDemoChurchCommandHandlerImpl implements SeedDemoChurchCommandHandler {
             new FindEventsInRangeQuery(
                 List.of(churchId, locationId),
                 starts.getFirst().minusSeconds(60),
-                starts.getLast().plusSeconds(24 * 3600)));
+                starts.getLast().plus(Duration.ofDays(1))));
     var known = new HashMap<String, EventId>();
     for (FindEventResult event : stored) {
       known.put(eventKey(event.title(), event.start().toInstant()), event.id());

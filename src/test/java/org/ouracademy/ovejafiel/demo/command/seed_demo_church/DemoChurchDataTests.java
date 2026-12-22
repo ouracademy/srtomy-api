@@ -30,8 +30,8 @@ class DemoChurchDataTests {
       assertThat(person.email()).matches("^[a-z0-9.]+@example\\.(com|org)$");
       assertThat(emails.add(person.email())).as("email %s is unique", person.email()).isTrue();
       assertThat(person.phone()).matches(FICTIONAL_PHONE);
-      assertThat(DemoChurchData.FIRST_NAMES).contains(person.firstName());
-      assertThat(DemoChurchData.LAST_NAMES).contains(person.lastName());
+      assertThat(person.firstName()).isIn(DemoChurchData.FIRST_NAMES);
+      assertThat(person.lastName()).isIn(DemoChurchData.LAST_NAMES);
     }
     assertThat(DemoChurchData.OWNER_EMAIL).matches("^[a-z0-9.]+@example\\.(com|org)$");
   }

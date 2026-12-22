@@ -133,8 +133,8 @@ class SeedDemoChurchIntegrationTests {
     for (var person : demoPeople) {
       assertThat(person.email()).matches("^[a-z0-9.]+@example\\.(com|org)$");
       assertThat(person.phoneNumber()).matches("^\\+1202555\\d{4}$");
-      assertThat(DemoChurchData.FIRST_NAMES).contains(person.firstName());
-      assertThat(DemoChurchData.LAST_NAMES).contains(person.lastName());
+      assertThat(person.firstName()).isIn(DemoChurchData.FIRST_NAMES);
+      assertThat(person.lastName()).isIn(DemoChurchData.LAST_NAMES);
     }
     var owner = people.stream().filter(p -> p.email() == null).toList();
     assertThat(owner)
@@ -159,8 +159,8 @@ class SeedDemoChurchIntegrationTests {
     seed.handle(new SeedDemoChurchCommand("local"));
     var rowsBefore = rowCounts();
 
-    org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> seed.handle(new SeedDemoChurchCommand("prod")))
+    var command = new SeedDemoChurchCommand("prod");
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> seed.handle(command))
         .isInstanceOf(IllegalStateException.class);
 
     assertThat(rowCounts()).isEqualTo(rowsBefore);

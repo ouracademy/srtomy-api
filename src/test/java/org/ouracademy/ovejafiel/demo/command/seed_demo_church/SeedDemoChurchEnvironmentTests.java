@@ -42,7 +42,8 @@ class SeedDemoChurchEnvironmentTests {
             createEvent,
             markPresent);
 
-    assertThatThrownBy(() -> handler.handle(new SeedDemoChurchCommand(environment)))
+    var command = new SeedDemoChurchCommand(environment);
+    assertThatThrownBy(() -> handler.handle(command))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("demo.seed.environment");
 
