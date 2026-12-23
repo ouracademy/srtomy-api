@@ -48,7 +48,7 @@ Los términos del dominio de Sr. Tommy tal como los usa este repo, con el nombre
 - **Campana**: donde el portal muestra los avisos del usuario, con el contador de no leídos.
 - **Canal**: por dónde llega un aviso: App (la campana), Correo o WhatsApp. Un canal está disponible o «próximamente».
 - **Alerta de oveja ausente** (`ABSENCE`): el aviso de que un Miembro o Asistente de un nodo faltó a las últimas reuniones del nodo con asistencia tomada, tantas como el umbral (3 por defecto). Llega una vez por **racha** de ausencia, con un **mensaje sugerido** para escribirle.
-- **Seguimiento** (`members.follow_up`): el acceso del cargo de recibir las alertas de ausencia y de visitantes de un nodo, y de ser anfitrión.
+- **Seguimiento** (`members.follow_up`): el acceso del cargo de recibir las alertas de ausencia y de visitantes de un nodo.
 - **Configuración heredada**: lo que un nodo no fija lo toma del nodo de arriba, hasta la iglesia, y de ahí de los valores de Sr. Tommy.
-- **Anfitrión**: quien recibe a un visitante nuevo para darle la bienvenida; sale de quienes tienen el acceso de seguimiento.
+- **Anfitrión** (`visitors.host`): quien recibe a un visitante nuevo para darle la bienvenida; el acceso propio del cargo de serlo, «Ser anfitrión de visitantes», aparte del de seguimiento.
 - **Seguimiento de bienvenida**: los días (7 por defecto) en que el anfitrión acompaña a un visitante nuevo, desde su primera visita hasta que se cierra.
