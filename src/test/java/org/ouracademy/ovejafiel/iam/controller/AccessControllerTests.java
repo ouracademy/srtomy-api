@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -325,12 +326,14 @@ class AccessControllerTests {
     given(getPermissionCatalogQueryHandler.handle(any()))
         .willReturn(
             new PermissionCatalogResult(
-                List.of(new PermissionCatalogResult.Group("org", List.of("org.read")))));
+                List.of(
+                    new PermissionCatalogResult.Group(
+                        "org", List.of("org.read"), Map.of("org.read", "Ver")))));
 
     assertThat(mvc.get().uri("/v1/iam/permissions").header("Authorization", bearer()))
         .hasStatusOk()
         .bodyJson()
-        .extractingPath("$[0].resource")
-        .isEqualTo("org");
+        .extractingPath("$[0].names['org.read']")
+        .isEqualTo("Ver");
   }
 }
