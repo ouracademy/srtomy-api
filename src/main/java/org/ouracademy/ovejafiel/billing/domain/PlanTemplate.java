@@ -79,6 +79,11 @@ public class PlanTemplate extends DomainObject {
   @Column(nullable = false)
   List<Feature> includedFeatures;
 
+  /** WhatsApp reminders the plan allows each month; 0 when it has none. */
+  public int maxWhatsappReminders() {
+    return whatsappReminders == null ? 0 : whatsappReminders;
+  }
+
   protected PlanTemplate() {
     // jpa only
   }

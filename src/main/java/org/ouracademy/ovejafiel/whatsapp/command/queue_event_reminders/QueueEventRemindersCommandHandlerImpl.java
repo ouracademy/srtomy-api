@@ -3,9 +3,12 @@ package org.ouracademy.ovejafiel.whatsapp.command.queue_event_reminders;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
+import org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder.ReserveWhatsappReminderCommand;
+import org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder.ReserveWhatsappReminderCommandHandler;
 import org.ouracademy.ovejafiel.event.query.find_registrations_to_remind.FindRegistrationsToRemindQuery;
 import org.ouracademy.ovejafiel.event.query.find_registrations_to_remind.FindRegistrationsToRemindQueryHandler;
 import org.ouracademy.ovejafiel.event.query.find_registrations_to_remind.FindRegistrationsToRemindResult.Item;
@@ -41,27 +44,26 @@ class QueueEventRemindersCommandHandlerImpl implements QueueEventRemindersComman
   private final FindPeopleByPhoneQueryHandler findPeopleByPhone;
   private final WhatsAppConnectionRepository connections;
   private final WhatsAppReminderRepository reminders;
+  private final ReserveWhatsappReminderCommandHandler reserveReminder;
   private final EnqueueMessageCommandHandler enqueueMessage;
 
   @Override
   @Transactional
   public QueueEventRemindersResult handle(QueueEventRemindersCommand command) {
-    var queued = 0;
-    var skipped = 0;
+    var outcomes = new EnumMap<Outcome, Integer>(Outcome.class);
     for (var item :
         findRegistrations
             .handle(new FindRegistrationsToRemindQuery(command.from(), command.to()))
             .registrations()) {
-      if (queue(item)) {
-        queued++;
-      } else {
-        skipped++;
-      }
+      outcomes.merge(queue(item), 1, Integer::sum);
     }
-    return new QueueEventRemindersResult(queued, skipped);
+    return new QueueEventRemindersResult(
+        outcomes.getOrDefault(Outcome.QUEUED, 0),
+        outcomes.getOrDefault(Outcome.SKIPPED, 0),
+        outcomes.getOrDefault(Outcome.OUT_OF_QUOTA, 0));
   }
 
-  private boolean queue(Item item) {
+  private Outcome queue(Item item) {
     var churchId =
         findChurch
             .handle(new FindChurchOfOrganizationQuery(item.organizationId()))
@@ -70,19 +72,30 @@ class QueueEventRemindersCommandHandlerImpl implements QueueEventRemindersComman
     // A phone without its country code cannot be delivered to: leave it out instead of letting
     // Meta refuse it.
     if (!PhoneNumbers.isInternational(item.phone())) {
-      return false;
+      return Outcome.SKIPPED;
     }
     if (churchId == null || !hasWhatsApp(churchId) || askedToStop(item.phone(), churchId)) {
-      return false;
+      return Outcome.SKIPPED;
     }
-    // Last, so only a reminder that will really be queued is marked.
+    // Marked before reserving, so running the job again never spends quota on a reminder that was
+    // already sent.
     if (!reminders.markQueued(item.registrationId(), LocalDateTime.now(ZoneOffset.UTC))) {
-      return false;
+      return Outcome.SKIPPED;
+    }
+    if (!reserveReminder.handle(new ReserveWhatsappReminderCommand(churchId)).reserved()) {
+      reminders.unmark(item.registrationId());
+      return Outcome.OUT_OF_QUOTA;
     }
     enqueueMessage.handle(
         new EnqueueMessageCommand(
             OutboxChannel.WHATSAPP, "EVENT_REMINDER", item.phone(), payload(churchId, item)));
-    return true;
+    return Outcome.QUEUED;
+  }
+
+  private enum Outcome {
+    QUEUED,
+    SKIPPED,
+    OUT_OF_QUOTA
   }
 
   private boolean hasWhatsApp(PartyId churchId) {

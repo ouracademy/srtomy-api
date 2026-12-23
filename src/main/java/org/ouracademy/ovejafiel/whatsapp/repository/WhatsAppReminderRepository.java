@@ -27,4 +27,11 @@ public class WhatsAppReminderRepository {
             .update()
         == 1;
   }
+
+  /** Forgets the mark of a reminder that was not queued after all, so a later run may take it. */
+  public void unmark(UUID registrationId) {
+    jdbc.sql("delete from whatsapp_reminder where registration_id = :id")
+        .param("id", registrationId)
+        .update();
+  }
 }

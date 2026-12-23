@@ -29,6 +29,9 @@ import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult;
  * @param aiMessages messages the AI assistant answered for the church this month (the calendar of
  *     Lima)
  * @param maxAiMessages messages the AI assistant may answer each month on the plan
+ * @param whatsappReminders WhatsApp reminders queued for the church this month (the calendar of
+ *     Lima)
+ * @param maxWhatsappReminders WhatsApp reminders the plan allows each month; 0 when it has none
  * @param plans every plan with what it includes and what it costs, to compare them
  * @param features every paid feature and whether the church may use it today with its plan
  */
@@ -45,6 +48,8 @@ public record BillingResponse(
     Integer daysLeft,
     int aiMessages,
     int maxAiMessages,
+    int whatsappReminders,
+    int maxWhatsappReminders,
     List<PlanResponse> plans,
     List<FeatureResponse> features) {
 
@@ -52,6 +57,7 @@ public record BillingResponse(
    * @param name how the plan is called for the end user
    * @param monthlyPrice what a month costs, taxes included; 0 for the free plan
    * @param yearlyPrice what a year costs; null when the plan cannot be paid by the year
+   * @param whatsappReminders WhatsApp reminders a month; 0 when the plan has none
    * @param features the paid features the plan includes: EXCEL_EXPORT or CHURCH_FEATURES
    */
   public record PlanResponse(
@@ -61,6 +67,7 @@ public record BillingResponse(
       Integer maxLocations,
       BigDecimal monthlyPrice,
       BigDecimal yearlyPrice,
+      int whatsappReminders,
       List<Feature> features) {}
 
   /**
@@ -84,6 +91,8 @@ public record BillingResponse(
         result.daysLeft(),
         result.aiMessages(),
         result.maxAiMessages(),
+        result.whatsappReminders(),
+        result.maxWhatsappReminders(),
         result.plans().stream()
             .map(
                 p ->
@@ -94,6 +103,7 @@ public record BillingResponse(
                         p.maxLocations(),
                         p.monthlyPrice(),
                         p.yearlyPrice(),
+                        p.whatsappReminders(),
                         p.features()))
             .toList(),
         result.features().stream()

@@ -16,6 +16,8 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
  * @param daysLeft days of trial left counting today; null when the church is not on it
  * @param aiMessages messages the AI assistant answered this month (Lima)
  * @param maxAiMessages messages the plan allows each month
+ * @param whatsappReminders WhatsApp reminders queued this month (Lima)
+ * @param maxWhatsappReminders reminders the plan allows each month
  * @param plans every plan, in the order of their prices
  */
 public record GetBillingResult(
@@ -31,6 +33,8 @@ public record GetBillingResult(
     Integer daysLeft,
     int aiMessages,
     int maxAiMessages,
+    int whatsappReminders,
+    int maxWhatsappReminders,
     List<PlanResult> plans,
     List<FeatureResult> features) {
 
@@ -48,5 +52,6 @@ public record GetBillingResult(
       Integer maxLocations,
       BigDecimal monthlyPrice,
       BigDecimal yearlyPrice,
+      int whatsappReminders,
       List<Feature> features) {}
 }
