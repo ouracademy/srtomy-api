@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.Hidden;
 import java.time.Duration;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
+import org.ouracademy.ovejafiel.notification.command.purge_old_notifications.PurgeOldNotificationsCommand;
+import org.ouracademy.ovejafiel.notification.command.purge_old_notifications.PurgeOldNotificationsCommandHandler;
 import org.ouracademy.ovejafiel.outbox.command.attempt_delivery.AttemptDeliveryCommand;
 import org.ouracademy.ovejafiel.outbox.command.attempt_delivery.AttemptDeliveryCommandHandler;
 import org.ouracademy.ovejafiel.outbox.command.attempt_delivery.AttemptDeliveryResult;
@@ -34,6 +36,7 @@ public class OutboxController {
 
   AttemptDeliveryCommandHandler attemptDeliveryCommandHandler;
   DispatchPendingCommandHandler dispatchPendingCommandHandler;
+  PurgeOldNotificationsCommandHandler purgeOldNotificationsCommandHandler;
 
   /**
    * 503 asks Cloud Tasks to call again later (a failed attempt, or a message that is not visible
@@ -50,7 +53,11 @@ public class OutboxController {
 
   @PostMapping("internal/outbox/dispatch-pending")
   public DispatchPendingResult dispatchPending() {
-    return dispatchPendingCommandHandler.handle(
-        new DispatchPendingCommand(UNTOUCHED_FOR, SWEEP_LIMIT));
+    var result =
+        dispatchPendingCommandHandler.handle(
+            new DispatchPendingCommand(UNTOUCHED_FOR, SWEEP_LIMIT));
+    // The daily sweep also drops the notices too old to be listed, in its own transaction.
+    purgeOldNotificationsCommandHandler.handle(new PurgeOldNotificationsCommand());
+    return result;
   }
 }

@@ -20,6 +20,7 @@ import org.ouracademy.ovejafiel.event.domain.TicketTypeId;
 import org.ouracademy.ovejafiel.iam.domain.IamRoleId;
 import org.ouracademy.ovejafiel.iam.domain.RoleBindingId;
 import org.ouracademy.ovejafiel.invitation.domain.InvitationId;
+import org.ouracademy.ovejafiel.notification.domain.NotificationId;
 import org.ouracademy.ovejafiel.outbox.domain.OutboxMessageId;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.user.domain.UserId;
@@ -48,6 +49,8 @@ public class EntityIdTypeContributor implements TypeContributor {
     javaTypeRegistry.addDescriptor(new EntityIdJavaType<>(IamRoleId.class, IamRoleId::new));
     javaTypeRegistry.addDescriptor(new EntityIdJavaType<>(RoleBindingId.class, RoleBindingId::new));
     javaTypeRegistry.addDescriptor(new EntityIdJavaType<>(InvitationId.class, InvitationId::new));
+    javaTypeRegistry.addDescriptor(
+        new EntityIdJavaType<>(NotificationId.class, NotificationId::new));
     javaTypeRegistry.addDescriptor(new EntityIdJavaType<>(EventShareId.class, EventShareId::new));
     javaTypeRegistry.addDescriptor(
         new EntityIdJavaType<>(EventRegistrationId.class, EventRegistrationId::new));

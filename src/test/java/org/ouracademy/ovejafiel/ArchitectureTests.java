@@ -403,6 +403,7 @@ class ArchitectureTests {
           "Eventos",
           "Mi espacio",
           "WhatsApp",
+          "Notificaciones",
           "Asistente",
           "Portal");
 

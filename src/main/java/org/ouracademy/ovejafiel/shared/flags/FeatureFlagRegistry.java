@@ -24,8 +24,21 @@ public final class FeatureFlagRegistry {
           LocalDate.of(2027, 4, 30),
           "ouracademy/srtomy-api#228");
 
+  /**
+   * Notices for each user (ouracademy/srtomy-api#248), the same key in srtomy-ui. Off: no notice is
+   * created and {@code /me/notifications} answers 404.
+   */
+  public static final FeatureFlag NOTIFICATIONS =
+      new FeatureFlag(
+          "release_notifications",
+          FlagType.RELEASE,
+          false,
+          "ouracademy/srtomy-api#249",
+          LocalDate.of(2027, 4, 30),
+          "ouracademy/srtomy-api#260");
+
   /** Every flag of the API. */
-  public static final List<FeatureFlag> ALL = List.of(PLANS_AND_PAYMENTS);
+  public static final List<FeatureFlag> ALL = List.of(PLANS_AND_PAYMENTS, NOTIFICATIONS);
 
   private FeatureFlagRegistry() {}
 }

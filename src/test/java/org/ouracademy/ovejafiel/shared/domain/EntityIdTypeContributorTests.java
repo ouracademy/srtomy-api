@@ -30,6 +30,7 @@ import org.ouracademy.ovejafiel.event.domain.TicketTypeId;
 import org.ouracademy.ovejafiel.iam.domain.IamRoleId;
 import org.ouracademy.ovejafiel.iam.domain.RoleBindingId;
 import org.ouracademy.ovejafiel.invitation.domain.InvitationId;
+import org.ouracademy.ovejafiel.notification.domain.NotificationId;
 import org.ouracademy.ovejafiel.outbox.domain.OutboxMessageId;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.user.domain.UserId;
@@ -49,13 +50,14 @@ class EntityIdTypeContributorTests {
 
     @SuppressWarnings("unchecked")
     ArgumentCaptor<JavaType<?>> captor = ArgumentCaptor.forClass(JavaType.class);
-    verify(javaTypeRegistry, times(21)).addDescriptor(captor.capture());
+    verify(javaTypeRegistry, times(22)).addDescriptor(captor.capture());
 
     assertThat(captor.getAllValues())
         .<Class<?>>extracting(JavaType::getJavaTypeClass)
         .containsExactlyInAnyOrder(
             PartyId.class,
             InvitationId.class,
+            NotificationId.class,
             EventShareId.class,
             EventRegistrationId.class,
             EventRegistrationSetupId.class,
