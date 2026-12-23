@@ -404,7 +404,8 @@ class ArchitectureTests {
           "Mi espacio",
           "WhatsApp",
           "Asistente",
-          "Portal");
+          "Portal",
+          "Notificaciones");
 
   /** «Módulo › Funcionalidad»: two non-empty parts around a single separator. */
   private static final Pattern STORY_TITLE = Pattern.compile("^([^›]*\\S) › (\\S[^›]*)$");
