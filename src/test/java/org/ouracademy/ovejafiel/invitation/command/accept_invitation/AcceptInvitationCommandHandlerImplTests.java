@@ -43,6 +43,7 @@ import org.ouracademy.ovejafiel.invitation.domain.Invitation;
 import org.ouracademy.ovejafiel.invitation.domain.InvitationId;
 import org.ouracademy.ovejafiel.invitation.domain.InvitationStatus;
 import org.ouracademy.ovejafiel.invitation.repository.InvitationRepository;
+import org.ouracademy.ovejafiel.notification.command.notify.NotifyCommandHandler;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
@@ -82,6 +83,7 @@ class AcceptInvitationCommandHandlerImplTests {
       mock(GetPersonAccountabilitiesQueryHandler.class);
   AuthorizeAccessGrantQueryHandler authorizeAccessGrant =
       mock(AuthorizeAccessGrantQueryHandler.class);
+  NotifyCommandHandler notify = mock(NotifyCommandHandler.class);
   EntityManager entityManager = mock(EntityManager.class);
   AcceptInvitationCommandHandlerImpl handler =
       new AcceptInvitationCommandHandlerImpl(
@@ -96,6 +98,7 @@ class AcceptInvitationCommandHandlerImplTests {
           getPositions,
           authorize,
           new InvitationRules(authorizeAccessGrant, getPersonAccountabilities),
+          notify,
           entityManager);
 
   PartyId church = PartyId.generate();

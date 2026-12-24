@@ -5,6 +5,7 @@ import static org.ouracademy.ovejafiel.accountability.domain.SystemAccountabilit
 
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,9 @@ import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQueryHandler;
 import org.ouracademy.ovejafiel.invitation.command.InvitationRules;
 import org.ouracademy.ovejafiel.invitation.domain.Invitation;
 import org.ouracademy.ovejafiel.invitation.repository.InvitationRepository;
+import org.ouracademy.ovejafiel.notification.command.notify.NotifyCommand;
+import org.ouracademy.ovejafiel.notification.command.notify.NotifyCommandHandler;
+import org.ouracademy.ovejafiel.notification.domain.NotificationType;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQuery;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
@@ -56,6 +60,7 @@ class AcceptInvitationCommandHandlerImpl implements AcceptInvitationCommandHandl
   private final GetPositionsOfPersonQueryHandler getPositionsOfPersonQueryHandler;
   private final AuthorizeQueryHandler authorizeQueryHandler;
   private final InvitationRules invitationRules;
+  private final NotifyCommandHandler notifyCommandHandler;
   private final EntityManager entityManager;
 
   @Override
@@ -90,6 +95,13 @@ class AcceptInvitationCommandHandlerImpl implements AcceptInvitationCommandHandl
     givePosition(invitation, personId, organizationId);
 
     invitation.accept(entityManager.getReference(AppUser.class, user.id()));
+    notifyCommandHandler.handle(
+        new NotifyCommand(
+            NotificationType.INVITATION_ACCEPTED,
+            invitation.getInvitedBy().getId(),
+            organizationId,
+            personId,
+            Map.of()));
     return new AcceptInvitationResult(organizationId, churchId, personId);
   }
 
