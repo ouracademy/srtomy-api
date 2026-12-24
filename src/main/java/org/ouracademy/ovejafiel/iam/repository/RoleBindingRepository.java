@@ -161,6 +161,35 @@ public interface RoleBindingRepository extends JpaRepository<RoleBinding, RoleBi
       nativeQuery = true)
   long countByRoleInChurch(UUID roleId, UUID churchId);
 
+  /**
+   * The users who hold {@code permission} through a position or as Owner on the first node that has
+   * any, walking from the node up to the church. The user of {@code excludedPersonId} never counts.
+   */
+  @Query(
+      value =
+          """
+          with recursive path as (
+              select o.id, o.parent_id, 0 as depth from organization o where o.id = :organizationId
+              union
+              select o.id, o.parent_id, p.depth + 1 from organization o
+              join path p on o.id = p.parent_id
+          ),
+          holders as (
+              select ua.user_id, p.depth
+              from path p
+              join user_access ua on ua.organization_id = p.id
+              where ua.source in ('POSITION', 'DIRECT')
+              and :permission = any (ua.permissions)
+              and not exists (
+                  select 1 from user_person up
+                  where up.user_id = ua.user_id
+                  and up.person_id = cast(:excludedPersonId as uuid))
+          )
+          select distinct user_id from holders where depth = (select min(depth) from holders)
+          """,
+      nativeQuery = true)
+  List<UUID> findNearestHolders(UUID organizationId, String permission, UUID excludedPersonId);
+
   interface AccessEntry {
     /** Only set for direct bindings, which are the only ones that can be revoked one by one. */
     UUID getBindingId();

@@ -9,7 +9,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
+import org.ouracademy.ovejafiel.iam.query.find_nearest_permission_holders.FindNearestPermissionHoldersQuery;
+import org.ouracademy.ovejafiel.iam.query.find_nearest_permission_holders.FindNearestPermissionHoldersQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.Story;
@@ -18,6 +21,7 @@ import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPerso
 import org.ouracademy.ovejafiel.user.command.link_user_to_person.LinkUserToPersonCommandHandler;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
+import org.ouracademy.ovejafiel.user.domain.UserId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -47,6 +51,7 @@ class IamAccessIntegrationTests {
   @Autowired SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
   @Autowired LinkUserToPersonCommandHandler linkUserToPersonCommandHandler;
   @Autowired JdbcTemplate jdbc;
+  @Autowired FindNearestPermissionHoldersQueryHandler findNearestPermissionHoldersQueryHandler;
 
   RestTestClient client;
   String alice;
@@ -205,7 +210,7 @@ class IamAccessIntegrationTests {
       var pastor = find(access, "Pastor", "positionName");
       assertThat(pastor.get("source").asText()).isEqualTo("POSITION");
       assertThat(pastor.get("roleId").isNull()).isTrue();
-      assertThat(pastor.get("permissionCount").asInt()).isEqualTo(18);
+      assertThat(pastor.get("permissionCount").asInt()).isEqualTo(19);
       assertThat(owner.get("inherited").asBoolean()).isTrue();
       assertThat(owner.get("organizationId").asText()).isEqualTo(church.id);
       var leader = find(access, email(bob));
@@ -237,7 +242,7 @@ class IamAccessIntegrationTests {
       assertThat(pastor.get("holders")).hasSize(1);
       assertThat(pastor.get("holders").get(0).get("name").asText()).isEqualTo("Ana Diaz");
       assertThat(pastor.get("holders").get(0).get("email").asText()).isEqualTo(email(alice));
-      assertThat(pastor.get("effectivePermissions")).hasSize(18);
+      assertThat(pastor.get("effectivePermissions")).hasSize(19);
     }
 
     @Test
@@ -487,6 +492,138 @@ class IamAccessIntegrationTests {
           .contains("org", "members", "events", "attendance", "positions", "iam", "invitations");
       assertThat(find(catalog, "iam", "resource").get("permissions").toString())
           .contains("iam.read", "iam.manage");
+    }
+  }
+
+  @Nested
+  @Story(value = "Notificaciones › Permiso de seguimiento", issue = 250)
+  class FollowUp {
+
+    static final String FOLLOW_UP = "members.follow_up";
+
+    @Test
+    @DisplayName("el catálogo de permisos ofrece «Recibir alertas de seguimiento»")
+    void theCatalogOffersTheFollowUpPermissionWithItsName() {
+      var members = find(json(alice, "/iam/permissions"), "members", "resource");
+
+      assertThat(values(members.get("permissions"))).contains(FOLLOW_UP);
+      assertThat(members.get("names").get(FOLLOW_UP).asText())
+          .isEqualTo("Recibir alertas de seguimiento");
+    }
+
+    @Test
+    @DisplayName(
+        "Líder, Administrador y Propietario traen el permiso y un nivel propio lo puede sumar")
+    void thePredefinedLevelsHaveItAndACustomOneCanAddIt() {
+      var church = createChurch(alice);
+      var custom = createRole(alice, church.id, "Consolidación", FOLLOW_UP);
+
+      var roles = json(alice, "/organizations/" + church.id + "/roles");
+
+      var withIt = new ArrayList<String>();
+      for (var role : roles) {
+        if (values(role.get("permissions")).contains(FOLLOW_UP)) {
+          withIt.add(role.get("id").asText());
+        }
+      }
+      assertThat(withIt)
+          .containsExactlyInAnyOrder(
+              PredefinedRoles.OWNER.value().toString(),
+              PredefinedRoles.ADMIN.value().toString(),
+              PredefinedRoles.LEADER.value().toString(),
+              custom);
+    }
+
+    @Test
+    @DisplayName("un cargo de nivel Líder en un grupo da el permiso en ese grupo y no en otro")
+    void aLeaderPositionGivesItOnItsGroupOnly() {
+      var church = createChurch(alice);
+      var group = createGroup(alice, church.location);
+      var other = createGroup(alice, church.location);
+      holdPosition(bob, church, group, PredefinedRoles.LEADER.value());
+
+      assertThat(permissions(bob, group)).contains(FOLLOW_UP);
+      assertThat(permissions(bob, other)).doesNotContain(FOLLOW_UP);
+    }
+
+    @Test
+    @DisplayName("se avisa al del grupo; si no hay, al de la sede; si no hay, al de la iglesia")
+    void theHoldersAreThoseOfTheNearestNodeThatHasAny() {
+      var church = createChurch(alice);
+      // A second location: Alice's own position is on the first one.
+      var location =
+          read(body(
+                  alice,
+                  HttpMethod.POST,
+                  "/organizations/locations",
+                  "{\"name\":\"Otra sede\",\"parentId\":\"%s\"}".formatted(church.id)))
+              .get("id")
+              .asText();
+      var group = createGroup(alice, location);
+      // Nobody on the group or its location: Alice, the Owner of the church.
+      assertThat(holders(group, null)).containsExactly(userId(alice));
+
+      holdPosition(bob, church, location, PredefinedRoles.LEADER.value());
+      assertThat(holders(group, null)).containsExactly(userId(bob));
+
+      holdPosition(carol, church, group, PredefinedRoles.LEADER.value());
+      assertThat(holders(group, null)).containsExactly(userId(carol));
+      assertThat(holders(location, null)).containsExactly(userId(bob));
+    }
+
+    @Test
+    @DisplayName("cuentan juntos el cargo en la iglesia y el acceso de Propietario")
+    void thePositionsAndTheOwnersOfTheSameNodeCountTogether() {
+      var church = createChurch(alice);
+      holdPosition(bob, church, church.id, PredefinedRoles.LEADER.value());
+      assertThat(addOwner(alice, church.id, email(carol))).isEqualTo(201);
+
+      assertThat(holders(church.id, null))
+          .containsExactlyInAnyOrder(userId(alice), userId(bob), userId(carol));
+    }
+
+    @Test
+    @DisplayName("la persona de la que trata el aviso no lo recibe: se sube al siguiente nivel")
+    void theExcludedPersonIsSkippedAndTheNextLevelAnswers() {
+      var church = createChurch(alice);
+      var group = createGroup(alice, church.location);
+      var position = createPosition(alice, church.id, "Guía", PredefinedRoles.LEADER.value());
+      var sheep = createPerson(alice, "Bob", group, position);
+      link(bob, church.id, sheep);
+      assertThat(holders(group, null)).containsExactly(userId(bob));
+
+      assertThat(holders(group, sheep)).containsExactly(userId(alice));
+    }
+
+    @Test
+    @DisplayName("sin nadie con el permiso hasta la iglesia, no hay destinatarios")
+    void nobodyUpToTheChurchGivesAnEmptyList() {
+      var church = createChurch(alice);
+      var group = createGroup(alice, church.location);
+      var alicePerson =
+          jdbc.queryForObject(
+              "select person_id from user_person where user_id = ?",
+              UUID.class,
+              userId(alice).value());
+
+      assertThat(holders(group, alicePerson.toString())).isEmpty();
+    }
+
+    List<UserId> holders(String nodeId, String excludedPersonId) {
+      return findNearestPermissionHoldersQueryHandler
+          .handle(
+              new FindNearestPermissionHoldersQuery(
+                  new PartyId(UUID.fromString(nodeId)),
+                  Permission.MEMBERS_FOLLOW_UP,
+                  excludedPersonId == null ? null : new PartyId(UUID.fromString(excludedPersonId))))
+          .userIds();
+    }
+
+    UserId userId(String subject) {
+      return syncCurrentUserCommandHandler
+          .handle(new SyncCurrentUserCommand(subject, email(subject), true))
+          .user()
+          .id();
     }
   }
 

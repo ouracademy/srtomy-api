@@ -29,4 +29,16 @@ class GetPermissionCatalogQueryHandlerImplTests {
         .containsExactlyInAnyOrderElementsOf(
             Arrays.stream(Permission.values()).map(Permission::value).toList());
   }
+
+  @Test
+  void namesEveryPermissionOfAGroup() {
+    var groups =
+        new GetPermissionCatalogQueryHandlerImpl().handle(new GetPermissionCatalogQuery()).groups();
+
+    assertThat(groups)
+        .allSatisfy(g -> assertThat(g.names()).containsOnlyKeys(g.permissions()))
+        .flatExtracting(g -> g.names().values())
+        .doesNotContain("")
+        .contains("Recibir alertas de seguimiento");
+  }
 }

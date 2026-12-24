@@ -222,7 +222,7 @@ public class AccessController {
 
   /**
    * Lists every permission an access level may include, grouped by what it is about (people,
-   * events, attendance...).
+   * events, attendance...), each with its value and its Spanish name.
    */
   @GetMapping("iam/permissions")
   public List<PermissionGroupResponse> permissions() {
@@ -230,7 +230,9 @@ public class AccessController {
         .handle(new GetPermissionCatalogQuery())
         .groups()
         .stream()
-        .map(group -> new PermissionGroupResponse(group.resource(), group.permissions()))
+        .map(
+            group ->
+                new PermissionGroupResponse(group.resource(), group.permissions(), group.names()))
         .toList();
   }
 
