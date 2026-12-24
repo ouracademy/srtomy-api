@@ -17,6 +17,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder.ReserveWhatsappReminderCommand;
+import org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder.ReserveWhatsappReminderCommandHandler;
+import org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder.ReserveWhatsappReminderResult;
 import org.ouracademy.ovejafiel.event.query.find_registrations_to_remind.FindRegistrationsToRemindQueryHandler;
 import org.ouracademy.ovejafiel.event.query.find_registrations_to_remind.FindRegistrationsToRemindResult;
 import org.ouracademy.ovejafiel.event.query.find_registrations_to_remind.FindRegistrationsToRemindResult.Item;
@@ -51,6 +54,9 @@ class QueueEventRemindersTests {
   WhatsAppReminderRepository reminders = mock(WhatsAppReminderRepository.class);
   EnqueueMessageCommandHandler enqueue = mock(EnqueueMessageCommandHandler.class);
 
+  ReserveWhatsappReminderCommandHandler reserveReminder =
+      mock(ReserveWhatsappReminderCommandHandler.class);
+
   QueueEventRemindersCommandHandler handler() throws Exception {
     var constructor =
         Class.forName(
@@ -60,7 +66,13 @@ class QueueEventRemindersTests {
     constructor.setAccessible(true);
     return (QueueEventRemindersCommandHandler)
         constructor.newInstance(
-            findRegistrations, findChurch, findPeople, connections, reminders, enqueue);
+            findRegistrations,
+            findChurch,
+            findPeople,
+            connections,
+            reminders,
+            reserveReminder,
+            enqueue);
   }
 
   QueueEventRemindersCommand window() {
@@ -95,6 +107,7 @@ class QueueEventRemindersTests {
             new FindPeopleByPhoneResult(
                 List.of(new FindPeopleByPhoneResult.Match(PartyId.generate(), "Ana", consent))));
     when(reminders.markQueued(any(), any())).thenReturn(firstReminder);
+    when(reserveReminder.handle(any())).thenReturn(new ReserveWhatsappReminderResult(true));
   }
 
   @Test
@@ -180,6 +193,30 @@ class QueueEventRemindersTests {
     assertThat(result.queued()).isZero();
     assertThat(result.skipped()).isEqualTo(1);
     verifyNoInteractions(enqueue);
+  }
+
+  @Test
+  void withoutQuotaNothingIsQueuedAndTheSignUpStaysUnmarked() throws Exception {
+    scenario(item("x"), true, true, true);
+    when(reserveReminder.handle(new ReserveWhatsappReminderCommand(church)))
+        .thenReturn(new ReserveWhatsappReminderResult(false));
+
+    var result = handler().handle(window());
+
+    assertThat(result.queued()).isZero();
+    assertThat(result.skipped()).isZero();
+    assertThat(result.outOfQuota()).isEqualTo(1);
+    verifyNoInteractions(enqueue);
+    verify(reminders).unmark(registration);
+  }
+
+  @Test
+  void aReminderAlreadySentReservesNothing() throws Exception {
+    scenario(item("x"), true, true, false);
+
+    handler().handle(window());
+
+    verifyNoInteractions(reserveReminder);
   }
 
   @Test

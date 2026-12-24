@@ -7,11 +7,13 @@ import org.ouracademy.ovejafiel.billing.domain.AiUsage;
 import org.ouracademy.ovejafiel.billing.domain.BillingProperties;
 import org.ouracademy.ovejafiel.billing.domain.Feature;
 import org.ouracademy.ovejafiel.billing.domain.PlanTemplate;
+import org.ouracademy.ovejafiel.billing.domain.ReminderUsage;
 import org.ouracademy.ovejafiel.billing.query.Entitlements;
 import org.ouracademy.ovejafiel.billing.query.PlanCatalog;
 import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult.FeatureResult;
 import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult.PlanResult;
 import org.ouracademy.ovejafiel.billing.repository.AiUsageRepository;
+import org.ouracademy.ovejafiel.billing.repository.ReminderUsageRepository;
 import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQuery;
 import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQueryHandler;
 import org.ouracademy.ovejafiel.person.query.count_people.CountPeopleQuery;
@@ -29,6 +31,7 @@ class GetBillingQueryHandlerImpl implements GetBillingQueryHandler {
   private final CountPeopleQueryHandler countPeople;
   private final CountLocationsQueryHandler countLocations;
   private final AiUsageRepository aiUsages;
+  private final ReminderUsageRepository reminderUsages;
   private final Clock clock;
 
   @Override
@@ -51,6 +54,11 @@ class GetBillingQueryHandlerImpl implements GetBillingQueryHandler {
             .map(AiUsage::getMessages)
             .orElse(0),
         state.limits().getAiMessages(),
+        reminderUsages
+            .findByOrganizationIdAndMonth(state.churchId(), properties.currentMonth(clock))
+            .map(ReminderUsage::getReminders)
+            .orElse(0),
+        state.limits().maxWhatsappReminders(),
         catalog.all().stream().map(GetBillingQueryHandlerImpl::planResult).toList(),
         Arrays.stream(Feature.values())
             .map(f -> new FeatureResult(f, f.label(), state.includes(f)))
@@ -65,6 +73,7 @@ class GetBillingQueryHandlerImpl implements GetBillingQueryHandler {
         template.getMaxLocations(),
         template.getMonthlyPrice(),
         template.getYearlyPrice(),
+        template.maxWhatsappReminders(),
         template.getIncludedFeatures());
   }
 }

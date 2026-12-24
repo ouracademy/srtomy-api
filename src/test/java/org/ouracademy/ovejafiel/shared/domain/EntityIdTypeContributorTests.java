@@ -18,6 +18,7 @@ import org.ouracademy.ovejafiel.accountability.domain.AccountabilityTypeId;
 import org.ouracademy.ovejafiel.accountability.domain.MemberStateEventId;
 import org.ouracademy.ovejafiel.billing.domain.AiUsageId;
 import org.ouracademy.ovejafiel.billing.domain.PlanTemplateId;
+import org.ouracademy.ovejafiel.billing.domain.ReminderUsageId;
 import org.ouracademy.ovejafiel.complaint.domain.ComplaintId;
 import org.ouracademy.ovejafiel.event.domain.EventId;
 import org.ouracademy.ovejafiel.event.domain.EventNoticeId;
@@ -76,6 +77,7 @@ class EntityIdTypeContributorTests {
             EventNoticeId.class,
             SubEventCheckInId.class,
             AiUsageId.class,
-            PlanTemplateId.class);
+            PlanTemplateId.class,
+            ReminderUsageId.class);
   }
 }
