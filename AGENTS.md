@@ -27,6 +27,8 @@ Before writing, changing or reviewing a test, follow the `testing` skill (`.clau
 
 The description follows `.github/pull_request_template.md` (both sections and the ticket line); the `validate-pr-body` hook of `.claude/` and the CI job `pr-body` check it. Each PR delivers one usable function, end to end, never one technical layer; about 300 lines is a reference a PR may pass if it says why: the `small-prs` skill (`.claude/skills/small-prs/SKILL.md`).
 
+Every PR carries one origin label, added right after it is opened with `gh api -X POST repos/ouracademy/<repo>/issues/<n>/labels -f 'labels[]=origen:claude-code'`: `origen:claude-code` for a PR you open from a Claude Code session, or `origen:fabrica` when the role of the studio you were given says so. What each label means is in [srtomy-studio](https://github.com/ouracademy/srtomy-studio/blob/main/docs/agents/issue-tracker.md#origin-of-a-pr).
+
 ## Dependencies
 
 The product owner wants the latest versions at all times. When a dependency problem shows up (a vulnerability, a deprecation, a check failing because of an old library), update it and its parents (Spring Boot, plugins, the Maven wrapper) to the latest version, majors included, and fix what breaks; `./mvnw versions:display-dependency-updates` shows the rest to update while you are at it. A pin or override is the last resort: write it in the technical debt table with when to remove it.
