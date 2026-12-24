@@ -19,4 +19,6 @@ Formato: `NNNN-titulo-corto.md` con Estado, Contexto, Decisión, Motivo y Consec
 | 0011 | [Versiones por fecha para las migraciones nuevas](0011-timestamp-versions-for-migrations.md) |
 | 0012 | [La cuota del asistente se reserva por mensaje, en una sola sentencia](0012-ai-quota-reserved-per-message.md) |
 | 0013 | [Los planes son plantillas en la base de datos, y cada iglesia está enlazada a la suya](0013-plan-templates-in-the-database.md) |
+| 0014 | [Los avisos son por usuario y multicanal; la campana es el primer canal](0014-notifications-per-user-multichannel.md) |
+| 0015 | [La configuración de un nodo hereda del nodo de arriba](0015-node-settings-inherit-from-above.md) |
 | 0016 | [Una iglesia con una sola sede es esa sede; lo dice la API](0016-a-church-with-one-location-is-that-location.md) |
