@@ -22,6 +22,8 @@ import org.ouracademy.ovejafiel.organization.query.find_organization_ancestors.F
 import org.ouracademy.ovejafiel.organization.query.find_organization_ancestors.FindOrganizationAncestorsQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_organization_subtree.FindOrganizationSubtreeQuery;
 import org.ouracademy.ovejafiel.organization.query.find_organization_subtree.FindOrganizationSubtreeQueryHandler;
+import org.ouracademy.ovejafiel.organization.query.find_sole_location.FindSoleLocationQuery;
+import org.ouracademy.ovejafiel.organization.query.find_sole_location.FindSoleLocationQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.person.command.PersonInfo;
 import org.ouracademy.ovejafiel.person.command.create_person.CreatePersonCommand;
@@ -48,6 +50,8 @@ import org.ouracademy.ovejafiel.person.query.get_person_memberships.GetPersonMem
 import org.ouracademy.ovejafiel.person.query.search_people.SearchPeopleQuery;
 import org.ouracademy.ovejafiel.person.query.search_people.SearchPeopleQueryHandler;
 import org.ouracademy.ovejafiel.shared.domain.ConflictException;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -87,6 +91,8 @@ public class PersonController {
   FindOrganizationAncestorsQueryHandler findOrganizationAncestorsQueryHandler;
   SetNodeMembershipCommandHandler setNodeMembershipCommandHandler;
   GetPersonMembershipsQueryHandler getPersonMembershipsQueryHandler;
+  FindSoleLocationQueryHandler findSoleLocationQueryHandler;
+  FeatureFlags featureFlags;
 
   /**
    * Searches the people of a node, one page at a time. Filters by part of the name and by how
@@ -278,7 +284,8 @@ public class PersonController {
    * Removes a person from a node and from what hangs from it. From the church itself it removes
    * them from the church altogether; if the person has an account it answers 409 {@code
    * PERSON_HAS_ACCOUNT} until {@code confirmUnlinkUser} is sent. Needs {@code members.delete} on
-   * the node.
+   * the node. While the single-location function is available, removing from the only location of a
+   * church is removing from the church, and the permission is then needed on the church.
    *
    * @param id Id of the person.
    * @param organizationId Id of the node the person is removed from.
@@ -292,7 +299,7 @@ public class PersonController {
       @PathVariable UUID id,
       @RequestParam UUID organizationId,
       @RequestParam(defaultValue = "false") boolean confirmUnlinkUser) {
-    var node = new PartyId(organizationId);
+    var node = nodeToRemoveFrom(new PartyId(organizationId));
     authorize(jwt, node, Permission.MEMBERS_DELETE);
     // Otherwise a deleter of one node could remove anyone by naming their own node.
     var subtree =
@@ -331,6 +338,23 @@ public class PersonController {
         .handle(new RestorePersonCommand(new PartyId(id), node))
         .id()
         .value();
+  }
+
+  /** The only location of a church is that church, so removing from it removes from the church. */
+  private PartyId nodeToRemoveFrom(PartyId node) {
+    if (!featureFlags.isEnabled(FeatureFlagRegistry.SINGLE_LOCATION)) {
+      return node;
+    }
+    return findChurchOfOrganizationQueryHandler
+        .handle(new FindChurchOfOrganizationQuery(node))
+        .map(church -> church.churchId())
+        .filter(
+            churchId ->
+                findSoleLocationQueryHandler
+                    .handle(new FindSoleLocationQuery(churchId))
+                    .filter(sole -> sole.locationId().equals(node))
+                    .isPresent())
+        .orElse(node);
   }
 
   private static PersonInfo info(CreatePersonRequest request) {

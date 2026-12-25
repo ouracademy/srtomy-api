@@ -15,16 +15,14 @@ import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
 import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.ouracademy.ovejafiel.shared.flags.InMemoryFeatureFlags;
+import org.ouracademy.ovejafiel.shared.flags.InMemoryFlagsConfig;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -39,19 +37,9 @@ import tools.jackson.databind.ObjectMapper;
  * reach ({@link FreePlanOverride}); the real 50 is pinned in {@code PlanCatalogIntegrationTests}.
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
-@Import({TestSecurityConfig.class, BillingIntegrationTests.Flags.class})
+@Import({TestSecurityConfig.class, InMemoryFlagsConfig.class})
 @Story(value = "Iglesia › Plan y pagos", issue = 212)
 class BillingIntegrationTests {
-
-  /** The flag is turned on or off per test; no test calls PostHog. */
-  @TestConfiguration
-  static class Flags {
-    @Bean
-    @Primary
-    InMemoryFeatureFlags inMemoryFeatureFlags() {
-      return new InMemoryFeatureFlags();
-    }
-  }
 
   static final ObjectMapper JSON = new ObjectMapper();
 
@@ -104,6 +92,7 @@ class BillingIntegrationTests {
             .asText();
   }
 
+  /** The flag is turned on or off per test; no test calls PostHog. */
   void flag(boolean on) {
     ((InMemoryFeatureFlags) featureFlags).set(FeatureFlagRegistry.PLANS_AND_PAYMENTS.key(), on);
   }
