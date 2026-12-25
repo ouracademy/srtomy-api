@@ -3,9 +3,11 @@ package org.ouracademy.ovejafiel.whatsapp.command.queue_event_reminders;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.EnumMap;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder.ReserveWhatsappReminderCommand;
 import org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder.ReserveWhatsappReminderCommandHandler;
@@ -50,52 +52,58 @@ class QueueEventRemindersCommandHandlerImpl implements QueueEventRemindersComman
   @Override
   @Transactional
   public QueueEventRemindersResult handle(QueueEventRemindersCommand command) {
-    var outcomes = new EnumMap<Outcome, Integer>(Outcome.class);
+    var skipped = 0;
+    var markedByChurch = new LinkedHashMap<PartyId, List<Item>>();
     for (var item :
         findRegistrations
             .handle(new FindRegistrationsToRemindQuery(command.from(), command.to()))
             .registrations()) {
-      outcomes.merge(queue(item), 1, Integer::sum);
+      var churchId = mark(item);
+      if (churchId.isPresent()) {
+        markedByChurch.computeIfAbsent(churchId.get(), id -> new ArrayList<>()).add(item);
+      } else {
+        skipped++;
+      }
     }
-    return new QueueEventRemindersResult(
-        outcomes.getOrDefault(Outcome.QUEUED, 0),
-        outcomes.getOrDefault(Outcome.SKIPPED, 0),
-        outcomes.getOrDefault(Outcome.OUT_OF_QUOTA, 0));
+
+    var queued = 0;
+    var outOfQuota = 0;
+    for (var church : markedByChurch.entrySet()) {
+      var items = church.getValue();
+      var reserved =
+          reserveReminder
+              .handle(new ReserveWhatsappReminderCommand(church.getKey(), items.size()))
+              .reserved();
+      items.subList(0, reserved).forEach(item -> enqueue(church.getKey(), item));
+      items.subList(reserved, items.size()).forEach(i -> reminders.unmark(i.registrationId()));
+      queued += reserved;
+      outOfQuota += items.size() - reserved;
+    }
+    return new QueueEventRemindersResult(queued, skipped, outOfQuota);
   }
 
-  private Outcome queue(Item item) {
-    var churchId =
-        findChurch
-            .handle(new FindChurchOfOrganizationQuery(item.organizationId()))
-            .map(c -> c.churchId())
-            .orElse(null);
+  /** The church to remind from, once the sign-up is marked; empty when it is left out. */
+  private Optional<PartyId> mark(Item item) {
     // A phone without its country code cannot be delivered to: leave it out instead of letting
     // Meta refuse it.
     if (!PhoneNumbers.isInternational(item.phone())) {
-      return Outcome.SKIPPED;
-    }
-    if (churchId == null || !hasWhatsApp(churchId) || askedToStop(item.phone(), churchId)) {
-      return Outcome.SKIPPED;
+      return Optional.empty();
     }
     // Marked before reserving, so running the job again never spends quota on a reminder that was
     // already sent.
-    if (!reminders.markQueued(item.registrationId(), LocalDateTime.now(ZoneOffset.UTC))) {
-      return Outcome.SKIPPED;
-    }
-    if (!reserveReminder.handle(new ReserveWhatsappReminderCommand(churchId)).reserved()) {
-      reminders.unmark(item.registrationId());
-      return Outcome.OUT_OF_QUOTA;
-    }
+    return findChurch
+        .handle(new FindChurchOfOrganizationQuery(item.organizationId()))
+        .map(c -> c.churchId())
+        .filter(churchId -> hasWhatsApp(churchId) && !askedToStop(item.phone(), churchId))
+        .filter(
+            churchId ->
+                reminders.markQueued(item.registrationId(), LocalDateTime.now(ZoneOffset.UTC)));
+  }
+
+  private void enqueue(PartyId churchId, Item item) {
     enqueueMessage.handle(
         new EnqueueMessageCommand(
             OutboxChannel.WHATSAPP, "EVENT_REMINDER", item.phone(), payload(churchId, item)));
-    return Outcome.QUEUED;
-  }
-
-  private enum Outcome {
-    QUEUED,
-    SKIPPED,
-    OUT_OF_QUOTA
   }
 
   private boolean hasWhatsApp(PartyId churchId) {

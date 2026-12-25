@@ -1,6 +1,6 @@
 package org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder;
 
 /**
- * @param reserved false when the plan has no more reminders this month: the caller does not send it
+ * @param reserved how many of the wanted reminders may be sent; the caller does not send the rest
  */
-public record ReserveWhatsappReminderResult(boolean reserved) {}
+public record ReserveWhatsappReminderResult(int reserved) {}

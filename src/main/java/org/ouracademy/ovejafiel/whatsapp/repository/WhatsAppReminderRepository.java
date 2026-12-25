@@ -28,7 +28,10 @@ public class WhatsAppReminderRepository {
         == 1;
   }
 
-  /** Forgets the mark of a reminder that was not queued after all, so a later run may take it. */
+  /**
+   * Forgets the mark of a reminder that was not queued after all. The daily windows do not overlap,
+   * so the sign-up is taken again only if the job is re-run or the event moves into a later window.
+   */
   public void unmark(UUID registrationId) {
     jdbc.sql("delete from whatsapp_reminder where registration_id = :id")
         .param("id", registrationId)

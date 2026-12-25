@@ -30,7 +30,8 @@ import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult;
  *     Lima)
  * @param maxAiMessages messages the AI assistant may answer each month on the plan
  * @param whatsappReminders WhatsApp reminders queued for the church this month (the calendar of
- *     Lima)
+ *     Lima); higher than maxWhatsappReminders when the plan dropped during the month, such as at
+ *     the end of the trial
  * @param maxWhatsappReminders WhatsApp reminders the plan allows each month; 0 when it has none
  * @param plans every plan with what it includes and what it costs, to compare them
  * @param features every paid feature and whether the church may use it today with its plan

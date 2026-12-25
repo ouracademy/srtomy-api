@@ -28,6 +28,7 @@ import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.ouracademy.ovejafiel.shared.flags.InMemoryFeatureFlags;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
+import org.ouracademy.ovejafiel.whatsapp.WhatsAppFixtures;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -70,10 +71,15 @@ class WhatsAppReminderQuotaIntegrationTests {
   String owner;
   String church;
   String group;
+  Integer quotaBefore;
   final List<String> phones = new ArrayList<>();
 
   @BeforeEach
   void setUp() {
+    quotaBefore =
+        jdbc.queryForObject(
+            "select whatsapp_reminders from billing_plan_template where code = 'COMPLETE'",
+            Integer.class);
     // The job reminds every church of the database: leave only the sign-ups of this test.
     jdbc.update(
         "insert into whatsapp_reminder(registration_id, queued_at)"
@@ -89,7 +95,7 @@ class WhatsAppReminderQuotaIntegrationTests {
 
   @AfterEach
   void restoreQuota() {
-    quotaOfComplete(400);
+    quotaOfComplete(quotaBefore);
   }
 
   @Test
@@ -173,6 +179,24 @@ class WhatsAppReminderQuotaIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "si al acabar la prueba gratis ya se usaron más recordatorios que el tope, GET billing los muestra igual: 30 de 0")
+  void billingShowsMoreRemindersUsedThanThePlanAllows() {
+    quotaOfComplete(30);
+    church = createChurch();
+    transaction.executeWithoutResult(
+        status ->
+            reserveReminder.handle(
+                new ReserveWhatsappReminderCommand(new PartyId(UUID.fromString(church)), 30)));
+    clock.at(DAY.plusDays(16), 12, 0);
+
+    var billing = billing();
+
+    assertThat(billing.get("whatsappReminders").asInt()).isEqualTo(30);
+    assertThat(billing.get("maxWhatsappReminders").asInt()).isZero();
+  }
+
+  @Test
   @DisplayName("si la transacción que encola falla, la cuota no se gasta")
   void aFailedTransactionSpendsNothing() {
     church = createChurch();
@@ -226,8 +250,9 @@ class WhatsAppReminderQuotaIntegrationTests {
 
   boolean reserve() {
     return reserveReminder
-        .handle(new ReserveWhatsappReminderCommand(new PartyId(UUID.fromString(church))))
-        .reserved();
+            .handle(new ReserveWhatsappReminderCommand(new PartyId(UUID.fromString(church)), 1))
+            .reserved()
+        == 1;
   }
 
   void flag(boolean on) {
@@ -260,13 +285,7 @@ class WhatsAppReminderQuotaIntegrationTests {
    */
   void churchWithSignUps(int people) {
     church = createChurch();
-    jdbc.update(
-        "insert into whatsapp_connection(organization_id, kapso_customer_id, mode, status,"
-            + " phone_number_id, display_number, connected_at, create_date, last_modified_date)"
-            + " values (?::uuid, ?, 'DEDICATED', 'CONNECTED', ?, '+51 1', now(), now(), now())",
-        church,
-        "cus-" + UUID.randomUUID(),
-        "pn-" + UUID.randomUUID());
+    WhatsAppFixtures.connect(jdbc, church);
     // The sign-ups are set up as without plans: with them, the public endpoints are rate limited
     // and the clock of the test never refills the bucket.
     flag(false);
