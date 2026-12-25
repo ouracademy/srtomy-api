@@ -70,10 +70,13 @@ class PlanCatalogIntegrationTests {
     var catalog = read(result.getResponseBody());
     assertThat(catalog.get("trialDays").asInt()).isEqualTo(15);
     assertThat(catalog.get("trialPlan").asText()).isEqualTo("COMPLETE");
-    var plans = catalog.get("plans");
-    assertThat(plans).hasSize(3);
+    assertThat(catalog.get("plans")).hasSize(3);
+  }
 
-    var free = plans.get(0);
+  @Test
+  @DisplayName("el catálogo público dice los precios y topes de Gratis")
+  void theCatalogSaysTheFreePlan() {
+    var free = publicPlan(0);
     assertThat(free.get("plan").asText()).isEqualTo("FREE");
     assertThat(free.get("name").asText()).isEqualTo("Gratis");
     assertThat(free.get("currency").asText()).isEqualTo("PEN");
@@ -86,8 +89,12 @@ class PlanCatalogIntegrationTests {
     assertThat(free.get("ownNumberMonthlyPrice").isNull()).isTrue();
     assertThat(free.get("features").valueStream().map(JsonNode::asText))
         .contains("Niveles de acceso propios");
+  }
 
-    var basic = plans.get(1);
+  @Test
+  @DisplayName("el catálogo público dice los precios y topes de Básico")
+  void theCatalogSaysTheBasicPlan() {
+    var basic = publicPlan(1);
     assertThat(basic.get("name").asText()).isEqualTo("Básico");
     assertThat(basic.get("monthlyPrice").decimalValue()).isEqualByComparingTo("45");
     assertThat(basic.get("yearlyPrice").decimalValue()).isEqualByComparingTo("450");
@@ -99,8 +106,12 @@ class PlanCatalogIntegrationTests {
     assertThat(basic.get("highlighted").asBoolean()).isFalse();
     assertThat(basic.get("features").valueStream().map(JsonNode::asText))
         .containsExactly("Exportar a Excel");
+  }
 
-    var complete = plans.get(2);
+  @Test
+  @DisplayName("el catálogo público dice los precios y topes de Completo")
+  void theCatalogSaysTheCompletePlan() {
+    var complete = publicPlan(2);
     assertThat(complete.get("name").asText()).isEqualTo("Completo");
     assertThat(complete.get("monthlyPrice").decimalValue()).isEqualByComparingTo("99");
     assertThat(complete.get("yearlyPrice").decimalValue()).isEqualByComparingTo("990");
@@ -157,6 +168,11 @@ class PlanCatalogIntegrationTests {
                 church))
         .isEqualTo("FREE");
     assertThat(churchesOn("FREE")).isEqualTo(before + 1);
+  }
+
+  JsonNode publicPlan(int position) {
+    var body = client.get().uri("/public/plans").exchange().returnResult(String.class);
+    return read(body.getResponseBody()).get("plans").get(position);
   }
 
   long churchesOn(String code) {

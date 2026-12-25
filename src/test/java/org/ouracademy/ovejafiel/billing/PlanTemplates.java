@@ -1,6 +1,7 @@
 package org.ouracademy.ovejafiel.billing;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import java.math.BigDecimal;
@@ -33,11 +34,11 @@ public final class PlanTemplates {
   public static PlanCatalog catalog() {
     var repository =
         mock(PlanTemplateRepository.class, withSettings().strictness(Strictness.LENIENT));
-    org.mockito.Mockito.when(repository.findAllByOrderByPositionAsc()).thenReturn(ALL);
+    when(repository.findAllByOrderByPositionAsc()).thenReturn(ALL);
     return new PlanCatalog(repository);
   }
 
-  @SuppressWarnings("java:S107")
+  @SuppressWarnings("java:S107") // one argument per limit that differs between the plans
   private static PlanTemplate template(
       Plan code,
       int position,
