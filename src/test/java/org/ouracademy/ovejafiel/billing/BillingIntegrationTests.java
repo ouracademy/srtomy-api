@@ -137,7 +137,7 @@ class BillingIntegrationTests {
       "quien solo está activo en otra iglesia recibe 402 en la llena y entra cuando hay lugar")
   void someoneActiveOnlyInAnotherChurchNeedsRoom() {
     var beto = createPerson("Beto");
-    var otherLocation = createChurchWithoutTrial(stranger);
+    var otherLocation = locationOf(stranger, createChurchWithoutTrial(stranger));
     var dina = createPerson(stranger, "Dina", otherLocation);
 
     var refused = restore(dina);
@@ -259,11 +259,11 @@ class BillingIntegrationTests {
     return response.body().replace("\"", "");
   }
 
-  /** A church of its own, free like the one of these tests; returns the id of its location. */
+  /** A church of its own, free like the one of these tests; returns its id. */
   String createChurchWithoutTrial(String subject) {
     var created = createChurch(subject);
     jdbc.update("delete from billing_subscription where organization_id = ?::uuid", created);
-    return locationOf(subject, created);
+    return created;
   }
 
   String createChurch(String subject) {
