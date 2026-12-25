@@ -45,8 +45,9 @@ public class EventRequest {
 
   /**
    * true puts a repeating event on the schedule of its node as a regular meeting; a one-off event
-   * or a course cannot. Left out, it stays as it is (false when creating). To change it on a
-   * series, edit this and the following events or all of them.
+   * or a course cannot. Left out, it stays as it is (false when creating). It belongs to the
+   * series: editing only one of its dates ignores it, so change it on this and the following events
+   * or on all of them. Changing it needs {@code events.write} on the node.
    */
   Boolean regularMeeting;
 

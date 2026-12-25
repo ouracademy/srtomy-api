@@ -53,7 +53,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The rules are in ouracademy/srtomy-api#127. In short: a one-off event is edited in place; in a
- * series, {@code THIS_EVENT} edits one occurrence and takes it out of the series, and {@code
+ * series, {@code THIS_EVENT} edits one occurrence and takes it out of the series (the
+ * regular-meeting mark belongs to the series, so it is ignored there), and {@code
  * THIS_AND_THE_FOLLOWING_EVENTS}/{@code ALL_EVENTS} either edit the occurrences in place (nothing
  * about the days changed) or regenerate them (the rule, the zone or the day changed), keeping the
  * occurrences that are past or have sign-ups or attendance. Whoever signed up for an occurrence
@@ -122,7 +123,6 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
     if (series == null) {
       editOneOff(event, edit, outcome);
     } else if (command.option() == EventChangeOption.THIS_EVENT) {
-      requireSameMark(command, series);
       apply(event, edit, edit.start(), edit.end(), outcome);
       event.leaveSeries();
     } else {
@@ -177,13 +177,6 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
     if (command.recurrence() != null
         && (event.isChild() || eventRepository.existsByParent(event))) {
       throw new DomainValidationException("Un evento compuesto no puede repetirse");
-    }
-  }
-
-  private static void requireSameMark(EditEventCommand command, EventSeries series) {
-    if (command.regularMeeting() != null && command.regularMeeting() != series.isRegularMeeting()) {
-      throw new DomainValidationException(
-          "Para cambiar si es una reunión regular, edita este y los siguientes o todos los eventos");
     }
   }
 

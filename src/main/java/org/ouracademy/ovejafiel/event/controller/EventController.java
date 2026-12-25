@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import org.ouracademy.ovejafiel.event.command.create_event.CreateEventCommand;
@@ -220,7 +221,7 @@ public class EventController {
    * Changes an event or course. Send the whole event, not only what changes: a field left out is
    * cleared. For a recurring event {@code option} says which occurrences change. Answers how many
    * occurrences were kept untouched and how many people were told by email. Needs edit rights on
-   * the event.
+   * the event; changing {@code regularMeeting} also needs {@code events.write} on its node.
    *
    * @param id Id of the event or course.
    */
@@ -230,11 +231,16 @@ public class EventController {
       @PathVariable UUID id,
       @RequestBody @Valid EditEventRequest request) {
     authorizeOnEvent(jwt, id, AccessLevel.EDITOR);
+    var option = request.getOption() == null ? EventChangeOption.THIS_EVENT : request.getOption();
+    var regularMeeting = regularMeeting(request);
+    if (regularMeeting != null) {
+      authorizeMarkChange(jwt, new EventId(id), option, regularMeeting);
+    }
     var result =
         editEventCommandHandler.handle(
             new EditEventCommand(
                 new EventId(id),
-                request.getOption() == null ? EventChangeOption.THIS_EVENT : request.getOption(),
+                option,
                 request.getName(),
                 OffsetDateTime.parse(request.getStartTime()),
                 OffsetDateTime.parse(request.getEndTime()),
@@ -250,7 +256,7 @@ public class EventController {
                 Instant.now(),
                 request.getTrack(),
                 request.getRequiresContainerRegistration(),
-                regularMeeting(request)));
+                regularMeeting));
     return new EditEventResponse(result.id().value(), result.keptEvents(), result.notifiedPeople());
   }
 
@@ -261,6 +267,24 @@ public class EventController {
   private void authorizeOnEvent(Jwt jwt, UUID eventId, AccessLevel required) {
     authorizeEventQueryHandler.handle(
         new AuthorizeEventQuery(jwt.getSubject(), new EventId(eventId), required));
+  }
+
+  /**
+   * Putting a meeting on the schedule of its node, or taking it off, publishes on the node: it
+   * takes {@code events.write} there (ADR 0017). One date of a series carries no mark of its own.
+   */
+  private void authorizeMarkChange(Jwt jwt, EventId id, EventChangeOption option, boolean mark) {
+    var event =
+        findEventByIdQueryHandler
+            .handle(new FindEventByIdQuery(id))
+            .orElseThrow(() -> new NoSuchElementException("Event not found"));
+    var series = event.recurrence();
+    var ignored = series != null && option == EventChangeOption.THIS_EVENT;
+    var current = series != null && series.regularMeeting();
+    if (!ignored && mark != current) {
+      authorizeQueryHandler.handle(
+          new AuthorizeQuery(jwt.getSubject(), event.organization().id(), Permission.EVENTS_WRITE));
+    }
   }
 
   private EventResponse response(FindEventResult result) {
