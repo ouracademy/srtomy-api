@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -55,6 +56,7 @@ class IamAccessIntegrationTests {
   @Autowired LinkUserToPersonCommandHandler linkUserToPersonCommandHandler;
   @Autowired JdbcTemplate jdbc;
   @Autowired DataSource dataSource;
+  @Autowired TransactionTemplate transaction;
   @Autowired FindNearestPermissionHoldersQueryHandler findNearestPermissionHoldersQueryHandler;
 
   RestTestClient client;
@@ -524,13 +526,30 @@ class IamAccessIntegrationTests {
           "{\"name\":\"Encargado\",\"roleIds\":[\"%s\"]}".formatted(PredefinedRoles.LEADER.value());
       assertThat(status(bob, HttpMethod.POST, path, leaderPosition)).isEqualTo(403);
 
-      // The test database was migrated before this level existed: run the migration again on it.
-      new ResourceDatabasePopulator(
-              new ClassPathResource(
-                  "db/migration/V20261225042657__follow_up_for_custom_levels.sql"))
-          .execute(dataSource);
+      jdbc.update(
+          "update iam_role set permissions = string_to_array(?, ',') where id = ?",
+          String.join(",", upgradedPermissionsOf(UUID.fromString(pastor))),
+          UUID.fromString(pastor));
 
       assertThat(status(bob, HttpMethod.POST, path, leaderPosition)).isEqualTo(201);
+    }
+
+    /**
+     * What the migration gives a level. The test database was migrated before the level existed, so
+     * it runs again in a transaction that is rolled back: it leaves other tests' rows as they were.
+     */
+    private List<String> upgradedPermissionsOf(UUID level) {
+      var migration =
+          new ResourceDatabasePopulator(
+              new ClassPathResource(
+                  "db/migration/V20261225042657__follow_up_for_custom_levels.sql"));
+      return transaction.execute(
+          status -> {
+            status.setRollbackOnly();
+            migration.execute(dataSource);
+            return jdbc.queryForList(
+                "select unnest(permissions) from iam_role where id = ?", String.class, level);
+          });
     }
   }
 
