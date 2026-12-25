@@ -18,7 +18,9 @@ import org.ouracademy.ovejafiel.iam.query.get_effective_permissions.EffectivePer
 import org.ouracademy.ovejafiel.iam.query.get_effective_permissions.GetEffectivePermissionsQuery;
 import org.ouracademy.ovejafiel.iam.query.get_effective_permissions.GetEffectivePermissionsQueryHandler;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
+import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQuery;
 import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQueryHandler;
+import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsResult;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQuery;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
@@ -115,6 +117,31 @@ class MeControllerTests {
       body.extractingPath("$[0].roles[0]").isEqualTo("Propietario");
       body.extractingPath("$[1].parentId").isEqualTo(church.value().toString());
     }
+  }
+
+  @Test
+  void organizationsCountsTheLocationsOnlyOnTheChurchRow() {
+    var church = PartyId.generate();
+    var location = PartyId.generate();
+    singleLocationIsOn();
+    given(
+            findAccessibleOrganizationsQueryHandler.handle(
+                new FindAccessibleOrganizationsQuery("test-user")))
+        .willReturn(
+            List.of(
+                new AccessibleOrganizationResult(
+                    church, "Iglesia", Organization.Type.CHURCH, null, true, List.of()),
+                new AccessibleOrganizationResult(
+                    location, "Sede", Organization.Type.LOCATION, church, true, List.of())));
+    given(countLocationsQueryHandler.handle(new CountLocationsQuery(church)))
+        .willReturn(new CountLocationsResult(2));
+
+    var body =
+        assertThat(mvc.get().uri("/v1/me/organizations").header("Authorization", bearer()))
+            .hasStatusOk()
+            .bodyJson();
+    body.extractingPath("$[0].locationCount").isEqualTo(2);
+    body.doesNotHavePath("$[1].locationCount");
   }
 
   @Test

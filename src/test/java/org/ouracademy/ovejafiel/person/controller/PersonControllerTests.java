@@ -27,13 +27,16 @@ import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQuery;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQueryHandler;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
+import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQuery;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
 import org.ouracademy.ovejafiel.organization.query.find_organization_ancestors.FindOrganizationAncestorsQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_organization_ancestors.FindOrganizationAncestorsResult;
 import org.ouracademy.ovejafiel.organization.query.find_organization_subtree.FindOrganizationSubtreeQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_organization_subtree.FindOrganizationSubtreeResult;
+import org.ouracademy.ovejafiel.organization.query.find_sole_location.FindSoleLocationQuery;
 import org.ouracademy.ovejafiel.organization.query.find_sole_location.FindSoleLocationQueryHandler;
+import org.ouracademy.ovejafiel.organization.query.find_sole_location.FindSoleLocationResult;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.person.command.PersonInfo;
 import org.ouracademy.ovejafiel.person.command.create_person.CreatePersonCommand;
@@ -65,6 +68,7 @@ import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
 import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
 import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -419,6 +423,60 @@ class PersonControllerTests {
                 .header("Authorization", bearerHeader()))
         .hasStatus(HttpStatus.FORBIDDEN);
     verifyNoInteractions(deletePersonCommandHandler);
+  }
+
+  @Test
+  void deleteFromTheSoleLocationActsOnTheChurch() {
+    var personId = UUID.randomUUID();
+    var church = PartyId.generate();
+    var location = PartyId.generate();
+    memberOf(church);
+    subtreeOf(church);
+    soleLocationOf(church, location);
+    given(deletePersonCommandHandler.handle(any()))
+        .willReturn(new DeletePersonResult(Outcome.DELETED));
+
+    assertThat(
+            mvc.delete()
+                .uri("/v1/people/" + personId + "?organizationId=" + location.value())
+                .header("Authorization", bearerHeader()))
+        .hasStatus(HttpStatus.NO_CONTENT);
+
+    verify(authorizeQueryHandler)
+        .handle(new AuthorizeQuery("test-user", church, Permission.MEMBERS_DELETE));
+    verify(deletePersonCommandHandler)
+        .handle(new DeletePersonCommand(new PartyId(personId), church, false));
+  }
+
+  @Test
+  void deleteFromANodeThatIsNotTheSoleLocationActsOnThatNode() {
+    var personId = UUID.randomUUID();
+    var church = PartyId.generate();
+    var group = PartyId.generate();
+    memberOf(group);
+    subtreeOf(group);
+    soleLocationOf(church, PartyId.generate());
+    given(findChurchOfOrganizationQueryHandler.handle(new FindChurchOfOrganizationQuery(group)))
+        .willReturn(Optional.of(new FindChurchOfOrganizationResult(church)));
+    given(deletePersonCommandHandler.handle(any()))
+        .willReturn(new DeletePersonResult(Outcome.REMOVED_FROM_NODE));
+
+    assertThat(
+            mvc.delete()
+                .uri("/v1/people/" + personId + "?organizationId=" + group.value())
+                .header("Authorization", bearerHeader()))
+        .hasStatus(HttpStatus.NO_CONTENT);
+
+    verify(deletePersonCommandHandler)
+        .handle(new DeletePersonCommand(new PartyId(personId), group, false));
+  }
+
+  private void soleLocationOf(PartyId church, PartyId location) {
+    given(featureFlags.isEnabled(FeatureFlagRegistry.SINGLE_LOCATION)).willReturn(true);
+    given(findChurchOfOrganizationQueryHandler.handle(new FindChurchOfOrganizationQuery(location)))
+        .willReturn(Optional.of(new FindChurchOfOrganizationResult(church)));
+    given(findSoleLocationQueryHandler.handle(new FindSoleLocationQuery(church)))
+        .willReturn(Optional.of(new FindSoleLocationResult(location)));
   }
 
   @Test
