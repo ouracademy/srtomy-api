@@ -19,6 +19,12 @@ public interface EventRepository extends JpaRepository<Event, EventId> {
 
   List<Event> findBySeries(EventSeries series);
 
+  /** The start of the last date the series has had, deleted ones included. */
+  @Query(
+      value = "select max(start_time) from event where series_id = :seriesId",
+      nativeQuery = true)
+  Optional<Instant> findLastStartOfSeries(UUID seriesId);
+
   List<Event> findByParentOrderByStart(Event parent);
 
   boolean existsByParent(Event parent);

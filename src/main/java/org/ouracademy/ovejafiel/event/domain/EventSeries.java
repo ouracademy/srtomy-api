@@ -8,6 +8,7 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -111,6 +112,16 @@ public class EventSeries extends DomainObject {
 
   public Duration duration() {
     return Duration.ofSeconds(durationSeconds);
+  }
+
+  /** Creation never saved how far it got, in the series created before #268. */
+  public boolean missesCreatedUntil() {
+    return materializedUntil.isBefore(startLocal.toLocalDate());
+  }
+
+  /** Takes {@link #materializedUntil} from the last date the series already has. */
+  public void createdUntil(Instant lastStart) {
+    materializedUntil = LocalDate.ofInstant(lastStart, zone());
   }
 
   /** Creates the occurrences missing up to {@code horizon}; the caller saves them. */
