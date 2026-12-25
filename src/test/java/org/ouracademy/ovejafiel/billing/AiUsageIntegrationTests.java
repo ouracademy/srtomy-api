@@ -9,7 +9,6 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Collections;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -18,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.ouracademy.ovejafiel.billing.domain.Plan;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.Story;
@@ -47,7 +47,7 @@ import tools.jackson.databind.ObjectMapper;
  * The monthly quota of the AI assistant from the outside, as the agent calls it, against the real
  * schema and with the clock fixed by the test. The free plan (a church whose trial is over) holds
  * two messages and five cents here so its caps are quick to reach; the real defaults are pinned in
- * {@code PlanCatalogIntegrationTests} ({@link FreePlanOverride}).
+ * {@code PlanCatalogIntegrationTests} ({@link InMemoryPlanCatalog}).
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, AiUsageIntegrationTests.Fixed.class})
@@ -58,6 +58,7 @@ class AiUsageIntegrationTests {
 
   /** A clock the test moves, and the flag turned on or off per test; nothing calls PostHog. */
   @TestConfiguration
+  @Import(InMemoryPlanCatalogConfig.class)
   static class Fixed {
     @Bean
     @Primary
@@ -103,7 +104,7 @@ class AiUsageIntegrationTests {
   @Autowired FeatureFlags featureFlags;
   @Autowired MovableClock clock;
   @Autowired JdbcTemplate jdbc;
-  FreePlanOverride freePlan;
+  @Autowired InMemoryPlanCatalog catalog;
 
   RestTestClient client;
   String owner;
@@ -112,14 +113,12 @@ class AiUsageIntegrationTests {
 
   @AfterEach
   void restoreFreePlan() {
-    freePlan.restore();
+    catalog.reset();
   }
 
   @BeforeEach
   void setUp() {
-    freePlan =
-        FreePlanOverride.set(
-            jdbc, Map.of("ai_messages", 2, "ai_max_cost_usd", new java.math.BigDecimal("0.05")));
+    catalog.aiCaps(Plan.FREE, 2, new java.math.BigDecimal("0.05"));
     flag(true);
     clock.at(LocalDate.of(2027, 3, 10), 12, 0);
     client = RestTestClient.bindToServer().baseUrl("http://localhost:" + port + "/v1").build();
@@ -180,7 +179,7 @@ class AiUsageIntegrationTests {
   void withTheMonthCostOverTheCapReserveDeniesWithSpend() {
     var reservation = reserve(location).get("reservationId").asText();
     // 10,000 output tokens of Sonnet 5.5 are 10 cents, over the 5 of the free plan.
-    var recorded = record(reservation, "claude-sonnet-5-5", 1_000, 10_000, true);
+    var recorded = recordUsage(reservation, "claude-sonnet-5-5", 1_000, 10_000, true);
     assertThat(recorded.get("costUsd").decimalValue()).isEqualByComparingTo("0.102");
 
     var next = reserve(location);
@@ -196,7 +195,7 @@ class AiUsageIntegrationTests {
   void withTheCostExactlyAtTheCapReserveDenies() {
     var reservation = reserve(location).get("reservationId").asText();
     // 5,000 output tokens of Sonnet 5.5 are exactly 5 cents.
-    record(reservation, "claude-sonnet-5-5", 0, 5_000, true);
+    recordUsage(reservation, "claude-sonnet-5-5", 0, 5_000, true);
     assertThat(cost()).isEqualByComparingTo("0.05");
 
     assertThat(reserve(location).get("reason").asText()).isEqualTo("spend");
@@ -207,7 +206,7 @@ class AiUsageIntegrationTests {
   void whenQuotaAndSpendHoldTheReasonIsQuota() {
     reserve(location);
     var last = reserve(location).get("reservationId").asText();
-    record(last, "claude-sonnet-5-5", 0, 10_000, true);
+    recordUsage(last, "claude-sonnet-5-5", 0, 10_000, true);
 
     assertThat(reserve(location).get("reason").asText()).isEqualTo("quota");
   }
@@ -275,13 +274,13 @@ class AiUsageIntegrationTests {
       "record guarda el costo con el precio del modelo; un modelo desconocido se cobra al precio por defecto y se avisa")
   void recordPricesTheModelAndAnUnknownModelCostsAsTheDefault() {
     var known = reserve(location).get("reservationId").asText();
-    var haiku = record(known, "claude-haiku-5-5", 2_000, 800, true);
+    var haiku = recordUsage(known, "claude-haiku-5-5", 2_000, 800, true);
     // 2,000 × 0.10 + 800 × 0.50 dollars per million.
     assertThat(haiku.get("costUsd").decimalValue()).isEqualByComparingTo("0.0006");
     assertThat(haiku.get("knownModel").asBoolean()).isTrue();
 
     var other = reserve(location).get("reservationId").asText();
-    var unknown = record(other, "some-new-model", 2_000, 800, true);
+    var unknown = recordUsage(other, "some-new-model", 2_000, 800, true);
     // Priced as the default model, Sonnet 5.5: 2,000 × 2 + 800 × 10.
     assertThat(unknown.get("costUsd").decimalValue()).isEqualByComparingTo("0.012");
     assertThat(unknown.get("knownModel").asBoolean()).isFalse();
@@ -293,8 +292,8 @@ class AiUsageIntegrationTests {
   void aRepeatedRecordForTheSameReservationCountsOnce() {
     var reservation = reserve(location).get("reservationId").asText();
 
-    var first = record(reservation, "claude-sonnet-5-5", 1_000, 1_000, true);
-    var again = record(reservation, "claude-sonnet-5-5", 1_000, 1_000, true);
+    var first = recordUsage(reservation, "claude-sonnet-5-5", 1_000, 1_000, true);
+    var again = recordUsage(reservation, "claude-sonnet-5-5", 1_000, 1_000, true);
 
     assertThat(first.get("recorded").asBoolean()).isTrue();
     assertThat(again.get("recorded").asBoolean()).isFalse();
@@ -309,8 +308,8 @@ class AiUsageIntegrationTests {
     var reservation = reserve(location).get("reservationId").asText();
     assertThat(counted()).isEqualTo(1);
 
-    record(reservation, "claude-sonnet-5-5", 500, 0, false);
-    record(reservation, "claude-sonnet-5-5", 500, 0, false);
+    recordUsage(reservation, "claude-sonnet-5-5", 500, 0, false);
+    recordUsage(reservation, "claude-sonnet-5-5", 500, 0, false);
 
     assertThat(counted()).isZero();
     assertThat(reserve(location).get("used").asInt()).isEqualTo(1);
@@ -411,7 +410,8 @@ class AiUsageIntegrationTests {
     return read(reply.body());
   }
 
-  JsonNode record(String reservationId, String model, long input, long output, boolean answered) {
+  JsonNode recordUsage(
+      String reservationId, String model, long input, long output, boolean answered) {
     var reply =
         call(
             "record",

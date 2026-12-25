@@ -79,6 +79,7 @@ public record BillingResponse(
   public record FeatureResponse(Feature feature, String name, boolean included) {}
 
   public static BillingResponse from(GetBillingResult result) {
+    var trial = result.trial();
     return new BillingResponse(
         result.churchId().value(),
         result.plan(),
@@ -88,8 +89,8 @@ public record BillingResponse(
         result.maxPeople(),
         result.maxLocations(),
         result.currency(),
-        result.endsOn(),
-        result.daysLeft(),
+        trial == null ? null : trial.endsOn(),
+        trial == null ? null : trial.daysLeft(),
         result.aiMessages(),
         result.maxAiMessages(),
         result.whatsappReminders(),

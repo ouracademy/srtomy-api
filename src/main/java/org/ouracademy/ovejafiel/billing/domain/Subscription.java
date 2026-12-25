@@ -1,12 +1,14 @@
 package org.ouracademy.ovejafiel.billing.domain;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 import lombok.Getter;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.domain.DomainObject;
@@ -30,7 +32,7 @@ public class Subscription extends DomainObject {
   LocalDate trialStartedOn;
 
   /** The plan the church is on, outside the trial. */
-  @ManyToOne(optional = false)
+  @ManyToOne(optional = false, fetch = FetchType.LAZY)
   @JoinColumn(name = "plan_template_id")
   PlanTemplate plan;
 
@@ -38,7 +40,7 @@ public class Subscription extends DomainObject {
     // jpa only
   }
 
-  public Subscription(PartyId organizationId, LocalDate trialStartedOn, PlanTemplate plan) {
+  Subscription(PartyId organizationId, LocalDate trialStartedOn, PlanTemplate plan) {
     this.organizationId = organizationId;
     this.trialStartedOn = trialStartedOn;
     this.plan = plan;
@@ -68,5 +70,12 @@ public class Subscription extends DomainObject {
   /** Days of trial left counting {@code today}: 15 on the first day, 1 on the last, 0 after. */
   public int trialDaysLeft(LocalDate today) {
     return onTrial(today) ? (int) ChronoUnit.DAYS.between(today, trialEndsOn()) + 1 : 0;
+  }
+
+  /** The trial going on {@code today}; none after its last day or when there never was one. */
+  public Optional<TrialPeriod> trial(LocalDate today) {
+    return onTrial(today)
+        ? Optional.of(new TrialPeriod(trialEndsOn(), trialDaysLeft(today)))
+        : Optional.empty();
   }
 }

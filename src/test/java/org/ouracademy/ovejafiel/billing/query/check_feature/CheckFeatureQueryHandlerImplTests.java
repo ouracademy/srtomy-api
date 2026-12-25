@@ -35,7 +35,7 @@ class CheckFeatureQueryHandlerImplTests {
   @BeforeEach
   void setUp() {
     flags.set(FeatureFlagRegistry.PLANS_AND_PAYMENTS.key(), true);
-    handler = new CheckFeatureQueryHandlerImpl(entitlements, PlanTemplates.catalog(), flags);
+    handler = new CheckFeatureQueryHandlerImpl(entitlements, flags);
   }
 
   @ParameterizedTest
@@ -99,11 +99,11 @@ class CheckFeatureQueryHandlerImplTests {
   }
 
   private void on(Plan plan, boolean ownNumber) {
-    var template = PlanTemplates.catalog().of(plan);
+    var plans = PlanTemplates.catalog().read();
     when(entitlements.of(any()))
         .thenReturn(
             new Entitlements.State(
-                church, plan, PlanStatus.ACTIVE, template, ownNumber, null, null));
+                church, plan, PlanStatus.ACTIVE, plans.of(plan), ownNumber, null, plans));
   }
 
   private void refused(Feature feature, String code, String message) {

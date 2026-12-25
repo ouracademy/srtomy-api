@@ -3,6 +3,7 @@ package org.ouracademy.ovejafiel.billing.query;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.ouracademy.ovejafiel.billing.domain.SubscriptionFixtures.subscription;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -18,7 +19,7 @@ import org.ouracademy.ovejafiel.billing.PlanTemplates;
 import org.ouracademy.ovejafiel.billing.domain.BillingProperties;
 import org.ouracademy.ovejafiel.billing.domain.Plan;
 import org.ouracademy.ovejafiel.billing.domain.PlanStatus;
-import org.ouracademy.ovejafiel.billing.domain.Subscription;
+import org.ouracademy.ovejafiel.billing.domain.TrialPeriod;
 import org.ouracademy.ovejafiel.billing.repository.SubscriptionRepository;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
@@ -54,7 +55,7 @@ class EntitlementsTests {
   @DisplayName("en la prueba la iglesia es Completo con sus topes, sin número propio")
   void onTrialTheChurchIsCompleteWithItsLimitsAndNoOwnNumber() {
     when(subscriptions.findById(church))
-        .thenReturn(Optional.of(new Subscription(church, DAY_ONE, PlanTemplates.FREE)));
+        .thenReturn(Optional.of(subscription(church, DAY_ONE, PlanTemplates.FREE)));
 
     var state = on(DAY_ONE.plusDays(4)).of(node);
 
@@ -62,23 +63,21 @@ class EntitlementsTests {
     assertThat(state.plan()).isEqualTo(Plan.COMPLETE);
     assertThat(state.limits()).isSameAs(PlanTemplates.COMPLETE);
     assertThat(state.ownNumber()).isFalse();
-    assertThat(state.endsOn()).isEqualTo(DAY_ONE.plusDays(14));
-    assertThat(state.daysLeft()).isEqualTo(11);
+    assertThat(state.trial()).isEqualTo(new TrialPeriod(DAY_ONE.plusDays(14), 11));
   }
 
   @Test
   @DisplayName("el día 16 la iglesia vuelve a Gratis, con sus topes y sin fecha de fin")
   void onDaySixteenTheChurchIsFree() {
     when(subscriptions.findById(church))
-        .thenReturn(Optional.of(new Subscription(church, DAY_ONE, PlanTemplates.FREE)));
+        .thenReturn(Optional.of(subscription(church, DAY_ONE, PlanTemplates.FREE)));
 
     var state = on(DAY_ONE.plusDays(15)).of(node);
 
     assertThat(state.status()).isEqualTo(PlanStatus.FREE);
     assertThat(state.plan()).isEqualTo(Plan.FREE);
     assertThat(state.limits()).isSameAs(PlanTemplates.FREE);
-    assertThat(state.endsOn()).isNull();
-    assertThat(state.daysLeft()).isNull();
+    assertThat(state.trial()).isNull();
   }
 
   @Test
@@ -96,7 +95,7 @@ class EntitlementsTests {
   @DisplayName("tras la prueba la iglesia tiene el plan al que está enlazada, con sus topes")
   void afterTheTrialTheChurchHasThePlanItIsLinkedTo() {
     when(subscriptions.findById(church))
-        .thenReturn(Optional.of(new Subscription(church, DAY_ONE, PlanTemplates.BASIC)));
+        .thenReturn(Optional.of(subscription(church, DAY_ONE, PlanTemplates.BASIC)));
 
     var state = on(DAY_ONE.plusDays(15)).of(node);
 
