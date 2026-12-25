@@ -13,6 +13,7 @@ import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
 import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.ouracademy.ovejafiel.shared.flags.InMemoryFeatureFlags;
+import org.ouracademy.ovejafiel.shared.flags.InMemoryFlagsConfig;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +35,7 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 // The same context as BillingIntegrationTests: one more context would hold more database
 // connections.
-@Import({TestSecurityConfig.class, BillingIntegrationTests.Flags.class})
+@Import({TestSecurityConfig.class, InMemoryFlagsConfig.class})
 @Story(value = "Iglesia › Plan y pagos", issue = 211)
 class PlanCatalogIntegrationTests {
 
