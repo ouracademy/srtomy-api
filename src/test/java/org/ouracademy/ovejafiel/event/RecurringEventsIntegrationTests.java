@@ -264,6 +264,19 @@ class RecurringEventsIntegrationTests {
     assertThat(events.size()).isEqualTo(shows ? 1 : 0);
   }
 
+  @Test
+  void theDailyJobDoesNotCreateAgainTheDatesOfANewSeries() {
+    var start = nextDay(10);
+    createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
+
+    runJob(
+        TestSecurityConfig.schedulerToken(jwtEncoder),
+        HttpMethod.POST,
+        "/internal/events/extend-series");
+
+    assertThat(eventsBetween(start.minusDays(1), start.plusDays(60))).hasSize(5);
+  }
+
   // ---- helpers
 
   String groupId;
@@ -332,6 +345,16 @@ class RecurringEventsIntegrationTests {
       request.contentType(MediaType.APPLICATION_JSON).body(body);
     }
     return request.exchange().returnResult(String.class).getStatus().value();
+  }
+
+  void runJob(String bearer, HttpMethod method, String uri) {
+    client
+        .method(method)
+        .uri(uri)
+        .headers(h -> h.setBearerAuth(bearer))
+        .exchange()
+        .expectStatus()
+        .is2xxSuccessful();
   }
 
   String body(String subject, HttpMethod method, String uri, String body) {

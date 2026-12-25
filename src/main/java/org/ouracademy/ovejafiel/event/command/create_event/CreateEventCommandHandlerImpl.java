@@ -79,11 +79,13 @@ class CreateEventCommandHandlerImpl implements CreateEventCommandHandler {
     series.setDescription(command.description());
     series.setIsACourse(command.isACourse());
     series.setSpeakers(speakersOf(command));
-    eventSeriesRepository.save(series);
     var occurrences = series.materialize(series.horizonFrom(LocalDate.now(zone)));
     if (occurrences.isEmpty()) {
       throw new DomainValidationException("La repetición no genera ningún evento");
     }
+    // After materialize: save() merges a copy (the id is already set), so it must carry how far the
+    // dates were created, or the daily job creates them all again.
+    eventSeriesRepository.save(series);
     return new CreateEventResult(eventRepository.saveAll(occurrences).getFirst().getId());
   }
 
