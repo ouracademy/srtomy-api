@@ -29,7 +29,10 @@ public class OrganizationRequest {
   /** Its website and social networks. Optional. */
   @Valid SocialLinksRequest socialLinks;
 
-  /** When the node meets (free text). */
+  /**
+   * When the node meets (free text). Ignored, and the stored text kept, while the schedule is built
+   * from the regular meetings: there, mark the recurring event with {@code regularMeeting}.
+   */
   String schedule;
 
   /** Who sees the list of people; omitted keeps the current one (public for a new node). */
