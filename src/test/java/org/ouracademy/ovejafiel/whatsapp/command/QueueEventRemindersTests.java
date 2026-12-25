@@ -2,6 +2,7 @@ package org.ouracademy.ovejafiel.whatsapp.command;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -12,10 +13,13 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder.ReserveWhatsappReminderCommand;
 import org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder.ReserveWhatsappReminderCommandHandler;
@@ -107,7 +111,12 @@ class QueueEventRemindersTests {
             new FindPeopleByPhoneResult(
                 List.of(new FindPeopleByPhoneResult.Match(PartyId.generate(), "Ana", consent))));
     when(reminders.markQueued(any(), any())).thenReturn(firstReminder);
-    when(reserveReminder.handle(any())).thenReturn(new ReserveWhatsappReminderResult(true));
+    when(reserveReminder.handle(any()))
+        .thenAnswer(
+            call -> {
+              ReserveWhatsappReminderCommand asked = call.getArgument(0);
+              return new ReserveWhatsappReminderResult(asked.wanted());
+            });
   }
 
   @Test
@@ -198,8 +207,9 @@ class QueueEventRemindersTests {
   @Test
   void withoutQuotaNothingIsQueuedAndTheSignUpStaysUnmarked() throws Exception {
     scenario(item("x"), true, true, true);
-    when(reserveReminder.handle(new ReserveWhatsappReminderCommand(church)))
-        .thenReturn(new ReserveWhatsappReminderResult(false));
+    doReturn(new ReserveWhatsappReminderResult(0))
+        .when(reserveReminder)
+        .handle(new ReserveWhatsappReminderCommand(church, 1));
 
     var result = handler().handle(window());
 
@@ -208,6 +218,20 @@ class QueueEventRemindersTests {
     assertThat(result.outOfQuota()).isEqualTo(1);
     verifyNoInteractions(enqueue);
     verify(reminders).unmark(registration);
+  }
+
+  /** Each reservation looks up the plan of the church, so it is asked once, not per sign-up. */
+  @ParameterizedTest
+  @ValueSource(ints = {1, 3})
+  void theSignUpsOfAChurchAreReservedInOneGo(int signUps) throws Exception {
+    scenario(item("x"), true, true, true);
+    when(findRegistrations.handle(any()))
+        .thenReturn(new FindRegistrationsToRemindResult(Collections.nCopies(signUps, item("x"))));
+
+    var result = handler().handle(window());
+
+    verify(reserveReminder).handle(new ReserveWhatsappReminderCommand(church, signUps));
+    assertThat(result.queued()).isEqualTo(signUps);
   }
 
   @Test

@@ -232,8 +232,9 @@ class WhatsAppReminderQuotaIntegrationTests {
 
   boolean reserve() {
     return reserveReminder
-        .handle(new ReserveWhatsappReminderCommand(new PartyId(UUID.fromString(church))))
-        .reserved();
+            .handle(new ReserveWhatsappReminderCommand(new PartyId(UUID.fromString(church)), 1))
+            .reserved()
+        == 1;
   }
 
   void flag(boolean on) {
