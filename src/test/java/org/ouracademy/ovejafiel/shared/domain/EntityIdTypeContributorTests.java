@@ -21,7 +21,7 @@ import org.mockito.ArgumentCaptor;
 class EntityIdTypeContributorTests {
 
   @Test
-  void registersAJavaTypeForEveryEntityIdRecord() {
+  void registersAJavaTypeForEveryEntityIdClass() {
     var typeContributions = mock(TypeContributions.class);
     var typeConfiguration = mock(TypeConfiguration.class);
     var javaTypeRegistry = mock(JavaTypeRegistry.class);
@@ -38,15 +38,15 @@ class EntityIdTypeContributorTests {
     // stale, and an id nobody registers fails here.
     assertThat(captor.getAllValues())
         .<Class<?>>extracting(JavaType::getJavaTypeClass)
-        .containsExactlyInAnyOrderElementsOf(entityIdRecords());
+        .containsExactlyInAnyOrderElementsOf(entityIdClasses());
   }
 
-  private static List<Class<?>> entityIdRecords() {
+  private static List<Class<?>> entityIdClasses() {
     return new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages("org.ouracademy.ovejafiel")
             .stream()
-            .filter(type -> type.isRecord() && type.isAssignableTo(EntityId.class))
+            .filter(type -> !type.isInterface() && type.isAssignableTo(EntityId.class))
             .<Class<?>>map(JavaClass::reflect)
             .toList();
   }
