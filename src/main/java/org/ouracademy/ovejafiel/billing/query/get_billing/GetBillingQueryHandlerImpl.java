@@ -9,7 +9,6 @@ import org.ouracademy.ovejafiel.billing.domain.Feature;
 import org.ouracademy.ovejafiel.billing.domain.PlanTemplate;
 import org.ouracademy.ovejafiel.billing.domain.ReminderUsage;
 import org.ouracademy.ovejafiel.billing.query.Entitlements;
-import org.ouracademy.ovejafiel.billing.query.PlanCatalog;
 import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult.FeatureResult;
 import org.ouracademy.ovejafiel.billing.query.get_billing.GetBillingResult.PlanResult;
 import org.ouracademy.ovejafiel.billing.repository.AiUsageRepository;
@@ -27,7 +26,6 @@ class GetBillingQueryHandlerImpl implements GetBillingQueryHandler {
 
   private final Entitlements entitlements;
   private final BillingProperties properties;
-  private final PlanCatalog catalog;
   private final CountPeopleQueryHandler countPeople;
   private final CountLocationsQueryHandler countLocations;
   private final AiUsageRepository aiUsages;
@@ -47,8 +45,7 @@ class GetBillingQueryHandlerImpl implements GetBillingQueryHandler {
         state.limits().getMaxPeople(),
         state.limits().getMaxLocations(),
         state.limits().getCurrency(),
-        state.endsOn(),
-        state.daysLeft(),
+        state.trial(),
         aiUsages
             .findByOrganizationIdAndMonth(state.churchId(), properties.currentMonth(clock))
             .map(AiUsage::getMessages)
@@ -59,7 +56,7 @@ class GetBillingQueryHandlerImpl implements GetBillingQueryHandler {
             .map(ReminderUsage::getReminders)
             .orElse(0),
         state.limits().maxWhatsappReminders(),
-        catalog.all().stream().map(GetBillingQueryHandlerImpl::planResult).toList(),
+        state.plans().all().stream().map(GetBillingQueryHandlerImpl::planResult).toList(),
         Arrays.stream(Feature.values())
             .map(f -> new FeatureResult(f, f.label(), state.includes(f)))
             .toList());

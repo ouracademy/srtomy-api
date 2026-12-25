@@ -18,6 +18,7 @@ import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder.ReserveWhatsappReminderCommand;
 import org.ouracademy.ovejafiel.billing.command.reserve_whatsapp_reminder.ReserveWhatsappReminderCommandHandler;
+import org.ouracademy.ovejafiel.billing.domain.Plan;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
@@ -66,20 +67,16 @@ class WhatsAppReminderQuotaIntegrationTests {
   @Autowired FeatureFlags featureFlags;
   @Autowired AiUsageIntegrationTests.MovableClock clock;
   @Autowired JdbcTemplate jdbc;
+  @Autowired InMemoryPlanCatalog catalog;
 
   RestTestClient client;
   String owner;
   String church;
   String group;
-  Integer quotaBefore;
   final List<String> phones = new ArrayList<>();
 
   @BeforeEach
   void setUp() {
-    quotaBefore =
-        jdbc.queryForObject(
-            "select whatsapp_reminders from billing_plan_template where code = 'COMPLETE'",
-            Integer.class);
     // The job reminds every church of the database: leave only the sign-ups of this test.
     jdbc.update(
         "insert into whatsapp_reminder(registration_id, queued_at)"
@@ -95,7 +92,7 @@ class WhatsAppReminderQuotaIntegrationTests {
 
   @AfterEach
   void restoreQuota() {
-    quotaOfComplete(quotaBefore);
+    catalog.reset();
   }
 
   @Test
@@ -260,9 +257,7 @@ class WhatsAppReminderQuotaIntegrationTests {
   }
 
   void quotaOfComplete(int reminders) {
-    jdbc.update(
-        "update billing_plan_template set whatsapp_reminders = ? where code = 'COMPLETE'",
-        reminders);
+    catalog.whatsappReminders(Plan.COMPLETE, reminders);
   }
 
   String createChurch() {

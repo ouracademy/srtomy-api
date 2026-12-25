@@ -1,6 +1,8 @@
 package org.ouracademy.ovejafiel.billing.command.start_trial;
 
 import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.billing.domain.BillingProperties;
 import org.ouracademy.ovejafiel.billing.repository.SubscriptionRepository;
@@ -8,8 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The trial is stored whether or not plans are on (the flag), so a church created now has its days
- * when the flag is turned on; storing it changes nothing anyone can see.
+ * The trial is stored whether or not plans are on (the flag), and its days run from that day either
+ * way: with the flag off nobody sees them, and a church created more than 15 days before the flag
+ * is turned on has no trial left.
  */
 @Service
 @RequiredArgsConstructor
@@ -22,7 +25,10 @@ class StartTrialCommandHandlerImpl implements StartTrialCommandHandler {
   @Override
   @Transactional
   public StartTrialResult handle(StartTrialCommand command) {
-    var started = subscriptions.startTrial(command.churchId().value(), properties.today(clock)) > 0;
+    // The audit dates of a native insert, in the zone JPA auditing writes them.
+    var now = LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault());
+    var started =
+        subscriptions.startTrial(command.churchId().value(), properties.today(clock), now) > 0;
     return new StartTrialResult(started);
   }
 }

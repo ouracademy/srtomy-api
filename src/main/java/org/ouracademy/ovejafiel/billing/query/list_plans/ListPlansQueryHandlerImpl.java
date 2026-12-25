@@ -21,7 +21,7 @@ class ListPlansQueryHandlerImpl implements ListPlansQueryHandler {
     return new ListPlansResult(
         Subscription.TRIAL_DAYS,
         Entitlements.TRIAL_PLAN,
-        catalog.all().stream().map(ListPlansQueryHandlerImpl::planResult).toList());
+        catalog.read().all().stream().map(ListPlansQueryHandlerImpl::planResult).toList());
   }
 
   private static PlanResult planResult(PlanTemplate template) {

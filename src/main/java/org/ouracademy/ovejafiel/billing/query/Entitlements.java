@@ -10,6 +10,7 @@ import org.ouracademy.ovejafiel.billing.domain.Plan;
 import org.ouracademy.ovejafiel.billing.domain.PlanStatus;
 import org.ouracademy.ovejafiel.billing.domain.PlanTemplate;
 import org.ouracademy.ovejafiel.billing.domain.Subscription;
+import org.ouracademy.ovejafiel.billing.domain.TrialPeriod;
 import org.ouracademy.ovejafiel.billing.repository.SubscriptionRepository;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQuery;
 import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
@@ -37,10 +38,10 @@ public class Entitlements {
 
   /**
    * @param limits the template of the plan in force: what it includes
+   * @param plans every plan, as read for this state
    * @param ownNumber whether the church may connect a WhatsApp number of its own: an extra that
    *     only a purchase gives, never a plan or the trial
-   * @param endsOn the last day of the trial; null when the church is not on it
-   * @param daysLeft days of trial left counting today; null when the church is not on it
+   * @param trial the trial going on; null when the church is not on it
    */
   public record State(
       PartyId churchId,
@@ -48,8 +49,8 @@ public class Entitlements {
       PlanStatus status,
       PlanTemplate limits,
       boolean ownNumber,
-      LocalDate endsOn,
-      Integer daysLeft) {
+      TrialPeriod trial,
+      Plans plans) {
 
     /** Whether the church may use {@code feature} today. */
     public boolean includes(Feature feature) {
@@ -71,34 +72,27 @@ public class Entitlements {
                     new NoSuchElementException("Organization not found: " + organizationId.value()))
             .churchId();
     var today = properties.today(clock);
+    // Read before the subscription: its lazy plan is then already loaded, so an operation reads the
+    // templates once. Every caller is in a transaction.
+    var plans = catalog.read();
     return subscriptions
         .findById(churchId)
-        .map(subscription -> of(churchId, subscription, today))
+        .map(subscription -> of(churchId, subscription, today, plans))
         .orElseGet(
             () ->
                 new State(
-                    churchId,
-                    Plan.FREE,
-                    PlanStatus.FREE,
-                    catalog.of(Plan.FREE),
-                    false,
-                    null,
-                    null));
+                    churchId, Plan.FREE, PlanStatus.FREE, plans.of(Plan.FREE), false, null, plans));
   }
 
-  private State of(PartyId churchId, Subscription subscription, LocalDate today) {
-    if (subscription.onTrial(today)) {
+  private State of(PartyId churchId, Subscription subscription, LocalDate today, Plans plans) {
+    var trial = subscription.trial(today).orElse(null);
+    if (trial != null) {
       // During the trial the church is Complete, minus what is bought apart (the own number).
       return new State(
-          churchId,
-          TRIAL_PLAN,
-          PlanStatus.TRIAL,
-          catalog.of(TRIAL_PLAN),
-          false,
-          subscription.trialEndsOn(),
-          subscription.trialDaysLeft(today));
+          churchId, TRIAL_PLAN, PlanStatus.TRIAL, plans.of(TRIAL_PLAN), false, trial, plans);
     }
-    var plan = subscription.getPlan();
-    return new State(churchId, plan.getCode(), subscription.status(today), plan, false, null, null);
+    var plan = subscription.getPlan().getCode();
+    return new State(
+        churchId, plan, subscription.status(today), plans.of(plan), false, null, plans);
   }
 }

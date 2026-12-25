@@ -2,12 +2,15 @@ package org.ouracademy.ovejafiel.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.Map;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.ouracademy.ovejafiel.billing.domain.Plan;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.Story;
@@ -15,7 +18,6 @@ import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
 import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.ouracademy.ovejafiel.shared.flags.InMemoryFeatureFlags;
-import org.ouracademy.ovejafiel.shared.flags.InMemoryFlagsConfig;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,10 +36,11 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * The free plan (of a church that has no trial) from the outside, against the real schema. The free
  * plan holds two people here (the creator of the church and one more), so its limit is quick to
- * reach ({@link FreePlanOverride}); the real 50 is pinned in {@code PlanCatalogIntegrationTests}.
+ * reach ({@link InMemoryPlanCatalog}); the real 50 is pinned in {@code
+ * PlanCatalogIntegrationTests}.
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
-@Import({TestSecurityConfig.class, InMemoryFlagsConfig.class})
+@Import({TestSecurityConfig.class, AiUsageIntegrationTests.Fixed.class})
 @Story(value = "Iglesia › Plan y pagos", issue = 212)
 class BillingIntegrationTests {
 
@@ -48,7 +51,9 @@ class BillingIntegrationTests {
   @Autowired SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
   @Autowired FeatureFlags featureFlags;
   @Autowired JdbcTemplate jdbc;
-  FreePlanOverride freePlan;
+  @Autowired InMemoryPlanCatalog catalog;
+  @Autowired TemplateReads templateReads;
+  @Autowired AiUsageIntegrationTests.MovableClock clock;
 
   RestTestClient client;
   String owner;
@@ -58,13 +63,14 @@ class BillingIntegrationTests {
 
   @AfterEach
   void restoreFreePlan() {
-    freePlan.restore();
+    catalog.reset();
   }
 
   @BeforeEach
   void setUp() {
-    freePlan = FreePlanOverride.set(jdbc, Map.of("max_people", 2));
+    catalog.maxPeople(Plan.FREE, 2);
     flag(true);
+    clock.at(LocalDate.of(2027, 3, 10), 12, 0);
     client = RestTestClient.bindToServer().baseUrl("http://localhost:" + port + "/v1").build();
     owner = signUp("owner");
     stranger = signUp("stranger");
@@ -132,6 +138,25 @@ class BillingIntegrationTests {
     assertThat(restore.status()).isEqualTo(402);
     assertThat(restore.json().get("code").asText()).isEqualTo("limit.people");
     assertThat(peopleUsed()).isEqualTo(2);
+  }
+
+  @ParameterizedTest(name = "con fila de suscripción: {0}")
+  @ValueSource(booleans = {true, false})
+  @DisplayName("el 402 de personas lee las plantillas de los planes una sola vez")
+  void a402OnPeopleReadsThePlanTemplatesOnce(boolean withSubscription) {
+    if (withSubscription) {
+      // Free and past its trial, as a church is from day 16 on.
+      jdbc.update(
+          "insert into billing_subscription(organization_id, plan_template_id)"
+              + " select ?::uuid, id from billing_plan_template where code = 'FREE'",
+          church);
+    }
+    createPerson("Beto");
+    templateReads.reset();
+
+    assertThat(send(owner, HttpMethod.POST, "/people", person("Carla")).status()).isEqualTo(402);
+
+    assertThat(templateReads.count()).isEqualTo(1);
   }
 
   @Test

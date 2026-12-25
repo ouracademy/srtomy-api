@@ -2,9 +2,11 @@ package org.ouracademy.ovejafiel.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.UUID;
@@ -136,6 +138,30 @@ class TrialIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "en la prueba GET billing muestra los 800 mensajes del asistente y los 400 recordatorios de Completo")
+  void duringTheTrialBillingShowsTheQuotasOfComplete() {
+    var billing = billing(church);
+
+    assertThat(billing.get("maxAiMessages").asInt()).isEqualTo(800);
+    assertThat(billing.get("maxWhatsappReminders").asInt()).isEqualTo(400);
+  }
+
+  @Test
+  @DisplayName("las fechas de la fila de la prueba salen del reloj de la app, no de la base")
+  void theDatesOfTheTrialRowComeFromTheClockOfTheApp() {
+    var expected = LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault());
+
+    assertThat(
+            jdbc.queryForMap(
+                    "select create_date, last_modified_date from billing_subscription"
+                        + " where organization_id = ?::uuid",
+                    church)
+                .values())
+        .containsExactly(Timestamp.valueOf(expected), Timestamp.valueOf(expected));
+  }
+
+  @Test
   @DisplayName("en la prueba se pueden registrar más de 50 personas y abrir una segunda sede")
   void duringTheTrialMoreThanFiftyPeopleAndASecondLocationAreAllowed() {
     for (var i = 0; i < 50; i++) {
@@ -155,7 +181,7 @@ class TrialIntegrationTests {
   void duringTheTrialBillingShowsTheLimitsOfComplete() {
     var billing = billing(church);
 
-    var complete = catalog.of(org.ouracademy.ovejafiel.billing.domain.Plan.COMPLETE);
+    var complete = catalog.read().of(org.ouracademy.ovejafiel.billing.domain.Plan.COMPLETE);
     assertThat(billing.get("maxPeople").isNull()).isEqualTo(complete.getMaxPeople() == null);
     assertThat(billing.get("maxLocations").isNull()).isEqualTo(complete.getMaxLocations() == null);
   }
@@ -220,7 +246,7 @@ class TrialIntegrationTests {
 
   @Test
   @DisplayName(
-      "una iglesia creada antes de este cambio (sin fila) está en FREE y no empieza prueba")
+      "una iglesia sin fila de suscripción está en FREE y consultar su plan no le crea una")
   void aChurchWithoutARowIsFree() {
     jdbc.update("delete from billing_subscription where organization_id = ?::uuid", church);
 

@@ -51,7 +51,6 @@ class CheckCapacityQueryHandlerImplTests {
         new CheckCapacityQueryHandlerImpl(
             new Entitlements(
                 findChurch, new BillingProperties(), subscriptions, catalog, Clock.systemUTC()),
-            catalog,
             countPeople,
             countLocations,
             flags);
@@ -106,8 +105,9 @@ class CheckCapacityQueryHandlerImplTests {
             new org.ouracademy.ovejafiel.person.query.count_people.CountPeopleQuery(church)))
         .thenReturn(new CountPeopleResult(50));
 
-    assertThatThrownBy(() -> handler.handle(new CheckCapacityQuery(node, Resource.PEOPLE)))
-        .isInstanceOf(PlanLimitException.class);
+    var query = new CheckCapacityQuery(node, Resource.PEOPLE);
+
+    assertThatThrownBy(() -> handler.handle(query)).isInstanceOf(PlanLimitException.class);
   }
 
   @Test
@@ -124,7 +124,8 @@ class CheckCapacityQueryHandlerImplTests {
   void aNodeThatDoesNotExistIsNotFound() {
     when(findChurch.handle(any())).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> handler.handle(new CheckCapacityQuery(node, Resource.PEOPLE)))
-        .isInstanceOf(NoSuchElementException.class);
+    var query = new CheckCapacityQuery(node, Resource.PEOPLE);
+
+    assertThatThrownBy(() -> handler.handle(query)).isInstanceOf(NoSuchElementException.class);
   }
 }
