@@ -18,11 +18,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ouracademy.ovejafiel.accountability.command.set_node_membership.SetNodeMembershipCommand;
 import org.ouracademy.ovejafiel.accountability.command.set_node_membership.SetNodeMembershipCommandHandler;
+import org.ouracademy.ovejafiel.accountability.domain.SystemAccountabilityTypes;
 import org.ouracademy.ovejafiel.accountability.query.find_organizations_of_member.FindOrganizationsOfMemberQueryHandler;
 import org.ouracademy.ovejafiel.accountability.query.find_organizations_of_member.OrganizationsOfMemberResult;
 import org.ouracademy.ovejafiel.billing.query.check_capacity.CheckCapacityQuery;
 import org.ouracademy.ovejafiel.billing.query.check_capacity.CheckCapacityQuery.Resource;
 import org.ouracademy.ovejafiel.billing.query.check_capacity.CheckCapacityQueryHandler;
+import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
+import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
 import org.ouracademy.ovejafiel.organization.query.find_organization_ancestors.FindOrganizationAncestorsQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_organization_ancestors.FindOrganizationAncestorsResult;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
@@ -39,6 +42,7 @@ class RestorePersonCommandHandlerImplTests {
   @Mock SetNodeMembershipCommandHandler setNodeMembershipCommandHandler;
   @Mock FindOrganizationAncestorsQueryHandler findOrganizationAncestorsQueryHandler;
   @Mock CheckCapacityQueryHandler checkCapacityQueryHandler;
+  @Mock FindChurchOfOrganizationQueryHandler findChurchOfOrganizationQueryHandler;
 
   RestorePersonCommandHandlerImpl handler;
 
@@ -54,7 +58,8 @@ class RestorePersonCommandHandlerImplTests {
             findOrganizationsOfMemberQueryHandler,
             setNodeMembershipCommandHandler,
             findOrganizationAncestorsQueryHandler,
-            checkCapacityQueryHandler);
+            checkCapacityQueryHandler,
+            findChurchOfOrganizationQueryHandler);
   }
 
   @Test
@@ -114,5 +119,24 @@ class RestorePersonCommandHandlerImplTests {
 
     assertThat(ana.getDeletedTime()).isNotNull();
     verifyNoInteractions(setNodeMembershipCommandHandler);
+  }
+
+  @Test
+  void someoneTheChurchAlreadyCountsNeedsNoRoom() {
+    var ana = person(personId, "Ana", "Diaz");
+    when(personRepository.findById(personId)).thenReturn(Optional.of(ana));
+    when(findOrganizationsOfMemberQueryHandler.handle(any()))
+        .thenReturn(new OrganizationsOfMemberResult(List.of()));
+    when(findChurchOfOrganizationQueryHandler.handle(any()))
+        .thenReturn(Optional.of(new FindChurchOfOrganizationResult(churchId)));
+    when(personRepository.isActiveInChurch(
+            personId, churchId, List.of(SystemAccountabilityTypes.MEMBER_PROGRESS_STATES)))
+        .thenReturn(true);
+    when(findOrganizationAncestorsQueryHandler.handle(any()))
+        .thenReturn(new FindOrganizationAncestorsResult(List.of(churchId)));
+
+    handler.handle(new RestorePersonCommand(personId, nodeId));
+
+    verifyNoInteractions(checkCapacityQueryHandler);
   }
 }

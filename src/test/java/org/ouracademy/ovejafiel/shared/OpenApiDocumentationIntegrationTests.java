@@ -11,6 +11,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -147,6 +148,22 @@ class OpenApiDocumentationIntegrationTests {
             .asString("");
 
     assertThat(description).contains("international format").contains("+51 987 654 321");
+  }
+
+  /** A client cannot handle the plan's limit if the document does not say the endpoint has one. */
+  @ParameterizedTest
+  @CsvSource({
+    "/v1/people, limit.people",
+    "/v1/people/{id}/restore, limit.people",
+    "/v1/events/{id}/attendance/visitors, limit.people",
+    "/v1/invitations/{token}/accept, limit.people",
+    "/v1/me/invitations/{id}/accept, limit.people",
+    "/v1/organizations/locations, limit.locations"
+  })
+  void anOperationWithAPlanLimitNamesIts402(String path, String code) {
+    var description = spec.path("paths").path(path).path("post").path("description").asString("");
+
+    assertThat(description).contains("402").contains(code);
   }
 
   private void undescribedFields(

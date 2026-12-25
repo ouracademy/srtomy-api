@@ -168,7 +168,11 @@ public class OrganizationController {
     return OrganizationResponse.from(result.organization());
   }
 
-  /** Creates a location (sede) under a church. Needs {@code org.create_child} on the church. */
+  /**
+   * Creates a location (sede) under a church. Needs {@code org.create_child} on the church. When
+   * the church already has as many locations as its plan allows, it answers 402 {@code
+   * limit.locations}.
+   */
   @PostMapping("/locations")
   @ResponseStatus(code = HttpStatus.CREATED)
   public OrganizationResponse createLocation(
