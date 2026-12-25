@@ -1,5 +1,6 @@
 package org.ouracademy.ovejafiel.person.query.count_people;
 
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.accountability.domain.SystemAccountabilityTypes;
 import org.ouracademy.ovejafiel.person.repository.PersonRepository;
@@ -17,6 +18,6 @@ class CountPeopleQueryHandlerImpl implements CountPeopleQueryHandler {
   public CountPeopleResult handle(CountPeopleQuery query) {
     return new CountPeopleResult(
         personRepository.countActiveOfChurch(
-            query.churchId(), java.util.List.of(SystemAccountabilityTypes.MEMBER_PROGRESS_STATES)));
+            query.churchId(), List.of(SystemAccountabilityTypes.MEMBER_PROGRESS_STATES)));
   }
 }
