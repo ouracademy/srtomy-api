@@ -53,6 +53,25 @@ class MeetingScheduleResultTests {
     assertThat(schedule.others()).containsExactly(early, late);
   }
 
+  @Test
+  void whatReadsTheSameIsListedOnceWithTheFirstLink() {
+    var earlier = new MeetingResult("Culto", "09:00", "11:00", "America/Lima", null, "abc");
+    var later = meeting("Culto", "09:00", "11:00");
+
+    var schedule =
+        MeetingScheduleResult.of(
+            List.of(
+                new Placed(Set.of(SUNDAY), earlier),
+                new Placed(Set.of(SUNDAY, MONDAY), later),
+                new Placed(Set.of(), earlier),
+                new Placed(Set.of(), later)));
+
+    assertThat(schedule.days())
+        .containsExactly(
+            new DayResult("Lunes", List.of(later)), new DayResult("Domingo", List.of(earlier)));
+    assertThat(schedule.others()).containsExactly(earlier);
+  }
+
   private static MeetingResult meeting(String name, String start, String end) {
     return new MeetingResult(name, start, end, "America/Lima", null, null);
   }

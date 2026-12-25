@@ -44,7 +44,7 @@ class GetPublicPageQueryHandlerImpl implements GetPublicPageQueryHandler {
             .teamByNode(List.of(node.getId()), Audience.PUBLIC)
             .getOrDefault(node.getId(), List.of());
     var social = node.getSocialLinks();
-    var meetings = nodeSchedules.of(List.of(node)).get(node.getId());
+    var meetings = nodeSchedules.onPublicPage(node);
     var schedule = meetings == null ? node.getSchedule() : null;
     if (node.isGroupOrMinistry()) {
       return new GetPublicPageResult(

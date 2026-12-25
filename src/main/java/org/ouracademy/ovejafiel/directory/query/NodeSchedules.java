@@ -22,6 +22,15 @@ public class NodeSchedules {
 
   /** One per node, read at once; none while {@code release_meeting_schedule} is off. */
   public Map<PartyId, MeetingScheduleResult> of(List<Organization> nodes) {
+    return of(nodes, false);
+  }
+
+  /** As shown to anyone: a node that is not public does not lend its meetings. Null when off. */
+  public MeetingScheduleResult onPublicPage(Organization node) {
+    return of(List.of(node), true).get(node.getId());
+  }
+
+  private Map<PartyId, MeetingScheduleResult> of(List<Organization> nodes, boolean publicPage) {
     if (!featureFlags.isEnabled(FeatureFlagRegistry.MEETING_SCHEDULE)) {
       return Map.of();
     }
@@ -35,7 +44,8 @@ public class NodeSchedules {
                                 node.getId(),
                                 node.getType(),
                                 node.getParent() == null ? null : node.getParent().getId()))
-                    .toList()))
+                    .toList(),
+                publicPage))
         .byNode();
   }
 }

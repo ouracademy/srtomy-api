@@ -1,12 +1,16 @@
 package org.ouracademy.ovejafiel.event.query.find_meeting_schedules;
 
+import static java.util.stream.Collectors.toMap;
+
 import java.time.DayOfWeek;
 import java.time.format.TextStyle;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * The schedule of a node: {@code days}, Monday to Sunday and only the ones with meetings, and
@@ -24,7 +28,12 @@ public record MeetingScheduleResult(List<DayResult> days, List<MeetingResult> ot
    * shared page ({@code /e/{slug}}) of the next date, null unless anyone with the link may open it.
    */
   public record MeetingResult(
-      String name, String start, String end, String zone, String rule, String slug) {}
+      String name, String start, String end, String zone, String rule, String slug) {
+
+    private MeetingResult withoutSlug() {
+      return new MeetingResult(name, start, end, zone, rule, null);
+    }
+  }
 
   /** A meeting with the weekdays it falls on; none when it has no fixed one. */
   record Placed(Set<DayOfWeek> days, MeetingResult meeting) {}
@@ -49,8 +58,23 @@ public record MeetingScheduleResult(List<DayResult> days, List<MeetingResult> ot
         days, sorted(meetings.stream().filter(m -> m.days().isEmpty()).toList()));
   }
 
+  /**
+   * In order, and once each: two series that read the same are one line, with the link of the one
+   * given first. It happens when a meeting is edited from one date on, which leaves the series of
+   * the earlier dates and a new one (ADR 0017).
+   */
   private static List<MeetingResult> sorted(List<Placed> meetings) {
-    return meetings.stream().map(Placed::meeting).sorted(IN_ORDER).toList();
+    return List.copyOf(
+        meetings.stream()
+            .map(Placed::meeting)
+            .sorted(IN_ORDER)
+            .collect(
+                toMap(
+                    MeetingResult::withoutSlug,
+                    Function.identity(),
+                    (first, again) -> first,
+                    LinkedHashMap::new))
+            .values());
   }
 
   private static String capitalized(String word) {

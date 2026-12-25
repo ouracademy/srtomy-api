@@ -58,7 +58,8 @@ public class MeetingScheduleController {
         .handle(
             new FindMeetingSchedulesQuery(
                 List.of(
-                    new FindMeetingSchedulesQuery.Node(node.id(), node.type(), node.parentId()))))
+                    new FindMeetingSchedulesQuery.Node(node.id(), node.type(), node.parentId())),
+                false))
         .byNode()
         .get(node.id());
   }

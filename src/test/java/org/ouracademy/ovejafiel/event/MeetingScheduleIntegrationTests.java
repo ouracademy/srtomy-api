@@ -375,12 +375,19 @@ class MeetingScheduleIntegrationTests {
   }
 
   @Test
-  @DisplayName("la marca se pone o se quita al editar la serie, no una sola fecha")
+  @DisplayName("la marca se pone o se quita al editar la serie; al editar una sola fecha se ignora")
   void theMarkIsChangedForTheSeriesAndNotForOneDate() {
     meeting("Culto", location, "2097-01-06", "09:00", "11:00", weekly(""));
-    var first = occurrences(location, "Culto").get(0);
+    var first = occurrences(location, "Culto").get(1);
 
-    edit(first, "Culto", "09:00", "THIS_EVENT", ",\"regularMeeting\":false", 400);
+    edit(
+        occurrences(location, "Culto").get(0),
+        "Culto",
+        "09:00",
+        "THIS_EVENT",
+        ",\"regularMeeting\":false",
+        200);
+    assertThat(names(location)).containsExactly("Culto");
     edit(first, "Culto", "09:00", "ALL_EVENTS", ",\"regularMeeting\":false", 200);
     assertThat(names(location)).isEmpty();
     edit(first, "Culto", "09:00", "ALL_EVENTS", "", 200);
@@ -413,6 +420,115 @@ class MeetingScheduleIntegrationTests {
     assertThat(names(location)).containsExactly("Culto");
   }
 
+  @Test
+  @DisplayName("guardar «este y los siguientes» no repite la reunión en el horario")
+  void savingThisAndTheFollowingDoesNotListTheMeetingTwice() {
+    meeting("Culto", location, "2097-01-06", "09:00", "11:00", weekly(""));
+
+    edit(occurrences(location, "Culto").get(2), "Culto", "09:00", "THIS_AND_THE_FOLLOWING_EVENTS");
+
+    assertThat(describe(schedule(location).get("days").get(0).get("meetings")))
+        .containsExactly("Culto 09:00-11:00");
+
+    edit(
+        occurrences(location, "Culto").get(3),
+        "Culto",
+        "09:00",
+        "THIS_AND_THE_FOLLOWING_EVENTS",
+        ",\"description\":\"Con niños\"",
+        200);
+
+    assertThat(names(location)).containsExactly("Culto");
+  }
+
+  @Test
+  @DisplayName("al cambiar el día, la reunión sale en el día nuevo y la marca se mantiene")
+  void changingTheDayMovesTheMeeting() {
+    meeting("Culto", location, "2097-01-06", "09:00", "11:00", weekly(""));
+    var event = occurrences(location, "Culto").get(0);
+
+    body(
+        alice,
+        HttpMethod.PUT,
+        "/events/" + event.get("id").asText(),
+        """
+        {"name":"Culto","organizationId":"%s","startTime":"2097-01-07T09:00:00-05:00",
+         "endTime":"2097-01-07T11:00:00-05:00","timeZone":"America/Lima","option":"ALL_EVENTS"}
+        """
+            .formatted(location));
+
+    assertThat(schedule(location).get("days").findValuesAsString("day")).containsExactly("Lunes");
+  }
+
+  @Test
+  @DisplayName("al cancelar la próxima fecha, el enlace pasa a la siguiente")
+  void cancellingTheNextDateMovesTheLinkToTheFollowingOne() {
+    meeting("Culto", location, "2097-01-06", "09:00", "11:00", weekly(""));
+    var dates = occurrences(location, "Culto");
+    var first = dates.get(0).get("id").asText();
+    var second = dates.get(1).get("id").asText();
+    share(first);
+    share(second);
+    assertThat(first(schedule(location)).get("slug").asText()).isEqualTo(slugOf(first));
+
+    delete(first, "THIS_EVENT");
+
+    assertThat(first(schedule(location)).get("slug").asText()).isEqualTo(slugOf(second));
+  }
+
+  @Test
+  @DisplayName("quien solo edita el evento no puede ponerlo en el horario ni quitarlo")
+  void anEditorOfTheEventOnlyCannotChangeTheMark() {
+    var id =
+        read(body(
+                alice,
+                HttpMethod.POST,
+                "/events",
+                event("Célula", location, "2097-01-06", "09:00", "11:00", weekly(""), false, "")))
+            .asText();
+    var bob = signUp("bob");
+    body(
+        alice,
+        HttpMethod.POST,
+        "/events/" + id + "/shares",
+        "{\"email\":\"%s@example.org\",\"role\":\"EDITOR\"}".formatted(bob.replace("auth0|", "")));
+    var event = json(alice, "/events/" + id);
+
+    edit(bob, event, "Texto de Bob", "09:00", "ALL_EVENTS", ",\"regularMeeting\":true", 403);
+    assertThat(names(location)).isEmpty();
+    // without changing the mark, they go on editing the event
+    edit(bob, event, "Célula", "09:00", "ALL_EVENTS", ",\"regularMeeting\":false", 200);
+
+    edit(event, "Célula", "09:00", "ALL_EVENTS", ",\"regularMeeting\":true", 200);
+    edit(bob, event, "Célula", "09:00", "ALL_EVENTS", ",\"regularMeeting\":false", 403);
+    edit(bob, event, "Célula", "09:00", "ALL_EVENTS", ",\"regularMeeting\":true", 200);
+    assertThat(names(location)).containsExactly("Célula");
+  }
+
+  @Test
+  @DisplayName("las banderas del horario y de la sede única se combinan en sus cuatro casos")
+  void theScheduleAndSingleLocationFlagsCombine() {
+    flag(false);
+    setScheduleText("Domingos 9 am");
+    flag(true);
+    meeting("De la iglesia", churchId, "2097-01-06", "09:00", "11:00", weekly(""));
+    meeting("De la sede", location, "2097-01-06", "19:00", "21:00", weekly(""));
+
+    for (var single : List.of(false, true)) {
+      flags.set(FeatureFlagRegistry.SINGLE_LOCATION.key(), single);
+      flag(false);
+      assertThat(publicPage(location).get("schedule").asText()).isEqualTo("Domingos 9 am");
+      assertThat(publicPage(location).has("meetingSchedule")).isFalse();
+      assertThat(status(alice, HttpMethod.GET, "/organizations/" + location + "/schedule"))
+          .isEqualTo(404);
+
+      flag(true);
+      assertThat(publicPage(location).get("schedule").isNull()).isTrue();
+      assertThat(names(location))
+          .isEqualTo(single ? List.of("De la iglesia", "De la sede") : List.of("De la sede"));
+    }
+  }
+
   // --- a church with a single location
 
   @Test
@@ -439,7 +555,38 @@ class MeetingScheduleIntegrationTests {
     assertThat(names(churchId)).containsExactly("De la iglesia");
   }
 
+  @Test
+  @DisplayName("la página pública no muestra las reuniones de una sede o iglesia que no es pública")
+  void thePublicPageDoesNotShowTheMeetingsOfANodeThatIsNotPublic() {
+    flags.set(FeatureFlagRegistry.SINGLE_LOCATION.key(), true);
+    meeting("De la iglesia", churchId, "2097-01-06", "09:00", "11:00", weekly(""));
+    meeting("De la sede", location, "2097-01-06", "19:00", "21:00", weekly(""));
+    assertThat(meetingNames(publicPage(churchId))).containsExactly("De la iglesia", "De la sede");
+
+    setVisibility("/organizations/locations/" + location, ",\"parentId\":\"" + churchId + "\"");
+
+    assertThat(meetingNames(publicPage(churchId))).containsExactly("De la iglesia");
+    // signed in with access, the church is still its single location
+    assertThat(names(churchId)).containsExactly("De la iglesia", "De la sede");
+  }
+
   // --- helpers
+
+  static List<String> meetingNames(JsonNode node) {
+    return node.get("meetingSchedule").get("days").findValuesAsString("name");
+  }
+
+  void setVisibility(String uri, String more) {
+    body(
+        alice,
+        HttpMethod.PUT,
+        uri,
+        "{\"name\":\"Sede\",\"memberVisibility\":\"LEADERS\"%s}".formatted(more));
+  }
+
+  String slugOf(String eventId) {
+    return json(alice, "/events/" + eventId + "/sharing").get("slug").asText();
+  }
 
   void flag(boolean on) {
     flags.set(FeatureFlagRegistry.MEETING_SCHEDULE.key(), on);
@@ -525,6 +672,17 @@ class MeetingScheduleIntegrationTests {
 
   /** Saves {@code event} again, at {@code from} (Lima) on its own day, for two hours. */
   void edit(JsonNode event, String name, String from, String option, String more, int expected) {
+    edit(alice, event, name, from, option, more, expected);
+  }
+
+  void edit(
+      String subject,
+      JsonNode event,
+      String name,
+      String from,
+      String option,
+      String more,
+      int expected) {
     var start =
         OffsetDateTime.parse(event.get("start").asText().split("\\[")[0])
             .withOffsetSameInstant(ZoneOffset.ofHours(-5))
@@ -537,7 +695,7 @@ class MeetingScheduleIntegrationTests {
             client
                 .put()
                 .uri("/events/" + event.get("id").asText())
-                .headers(h -> h.setBearerAuth(token(alice)))
+                .headers(h -> h.setBearerAuth(token(subject)))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .exchange()

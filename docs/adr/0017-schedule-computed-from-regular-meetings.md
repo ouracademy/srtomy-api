@@ -20,5 +20,9 @@ Un solo dato que mantener: al mover o terminar la reunión, el horario cambia so
 ## Consecuencias
 
 - Marcar una reunión la publica: su nombre y su hora salen en la página pública del nodo aunque el evento sea restringido; el enlace solo si cualquiera con el enlace puede abrirlo.
-- Si desde una fecha se cambia la hora de una reunión, hasta esa fecha salen la anterior y la nueva: las dos series tienen fechas por venir.
+- Por eso poner o quitar la marca pide `events.write` en el nodo, como crear la reunión: que alguien pueda editar un evento compartido no basta. Sobre una reunión ya marcada, quien edita el evento sigue cambiando su nombre y su hora, y el horario los refleja.
+- La marca es de la serie: al editar una sola fecha se ignora.
+- En la sede única (ADR 0016), la página pública de un nodo solo suma las reuniones del otro si ese otro también es público (`memberVisibility`). Con acceso, se ven las de los dos.
+- «Cada 7, 14… días» cae siempre en el mismo día de la semana: sale en ese día como «Cada N semanas», no en la lista sin día fijo.
+- Editar «este y los siguientes» deja la serie de las fechas anteriores y crea otra. Si desde una fecha cambia el nombre, el día o la hora, hasta esa fecha salen la anterior y la nueva: las dos tienen fechas por venir. Si las dos se leen igual, salen una sola vez.
 - El texto `organization.schedule` queda guardado y sin usar detrás de `release_meeting_schedule`; salir del contrato es ouracademy/srtomy-api#262.
