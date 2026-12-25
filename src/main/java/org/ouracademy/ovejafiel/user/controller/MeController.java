@@ -5,12 +5,18 @@ import java.util.List;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import org.ouracademy.ovejafiel.iam.domain.Permission;
+import org.ouracademy.ovejafiel.iam.query.find_accessible_organizations.AccessibleOrganizationResult;
 import org.ouracademy.ovejafiel.iam.query.find_accessible_organizations.FindAccessibleOrganizationsQuery;
 import org.ouracademy.ovejafiel.iam.query.find_accessible_organizations.FindAccessibleOrganizationsQueryHandler;
 import org.ouracademy.ovejafiel.iam.query.get_effective_permissions.GetEffectivePermissionsQuery;
 import org.ouracademy.ovejafiel.iam.query.get_effective_permissions.GetEffectivePermissionsQueryHandler;
+import org.ouracademy.ovejafiel.organization.domain.Organization;
+import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQuery;
+import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.TokenClaims;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
 import org.ouracademy.ovejafiel.user.controller.dto.MeResponse;
@@ -32,6 +38,8 @@ public class MeController {
   SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
   FindAccessibleOrganizationsQueryHandler findAccessibleOrganizationsQueryHandler;
   GetEffectivePermissionsQueryHandler getEffectivePermissionsQueryHandler;
+  CountLocationsQueryHandler countLocationsQueryHandler;
+  FeatureFlags featureFlags;
 
   /**
    * Gets the signed-in user. Registers them on their first sign-in and refreshes their email
@@ -48,14 +56,17 @@ public class MeController {
 
   /**
    * Lists the churches, locations, groups and ministries the signed-in user can reach, with the
-   * parent of each one and the roles the user has there. Start here to find the ids of the nodes.
+   * parent of each one and the roles the user has there. A church row may also say how many
+   * locations it has ({@code locationCount}). Start here to find the ids of the nodes.
    */
   @GetMapping("organizations")
   public List<MyOrganizationResponse> organizations(@AuthenticationPrincipal Jwt jwt) {
+    var countsLocations = featureFlags.isEnabled(FeatureFlagRegistry.SINGLE_LOCATION);
     return findAccessibleOrganizationsQueryHandler
         .handle(new FindAccessibleOrganizationsQuery(jwt.getSubject()))
         .stream()
-        .map(MyOrganizationResponse::from)
+        .map(
+            node -> MyOrganizationResponse.from(node, countsLocations ? locationCount(node) : null))
         .toList();
   }
 
@@ -74,5 +85,11 @@ public class MeController {
         .stream()
         .map(Permission::value)
         .toList();
+  }
+
+  private Long locationCount(AccessibleOrganizationResult node) {
+    return node.type() == Organization.Type.CHURCH
+        ? countLocationsQueryHandler.handle(new CountLocationsQuery(node.id())).count()
+        : null;
   }
 }

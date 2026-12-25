@@ -37,8 +37,23 @@ public final class FeatureFlagRegistry {
           LocalDate.of(2027, 4, 30),
           "ouracademy/srtomy-api#260");
 
+  /**
+   * A church with a single location is that location (ouracademy/srtomy-ui#308, ADR 0016); the same
+   * key in every repo that reads it. Off: no location count, and deleting a person from a location
+   * only removes them from it.
+   */
+  public static final FeatureFlag SINGLE_LOCATION =
+      new FeatureFlag(
+          "release_single_location",
+          FlagType.RELEASE,
+          false,
+          "ouracademy/srtomy-ui#308",
+          LocalDate.of(2027, 4, 30),
+          "ouracademy/srtomy-api#261, ouracademy/srtomy-ui#319");
+
   /** Every flag of the API. */
-  public static final List<FeatureFlag> ALL = List.of(PLANS_AND_PAYMENTS, NOTIFICATIONS);
+  public static final List<FeatureFlag> ALL =
+      List.of(PLANS_AND_PAYMENTS, NOTIFICATIONS, SINGLE_LOCATION);
 
   private FeatureFlagRegistry() {}
 }

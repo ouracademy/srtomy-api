@@ -33,6 +33,7 @@ import org.ouracademy.ovejafiel.organization.query.find_organization_ancestors.F
 import org.ouracademy.ovejafiel.organization.query.find_organization_ancestors.FindOrganizationAncestorsResult;
 import org.ouracademy.ovejafiel.organization.query.find_organization_subtree.FindOrganizationSubtreeQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_organization_subtree.FindOrganizationSubtreeResult;
+import org.ouracademy.ovejafiel.organization.query.find_sole_location.FindSoleLocationQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.person.command.PersonInfo;
 import org.ouracademy.ovejafiel.person.command.create_person.CreatePersonCommand;
@@ -64,6 +65,7 @@ import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
 import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -85,6 +87,8 @@ class PersonControllerTests {
   @Autowired MockMvcTester mvc;
   @Autowired JwtEncoder jwtEncoder;
 
+  @MockitoBean FindSoleLocationQueryHandler findSoleLocationQueryHandler;
+  @MockitoBean FeatureFlags featureFlags;
   @MockitoBean SearchPeopleQueryHandler searchPeopleQueryHandler;
   @MockitoBean FindPersonByIdQueryHandler findPersonByIdQueryHandler;
   @MockitoBean CreatePersonCommandHandler createPersonCommandHandler;

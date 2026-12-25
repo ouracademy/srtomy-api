@@ -16,11 +16,13 @@ import org.ouracademy.ovejafiel.iam.query.get_effective_permissions.EffectivePer
 import org.ouracademy.ovejafiel.iam.query.get_effective_permissions.GetEffectivePermissionsQuery;
 import org.ouracademy.ovejafiel.iam.query.get_effective_permissions.GetEffectivePermissionsQueryHandler;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
+import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
 import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserResult;
@@ -45,6 +47,9 @@ class MeControllerTests {
   @MockitoBean SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
   @MockitoBean FindAccessibleOrganizationsQueryHandler findAccessibleOrganizationsQueryHandler;
   @MockitoBean GetEffectivePermissionsQueryHandler getEffectivePermissionsQueryHandler;
+
+  @MockitoBean CountLocationsQueryHandler countLocationsQueryHandler;
+  @MockitoBean FeatureFlags featureFlags;
 
   String bearer() {
     return "Bearer " + TestSecurityConfig.validToken(jwtEncoder);
