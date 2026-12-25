@@ -16,7 +16,8 @@ public record RecurrenceResult(
     Recurrence.EndType endType,
     LocalDate until,
     Integer count,
-    String timeZone) {
+    String timeZone,
+    boolean regularMeeting) {
 
   /** Null for a one-off event. */
   public static RecurrenceResult from(EventSeries series) {
@@ -33,6 +34,7 @@ public record RecurrenceResult(
         recurrence.getEndType(),
         recurrence.getUntil(),
         recurrence.getCount(),
-        series.getTimeZone());
+        series.getTimeZone(),
+        series.isRegularMeeting());
   }
 }

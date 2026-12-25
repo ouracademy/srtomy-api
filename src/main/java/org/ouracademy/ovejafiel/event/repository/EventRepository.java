@@ -19,9 +19,23 @@ public interface EventRepository extends JpaRepository<Event, EventId> {
 
   List<Event> findBySeries(EventSeries series);
 
+  /** The start of the last date the series has had, deleted ones included. */
+  @Query(
+      value = "select max(start_time) from event where series_id = :seriesId",
+      nativeQuery = true)
+  Optional<Instant> findLastStartOfSeries(UUID seriesId);
+
   List<Event> findByParentOrderByStart(Event parent);
 
   boolean existsByParent(Event parent);
+
+  /** The next date, not ended at {@code now}, of each of the series. */
+  @Query(
+      """
+      select e from Event e
+      where e.series in :series and e.end > :now
+      and e.start = (select min(n.start) from Event n where n.series = e.series and n.end > :now)""")
+  List<Event> findNextOfSeries(List<EventSeries> series, ZonedDateTime now);
 
   /** Rows of {@code [parent id, how many sub-events]} for the events that have a program. */
   @Query(

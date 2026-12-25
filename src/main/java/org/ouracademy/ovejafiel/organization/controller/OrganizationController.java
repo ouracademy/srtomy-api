@@ -42,6 +42,7 @@ import org.ouracademy.ovejafiel.organization.controller.dto.OrganizationRequest;
 import org.ouracademy.ovejafiel.organization.controller.dto.OrganizationResponse;
 import org.ouracademy.ovejafiel.organization.controller.dto.SocialLinksRequest;
 import org.ouracademy.ovejafiel.organization.controller.dto.UpdateLocationChildRequest;
+import org.ouracademy.ovejafiel.organization.query.FindOrganizationResult;
 import org.ouracademy.ovejafiel.organization.query.find_organization_by_id.FindOrganizationByIdQuery;
 import org.ouracademy.ovejafiel.organization.query.find_organization_by_id.FindOrganizationByIdQueryHandler;
 import org.ouracademy.ovejafiel.organization.query.find_organization_children.FindOrganizationChildrenQuery;
@@ -51,6 +52,8 @@ import org.ouracademy.ovejafiel.organization.query.find_organization_subtree.Fin
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.DateRange;
 import org.ouracademy.ovejafiel.shared.TokenClaims;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -90,6 +93,7 @@ public class OrganizationController {
   GetMemberGrowthForRangeQueryHandler getMemberGrowthForRangeQueryHandler;
   FindOrganizationSubtreeQueryHandler findOrganizationSubtreeQueryHandler;
   AuthorizeQueryHandler authorizeQueryHandler;
+  FeatureFlags featureFlags;
 
   /**
    * Lists the nodes directly under a node: the locations of a church, or the groups and ministries
@@ -104,7 +108,7 @@ public class OrganizationController {
     return findOrganizationChildrenQueryHandler
         .handle(new FindOrganizationChildrenQuery(new PartyId(id)))
         .stream()
-        .map(OrganizationResponse::from)
+        .map(this::response)
         .toList();
   }
 
@@ -121,7 +125,7 @@ public class OrganizationController {
     return ResponseEntity.of(
         findOrganizationByIdQueryHandler
             .handle(new FindOrganizationByIdQuery(new PartyId(id)))
-            .map(OrganizationResponse::from));
+            .map(this::response));
   }
 
   /**
@@ -165,7 +169,7 @@ public class OrganizationController {
                 jwt.getSubject(),
                 TokenClaims.email(jwt),
                 TokenClaims.emailVerified(jwt)));
-    return OrganizationResponse.from(result.organization());
+    return response(result.organization());
   }
 
   /** Creates a location (sede) under a church. Needs {@code org.create_child} on the church. */
@@ -177,7 +181,7 @@ public class OrganizationController {
     var result =
         createLocationCommandHandler.handle(
             new CreateLocationCommand(info(request), parentId(request)));
-    return OrganizationResponse.from(result.organization());
+    return response(result.organization());
   }
 
   /**
@@ -195,7 +199,7 @@ public class OrganizationController {
     return ResponseEntity.of(
         updateLocationCommandHandler
             .handle(new UpdateLocationCommand(new PartyId(id), info(request)))
-            .map(result -> OrganizationResponse.from(result.organization())));
+            .map(result -> response(result.organization())));
   }
 
   /**
@@ -214,7 +218,7 @@ public class OrganizationController {
                 parentId(request),
                 request.getType(),
                 request.getMemberIds().stream().map(PartyId::new).toList()));
-    return OrganizationResponse.from(result.organization());
+    return response(result.organization());
   }
 
   /**
@@ -233,7 +237,7 @@ public class OrganizationController {
         updateLocationChildCommandHandler
             .handle(
                 new UpdateLocationChildCommand(new PartyId(id), info(request), request.getType()))
-            .map(result -> OrganizationResponse.from(result.organization())));
+            .map(result -> response(result.organization())));
   }
 
   /**
@@ -251,7 +255,7 @@ public class OrganizationController {
     return ResponseEntity.of(
         editOrganizationCommandHandler
             .handle(new EditOrganizationCommand(new PartyId(id), info(request)))
-            .map(result -> OrganizationResponse.from(result.organization())));
+            .map(result -> response(result.organization())));
   }
 
   /**
@@ -318,6 +322,13 @@ public class OrganizationController {
       case NOT_FOUND -> ResponseEntity.notFound().build();
       case NOT_DELETABLE -> ResponseEntity.badRequest().build();
     };
+  }
+
+  private OrganizationResponse response(FindOrganizationResult result) {
+    var response = OrganizationResponse.from(result);
+    return featureFlags.isEnabled(FeatureFlagRegistry.MEETING_SCHEDULE)
+        ? response.withoutSchedule()
+        : response;
   }
 
   private void authorize(Jwt jwt, UUID organizationId, Permission permission) {

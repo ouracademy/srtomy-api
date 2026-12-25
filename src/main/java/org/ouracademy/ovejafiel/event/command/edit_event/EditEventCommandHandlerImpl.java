@@ -53,7 +53,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The rules are in ouracademy/srtomy-api#127. In short: a one-off event is edited in place; in a
- * series, {@code THIS_EVENT} edits one occurrence and takes it out of the series, and {@code
+ * series, {@code THIS_EVENT} edits one occurrence and takes it out of the series (the
+ * regular-meeting mark belongs to the series, so it is ignored there), and {@code
  * THIS_AND_THE_FOLLOWING_EVENTS}/{@code ALL_EVENTS} either edit the occurrences in place (nothing
  * about the days changed) or regenerate them (the rule, the zone or the day changed), keeping the
  * occurrences that are past or have sign-ups or attendance. Whoever signed up for an occurrence
@@ -143,6 +144,11 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
           "No se puede convertir un evento en curso ni un curso en evento");
     }
     requireSameContainer(command, event);
+    if (Boolean.TRUE.equals(command.regularMeeting())) {
+      EventSeries.requireCanBeRegularMeeting(
+          event.getSeries() != null || command.recurrence() != null,
+          Boolean.TRUE.equals(event.getIsACourse()));
+    }
     var start = command.startTime().atZoneSameInstant(UTC);
     var end = command.endTime().atZoneSameInstant(UTC);
     if (end.isBefore(start)) {
@@ -171,6 +177,12 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
     if (command.recurrence() != null
         && (event.isChild() || eventRepository.existsByParent(event))) {
       throw new DomainValidationException("Un evento compuesto no puede repetirse");
+    }
+  }
+
+  private static void mark(EventSeries series, Edit edit) {
+    if (edit.command().regularMeeting() != null) {
+      series.setRegularMeeting(edit.command().regularMeeting());
     }
   }
 
@@ -224,6 +236,7 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
     fillSeries(series, edit);
     series.setOrganization(event.getOrganization());
     series.setIsACourse(event.getIsACourse());
+    mark(series, edit);
     series = eventSeriesRepository.save(series);
     var generated = series.materialize(series.horizonFrom(today(edit, zone)));
     if (generated.isEmpty()) {
@@ -258,6 +271,14 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
                 ? series.getRecurrence()
                 : series.getRecurrence().remainingFrom(series.getStartLocal(), oldZone, oldDay)
             : command.recurrence();
+    if (keepsRule) {
+      // The series that takes over may start on a fourth week: "last" has to be carried to it. On
+      // another day, the new date says which week it is.
+      rule =
+          rule.withLastWeekday(
+              newLocal.toLocalDate().equals(oldDay)
+                  && series.getRecurrence().isOnLastWeekday(series.getStartLocal().toLocalDate()));
+    }
 
     if (regenerate) {
       var anchor =
@@ -291,11 +312,13 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
       series.rename(command.name());
       series.reschedule(newLocal.toLocalTime(), edit.duration());
       fillSeries(series, edit);
+      mark(series, edit);
     } else {
       // The earlier occurrences stay in the series that ends the day before.
       target = series.successor(newLocal, edit.duration(), zone, rule);
       target.rename(command.name());
       fillSeries(target, edit);
+      mark(target, edit);
       target = eventSeriesRepository.save(target);
       series.endOn(oldDay.minusDays(1));
     }
@@ -345,6 +368,8 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
     fillSeries(next, edit);
     next.setOrganization(event.getOrganization());
     next.setIsACourse(event.getIsACourse());
+    next.setRegularMeeting(series.isRegularMeeting());
+    mark(next, edit);
     next = eventSeriesRepository.save(next);
     var generated = next.materialize(next.horizonFrom(today(edit, zone)));
     if (generated.isEmpty()) {

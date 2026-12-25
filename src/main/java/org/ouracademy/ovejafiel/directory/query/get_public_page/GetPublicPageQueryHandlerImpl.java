@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader.Audience;
+import org.ouracademy.ovejafiel.directory.query.NodeSchedules;
 import org.ouracademy.ovejafiel.directory.query.get_public_page.GetPublicPageResult.OrgChartNode;
 import org.ouracademy.ovejafiel.directory.query.get_public_page.GetPublicPageResult.PositionPeople;
 import org.ouracademy.ovejafiel.directory.repository.DirectoryRepository;
@@ -25,6 +26,7 @@ class GetPublicPageQueryHandlerImpl implements GetPublicPageQueryHandler {
 
   private final DirectoryRepository directoryRepository;
   private final DirectoryReader reader;
+  private final NodeSchedules nodeSchedules;
   private final FindOrganizationSubtreeQueryHandler findOrganizationSubtreeQueryHandler;
 
   @Override
@@ -42,25 +44,28 @@ class GetPublicPageQueryHandlerImpl implements GetPublicPageQueryHandler {
             .teamByNode(List.of(node.getId()), Audience.PUBLIC)
             .getOrDefault(node.getId(), List.of());
     var social = node.getSocialLinks();
+    var meetings = nodeSchedules.onPublicPage(node);
+    var schedule = meetings == null ? node.getSchedule() : null;
     if (node.isGroupOrMinistry()) {
       return new GetPublicPageResult(
           node.getName(),
           node.getType(),
           node.getDescription(),
-          node.getSchedule(),
+          schedule,
           null,
           null,
           social,
           team,
           reader.membersOf(node.getId(), Audience.PUBLIC),
           List.of(),
-          null);
+          null,
+          meetings);
     }
     return new GetPublicPageResult(
         node.getName(),
         node.getType(),
         node.getDescription(),
-        node.getSchedule(),
+        schedule,
         node.getAddress(),
         node.getPhoneNumber(),
         social,
@@ -69,7 +74,8 @@ class GetPublicPageQueryHandlerImpl implements GetPublicPageQueryHandler {
         reader.positionsOf(node.getId(), Audience.PUBLIC).entrySet().stream()
             .map(entry -> new PositionPeople(entry.getKey(), entry.getValue()))
             .toList(),
-        node.isShowOrgChart() ? orgChart(node) : null);
+        node.isShowOrgChart() ? orgChart(node) : null,
+        meetings);
   }
 
   /** The tree below the node, without the nodes that only team can see (nor their subtrees). */

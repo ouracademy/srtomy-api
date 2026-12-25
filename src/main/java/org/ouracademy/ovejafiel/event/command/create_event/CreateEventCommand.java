@@ -12,7 +12,8 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
  * Creates a one-off event, or a series (when {@code recurrence} is set) with its first occurrences.
  * {@code timeZone} is the zone the series repeats in; it is ignored for a one-off event. With
  * {@code parentEventId} the event is created inside that container; {@code registrationMode} (null
- * means inherit) says how it is entered.
+ * means inherit) says how it is entered. {@code regularMeeting} puts the series on the schedule of
+ * its node; only a repeating event that is not a course can.
  */
 public record CreateEventCommand(
     String name,
@@ -28,7 +29,8 @@ public record CreateEventCommand(
     EventId parentEventId,
     RegistrationMode registrationMode,
     String track,
-    Boolean requiresContainerRegistration) {
+    Boolean requiresContainerRegistration,
+    Boolean regularMeeting) {
 
   public CreateEventCommand(
       String name,
@@ -56,6 +58,7 @@ public record CreateEventCommand(
         timeZone,
         parentEventId,
         registrationMode,
+        null,
         null,
         null);
   }

@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import org.ouracademy.ovejafiel.event.command.create_event.CreateEventCommand;
@@ -27,6 +28,7 @@ import org.ouracademy.ovejafiel.event.controller.dto.EventResponse;
 import org.ouracademy.ovejafiel.event.domain.AccessLevel;
 import org.ouracademy.ovejafiel.event.domain.EventChangeOption;
 import org.ouracademy.ovejafiel.event.domain.EventId;
+import org.ouracademy.ovejafiel.event.query.FindEventResult;
 import org.ouracademy.ovejafiel.event.query.authorize_event.AuthorizeEventQuery;
 import org.ouracademy.ovejafiel.event.query.authorize_event.AuthorizeEventQueryHandler;
 import org.ouracademy.ovejafiel.event.query.find_event_by_id.FindEventByIdQuery;
@@ -39,6 +41,8 @@ import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQuery;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -74,6 +78,7 @@ public class EventController {
   ListEventNoticesQueryHandler listEventNoticesQueryHandler;
   AuthorizeEventQueryHandler authorizeEventQueryHandler;
   AuthorizeQueryHandler authorizeQueryHandler;
+  FeatureFlags featureFlags;
 
   /**
    * Lists the events and courses of a node between two moments. Every occurrence of a recurring
@@ -101,7 +106,7 @@ public class EventController {
                 start.atZone(ZoneId.of("UTC")),
                 end.atZone(ZoneId.of("UTC"))))
         .stream()
-        .map(EventResponse::from)
+        .map(this::response)
         .toList();
   }
 
@@ -118,7 +123,7 @@ public class EventController {
     return ResponseEntity.of(
         findEventByIdQueryHandler
             .handle(new FindEventByIdQuery(new EventId(id)))
-            .map(EventResponse::from));
+            .map(this::response));
   }
 
   /**
@@ -158,7 +163,8 @@ public class EventController {
                     : new EventId(eventRequest.getParentEventId()),
                 eventRequest.getRegistrationMode(),
                 eventRequest.getTrack(),
-                eventRequest.getRequiresContainerRegistration()))
+                eventRequest.getRequiresContainerRegistration(),
+                regularMeeting(eventRequest)))
         .id()
         .value();
   }
@@ -215,7 +221,7 @@ public class EventController {
    * Changes an event or course. Send the whole event, not only what changes: a field left out is
    * cleared. For a recurring event {@code option} says which occurrences change. Answers how many
    * occurrences were kept untouched and how many people were told by email. Needs edit rights on
-   * the event.
+   * the event; changing {@code regularMeeting} also needs {@code events.write} on its node.
    *
    * @param id Id of the event or course.
    */
@@ -225,11 +231,16 @@ public class EventController {
       @PathVariable UUID id,
       @RequestBody @Valid EditEventRequest request) {
     authorizeOnEvent(jwt, id, AccessLevel.EDITOR);
+    var option = request.getOption() == null ? EventChangeOption.THIS_EVENT : request.getOption();
+    var regularMeeting = regularMeeting(request);
+    if (regularMeeting != null) {
+      authorizeMarkChange(jwt, new EventId(id), option, regularMeeting);
+    }
     var result =
         editEventCommandHandler.handle(
             new EditEventCommand(
                 new EventId(id),
-                request.getOption() == null ? EventChangeOption.THIS_EVENT : request.getOption(),
+                option,
                 request.getName(),
                 OffsetDateTime.parse(request.getStartTime()),
                 OffsetDateTime.parse(request.getEndTime()),
@@ -244,7 +255,8 @@ public class EventController {
                 request.getRegistrationMode(),
                 Instant.now(),
                 request.getTrack(),
-                request.getRequiresContainerRegistration()));
+                request.getRequiresContainerRegistration(),
+                regularMeeting));
     return new EditEventResponse(result.id().value(), result.keptEvents(), result.notifiedPeople());
   }
 
@@ -255,5 +267,37 @@ public class EventController {
   private void authorizeOnEvent(Jwt jwt, UUID eventId, AccessLevel required) {
     authorizeEventQueryHandler.handle(
         new AuthorizeEventQuery(jwt.getSubject(), new EventId(eventId), required));
+  }
+
+  /**
+   * Putting a meeting on the schedule of its node, or taking it off, publishes on the node: it
+   * takes {@code events.write} there (ADR 0017). One date of a series carries no mark of its own.
+   */
+  private void authorizeMarkChange(Jwt jwt, EventId id, EventChangeOption option, boolean mark) {
+    var event =
+        findEventByIdQueryHandler
+            .handle(new FindEventByIdQuery(id))
+            .orElseThrow(() -> new NoSuchElementException("Event not found"));
+    var series = event.recurrence();
+    var ignored = series != null && option == EventChangeOption.THIS_EVENT;
+    var current = series != null && series.regularMeeting();
+    if (!ignored && mark != current) {
+      authorizeQueryHandler.handle(
+          new AuthorizeQuery(jwt.getSubject(), event.organization().id(), Permission.EVENTS_WRITE));
+    }
+  }
+
+  private EventResponse response(FindEventResult result) {
+    var response = EventResponse.from(result);
+    return featureFlags.isEnabled(FeatureFlagRegistry.MEETING_SCHEDULE)
+        ? response.withRegularMeeting(result)
+        : response;
+  }
+
+  /** With the flag off the field is not there: nothing is stored or rejected for it. */
+  private Boolean regularMeeting(EventRequest request) {
+    return featureFlags.isEnabled(FeatureFlagRegistry.MEETING_SCHEDULE)
+        ? request.getRegularMeeting()
+        : null;
   }
 }

@@ -1,5 +1,6 @@
 package org.ouracademy.ovejafiel.event.controller.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
@@ -34,7 +35,8 @@ public record EventResponse(
     String track,
     List<ChildResponse> children,
     int programSize,
-    boolean requiresContainerRegistration) {
+    boolean requiresContainerRegistration,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean regularMeeting) {
 
   /** A sub-event listed inside its container. */
   public record ChildResponse(
@@ -78,7 +80,34 @@ public record EventResponse(
         result.track(),
         result.children().stream().map(ChildResponse::from).toList(),
         result.programSize(),
-        result.requiresContainerRegistration());
+        result.requiresContainerRegistration(),
+        null);
+  }
+
+  /** The same response saying whether its series is a regular meeting; nothing for a one-off. */
+  public EventResponse withRegularMeeting(FindEventResult result) {
+    var recurrence = result.recurrence();
+    return new EventResponse(
+        id,
+        title,
+        speakers,
+        start,
+        end,
+        address,
+        organization,
+        description,
+        isACourse,
+        this.recurrence,
+        createDate,
+        lastModifiedDate,
+        parentEventId,
+        parentTitle,
+        registrationMode,
+        track,
+        children,
+        programSize,
+        requiresContainerRegistration,
+        recurrence == null ? null : recurrence.regularMeeting());
   }
 
   /** Same JSON fields as the serialized Person entity. */

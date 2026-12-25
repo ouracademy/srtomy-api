@@ -55,6 +55,7 @@ import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
 import org.ouracademy.ovejafiel.shared.Story;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -73,6 +74,7 @@ class OrganizationControllerTests {
   @Autowired MockMvcTester mvc;
   @Autowired JwtEncoder jwtEncoder;
 
+  @MockitoBean FeatureFlags featureFlags;
   @MockitoBean CreateChurchCommandHandler createChurchCommandHandler;
   @MockitoBean CreateLocationCommandHandler createLocationCommandHandler;
   @MockitoBean UpdateLocationCommandHandler updateLocationCommandHandler;

@@ -6,6 +6,8 @@ import lombok.RequiredArgsConstructor;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.organization.repository.OrganizationRepository;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.springframework.stereotype.Component;
 
 /** Create/edit steps shared by several organization command handlers. */
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Component;
 public class OrganizationWriter {
 
   private final OrganizationRepository organizationRepository;
+  private final FeatureFlags featureFlags;
 
   /**
    * Saves a new organization under {@code parentId} ({@code null} for a church). Fails with {@link
@@ -66,12 +69,15 @@ public class OrganizationWriter {
             });
   }
 
-  private static void fillInfo(OrganizationInfo info, Organization organization) {
+  private void fillInfo(OrganizationInfo info, Organization organization) {
     organization.setDescription(info.description());
     organization.setPhoneNumber(info.phoneNumber());
     organization.setAddress(info.address());
     organization.setSocialLinks(info.socialLinks());
-    organization.setSchedule(info.schedule());
+    // The schedule comes from the regular meetings; the stored text is left untouched (ADR 0017).
+    if (!featureFlags.isEnabled(FeatureFlagRegistry.MEETING_SCHEDULE)) {
+      organization.setSchedule(info.schedule());
+    }
     if (info.memberVisibility() != null) {
       organization.setMemberVisibility(info.memberVisibility());
     }

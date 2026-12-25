@@ -36,6 +36,7 @@ Los términos del dominio de Sr. Tommy tal como los usa este repo, con el nombre
 ## Eventos
 
 - **Evento**: algo que pasa en un nodo, en una fecha. Puede ser de una **serie** (se repite) y cada repetición es una **ocurrencia**.
+- **Reunión regular** (`regularMeeting`): una serie que no es un curso, marcada como reunión de su nodo. El **horario** de un nodo se arma con las que no han terminado (ADR 0017).
 - **Curso**: un evento marcado como curso (`isACourse`). No se puede pasar de evento a curso ni al revés.
 - **Compartir**: dar a ver o editar un evento a personas por correo (Lector o Editor), a la iglesia o a cualquiera con el enlace.
 - **Inscripción**: anotarse en un evento, con cupos y precio, o con **tickets** si hay más de un tipo. Es aparte del compartir y de la asistencia; se puede cancelar sin cuenta.

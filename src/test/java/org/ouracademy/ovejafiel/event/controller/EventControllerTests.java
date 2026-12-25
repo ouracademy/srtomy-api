@@ -49,6 +49,7 @@ import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.SecurityConfig;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -68,6 +69,7 @@ class EventControllerTests {
   @Autowired MockMvcTester mvc;
   @Autowired JwtEncoder jwtEncoder;
 
+  @MockitoBean FeatureFlags featureFlags;
   @MockitoBean SearchEventsQueryHandler searchEventsQueryHandler;
   @MockitoBean FindEventByIdQueryHandler findEventByIdQueryHandler;
   @MockitoBean CreateEventCommandHandler createEventCommandHandler;

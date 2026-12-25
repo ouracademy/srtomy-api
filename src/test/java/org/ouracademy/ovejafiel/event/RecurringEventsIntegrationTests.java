@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.ouracademy.ovejafiel.event.command.extend_event_series.ExtendEventSeriesCommand;
+import org.ouracademy.ovejafiel.event.command.extend_event_series.ExtendEventSeriesCommandHandler;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.Story;
@@ -24,6 +26,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.JsonNode;
@@ -43,6 +46,8 @@ class RecurringEventsIntegrationTests {
   @LocalServerPort int port;
   @Autowired JwtEncoder jwtEncoder;
   @Autowired SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
+  @Autowired ExtendEventSeriesCommandHandler extendEventSeries;
+  @Autowired JdbcTemplate jdbc;
 
   RestTestClient client;
   String alice;
@@ -264,6 +269,37 @@ class RecurringEventsIntegrationTests {
     assertThat(events.size()).isEqualTo(shows ? 1 : 0);
   }
 
+  @Test
+  void theDailyJobDoesNotCreateAgainTheDatesOfANewSeries() {
+    var start = nextDay(10);
+    createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
+
+    runJob(
+        TestSecurityConfig.schedulerToken(jwtEncoder),
+        HttpMethod.POST,
+        "/internal/events/extend-series");
+
+    assertThat(eventsBetween(start.minusDays(1), start.plusDays(60))).hasSize(5);
+  }
+
+  /** As left by the bug of #268: the series did not save how far its dates had been created. */
+  @Test
+  void theDailyJobDoesNotCreateAgainTheDatesOfAnOldSeriesThatStartsFarAhead() {
+    var start = nextDay(250);
+    createEvent("Servicio", start, weekly("\"endType\":\"COUNT\",\"count\":5"));
+    var last = eventsBetween(start.minusDays(1), start.plusDays(60)).get(4).get("id").asText();
+    body(alice, HttpMethod.DELETE, "/events/" + last, "{\"option\":\"THIS_EVENT\"}");
+    jdbc.update(
+        "update event_series set materialized_until = date(start_local) - 1,"
+            + " fully_materialized = false where organization_id = ?",
+        UUID.fromString(group()));
+
+    // Months later the series is close enough for the job to take it.
+    extendEventSeries.handle(new ExtendEventSeriesCommand(nextDay(150)));
+
+    assertThat(eventsBetween(start.minusDays(1), start.plusDays(60))).hasSize(4);
+  }
+
   // ---- helpers
 
   String groupId;
@@ -332,6 +368,16 @@ class RecurringEventsIntegrationTests {
       request.contentType(MediaType.APPLICATION_JSON).body(body);
     }
     return request.exchange().returnResult(String.class).getStatus().value();
+  }
+
+  void runJob(String bearer, HttpMethod method, String uri) {
+    client
+        .method(method)
+        .uri(uri)
+        .headers(h -> h.setBearerAuth(bearer))
+        .exchange()
+        .expectStatus()
+        .is2xxSuccessful();
   }
 
   String body(String subject, HttpMethod method, String uri, String body) {

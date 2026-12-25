@@ -18,6 +18,7 @@ import org.ouracademy.ovejafiel.directory.query.ChurchAccess;
 import org.ouracademy.ovejafiel.directory.query.DirectoryNodeResult;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader.Audience;
+import org.ouracademy.ovejafiel.directory.query.NodeSchedules;
 import org.ouracademy.ovejafiel.organization.domain.MemberVisibility;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.organization.query.find_organization_subtree.FindOrganizationSubtreeQueryHandler;
@@ -29,9 +30,10 @@ class GetChurchDirectoryQueryHandlerImplTests {
 
   ChurchAccess churchAccess = mock(ChurchAccess.class);
   DirectoryReader reader = mock(DirectoryReader.class);
+  NodeSchedules nodeSchedules = mock(NodeSchedules.class);
   FindOrganizationSubtreeQueryHandler subtree = mock(FindOrganizationSubtreeQueryHandler.class);
   GetChurchDirectoryQueryHandlerImpl handler =
-      new GetChurchDirectoryQueryHandlerImpl(churchAccess, reader, subtree);
+      new GetChurchDirectoryQueryHandlerImpl(churchAccess, reader, nodeSchedules, subtree);
 
   PartyId churchId = PartyId.generate();
   Organization church = organization(churchId, "Iglesia", Organization.Type.CHURCH);

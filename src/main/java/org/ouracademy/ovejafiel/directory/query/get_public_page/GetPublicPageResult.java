@@ -1,6 +1,7 @@
 package org.ouracademy.ovejafiel.directory.query.get_public_page;
 
 import java.util.List;
+import org.ouracademy.ovejafiel.event.query.find_meeting_schedules.MeetingScheduleResult;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.organization.domain.SocialLinks;
 
@@ -21,7 +22,8 @@ public record GetPublicPageResult(
     List<String> team,
     List<String> members,
     List<PositionPeople> positions,
-    OrgChartNode orgChart) {
+    OrgChartNode orgChart,
+    MeetingScheduleResult meetingSchedule) {
 
   public record PositionPeople(String position, List<String> people) {}
 

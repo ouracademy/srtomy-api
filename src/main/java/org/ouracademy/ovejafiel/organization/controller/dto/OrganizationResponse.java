@@ -41,4 +41,23 @@ public record OrganizationResponse(
         result.createDate(),
         result.lastModifiedDate());
   }
+
+  /** The same node without its free-text schedule. */
+  public OrganizationResponse withoutSchedule() {
+    return new OrganizationResponse(
+        id,
+        name,
+        description,
+        phoneNumber,
+        address,
+        type,
+        parentId,
+        socialLinks,
+        null,
+        memberVisibility,
+        showOrgChart,
+        slug,
+        createDate,
+        lastModifiedDate);
+  }
 }

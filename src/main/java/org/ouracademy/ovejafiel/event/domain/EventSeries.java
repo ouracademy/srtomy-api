@@ -8,6 +8,7 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -20,6 +21,7 @@ import org.hibernate.annotations.SQLRestriction;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.person.domain.Person;
 import org.ouracademy.ovejafiel.shared.domain.DomainObject;
+import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
 /**
  * The rule behind a repeating event. Its occurrences are {@link Event}s (attendance, sign-ups and
@@ -55,6 +57,9 @@ public class EventSeries extends DomainObject {
   @OneToMany
   @JoinTable(name = "event_series_speakers")
   List<Person> speakers = new ArrayList<>();
+
+  /** A regular meeting of its node: it is on the node's schedule (ADR 0017). */
+  @Setter boolean regularMeeting;
 
   /** First occurrence, as wall-clock time in {@link #timeZone}. */
   LocalDateTime startLocal;
@@ -93,12 +98,30 @@ public class EventSeries extends DomainObject {
     this.materializedUntil = startLocal.toLocalDate().minusDays(1);
   }
 
+  /** Only an event that repeats, and is not a course, can be a regular meeting. */
+  public static void requireCanBeRegularMeeting(boolean repeats, boolean course) {
+    if (!repeats || course) {
+      throw new DomainValidationException(
+          "Solo un evento que se repite puede ser una reunión regular");
+    }
+  }
+
   public ZoneId zone() {
     return ZoneId.of(timeZone);
   }
 
   public Duration duration() {
     return Duration.ofSeconds(durationSeconds);
+  }
+
+  /** Creation never saved how far it got, in the series created before #268. */
+  public boolean missesCreatedUntil() {
+    return materializedUntil.isBefore(startLocal.toLocalDate());
+  }
+
+  /** Takes {@link #materializedUntil} from the last date the series already has. */
+  public void createdUntil(Instant lastStart) {
+    materializedUntil = LocalDate.ofInstant(lastStart, zone());
   }
 
   /** Creates the occurrences missing up to {@code horizon}; the caller saves them. */
@@ -157,6 +180,7 @@ public class EventSeries extends DomainObject {
     next.description = description;
     next.isACourse = isACourse;
     next.organization = organization;
+    next.regularMeeting = regularMeeting;
     next.speakers = new ArrayList<>(speakers);
     next.materializedUntil = materializedUntil;
     next.fullyMaterialized = fullyMaterialized;

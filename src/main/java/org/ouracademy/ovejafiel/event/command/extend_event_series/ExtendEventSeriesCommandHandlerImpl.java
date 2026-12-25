@@ -29,6 +29,9 @@ class ExtendEventSeriesCommandHandlerImpl implements ExtendEventSeriesCommandHan
   }
 
   private int extend(EventSeries series, ExtendEventSeriesCommand command) {
+    if (series.missesCreatedUntil()) {
+      eventRepository.findLastStartOfSeries(series.getId().value()).ifPresent(series::createdUntil);
+    }
     var occurrences = series.materialize(series.horizonFrom(command.today()));
     eventRepository.saveAll(occurrences);
     return occurrences.size();

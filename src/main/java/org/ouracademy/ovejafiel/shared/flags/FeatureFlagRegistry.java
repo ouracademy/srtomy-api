@@ -51,9 +51,23 @@ public final class FeatureFlagRegistry {
           LocalDate.of(2027, 4, 30),
           "ouracademy/srtomy-api#261, ouracademy/srtomy-ui#319");
 
+  /**
+   * The schedule of a node is built from its regular meetings (ouracademy/srtomy-ui#309, ADR 0017).
+   * Off: the free-text {@code schedule} is stored and returned, meetings cannot be marked and
+   * {@code /organizations/{id}/schedule} answers 404.
+   */
+  public static final FeatureFlag MEETING_SCHEDULE =
+      new FeatureFlag(
+          "release_meeting_schedule",
+          FlagType.RELEASE,
+          false,
+          "ouracademy/srtomy-ui#309",
+          LocalDate.of(2027, 4, 30),
+          "ouracademy/srtomy-api#262, ouracademy/srtomy-ui#320");
+
   /** Every flag of the API. */
   public static final List<FeatureFlag> ALL =
-      List.of(PLANS_AND_PAYMENTS, NOTIFICATIONS, SINGLE_LOCATION);
+      List.of(PLANS_AND_PAYMENTS, NOTIFICATIONS, SINGLE_LOCATION, MEETING_SCHEDULE);
 
   private FeatureFlagRegistry() {}
 }
