@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +28,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * could assign the Leader level before must still be able to after the latest migration, so a later
  * migration that adds a permission to Leader without passing it on fails here.
  */
+// RANDOM_PORT without HTTP calls on purpose: it shares the context of the other integration tests,
+// and one more context would hold more database connections.
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(TestSecurityConfig.class)
 @Story(value = "Notificaciones › Permiso de seguimiento", issue = 272)
@@ -33,6 +37,11 @@ class CustomLevelUpgradeIntegrationTests {
 
   /** The last migration before Leader got its first permission that custom levels did not. */
   static final String BEFORE_FOLLOW_UP = "20261222165625";
+
+  /** The migration under test and the one right before it. */
+  static final String PASS_ON = "20261225042657";
+
+  static final String BEFORE_PASS_ON = "20261223173456";
 
   static final String FOLLOW_UP = "members.follow_up";
 
@@ -76,7 +85,30 @@ class CustomLevelUpgradeIntegrationTests {
 
     migrateTo("latest");
 
-    assertThat(permissionsOfRole(role)).containsExactlyElementsOf(missingOne);
+    assertThat(permissionsOfRole(role)).containsAll(missingOne).doesNotContain(FOLLOW_UP);
+  }
+
+  @Test
+  @DisplayName("lo que ya da el nivel Miembro cuenta: ese nivel propio también podía asignar Líder")
+  void aCustomLevelLeaningOnTheMemberLevelGetsIt() {
+    var role = customRole(withoutMemberPermissions(oldLeader));
+    var position = position(withoutMemberPermissions(oldLeader));
+
+    migrateTo("latest");
+
+    assertThat(permissionsOfRole(role)).containsOnlyOnce(FOLLOW_UP);
+    assertThat(permissionsOfPosition(position)).containsOnlyOnce(FOLLOW_UP);
+  }
+
+  @Test
+  @DisplayName("los niveles predefinidos no cambian")
+  void thePredefinedLevelsDoNotChange() {
+    migrateTo(BEFORE_PASS_ON);
+    var before = predefinedLevels();
+
+    migrateTo(PASS_ON);
+
+    assertThat(predefinedLevels()).isEqualTo(before);
   }
 
   @Test
@@ -87,7 +119,7 @@ class CustomLevelUpgradeIntegrationTests {
 
     migrateTo("latest");
 
-    assertThat(permissionsOfRole(role)).containsExactlyElementsOf(permissions);
+    assertThat(permissionsOfRole(role)).containsAll(permissions).containsOnlyOnce(FOLLOW_UP);
   }
 
   @Test
@@ -100,8 +132,9 @@ class CustomLevelUpgradeIntegrationTests {
     migrateTo("latest");
 
     assertThat(permissionsOfPosition(all))
-        .containsExactlyInAnyOrderElementsOf(with(oldLeader, FOLLOW_UP));
-    assertThat(permissionsOfPosition(partial)).containsExactlyInAnyOrderElementsOf(missingOne);
+        .containsAll(permissionsOfRole(PredefinedRoles.LEADER.value()))
+        .containsOnlyOnce(FOLLOW_UP);
+    assertThat(permissionsOfPosition(partial)).containsAll(missingOne).doesNotContain(FOLLOW_UP);
   }
 
   private void migrateTo(String target) {
@@ -153,6 +186,19 @@ class CustomLevelUpgradeIntegrationTests {
         "select permission from %s.position_permission where position_id = ?".formatted(schema),
         String.class,
         position);
+  }
+
+  private Map<UUID, List<String>> predefinedLevels() {
+    return jdbc
+        .queryForList(
+            "select id from %s.iam_role where church_id is null".formatted(schema), UUID.class)
+        .stream()
+        .collect(Collectors.toMap(id -> id, this::permissionsOfRole));
+  }
+
+  private List<String> withoutMemberPermissions(List<String> permissions) {
+    var member = permissionsOfRole(PredefinedRoles.MEMBER.value());
+    return permissions.stream().filter(permission -> !member.contains(permission)).toList();
   }
 
   private static List<String> with(List<String> permissions, String... more) {
