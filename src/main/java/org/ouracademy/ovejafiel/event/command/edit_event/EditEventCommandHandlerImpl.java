@@ -271,6 +271,14 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
                 ? series.getRecurrence()
                 : series.getRecurrence().remainingFrom(series.getStartLocal(), oldZone, oldDay)
             : command.recurrence();
+    if (keepsRule) {
+      // The series that takes over may start on a fourth week: "last" has to be carried to it. On
+      // another day, the new date says which week it is.
+      rule =
+          rule.withLastWeekday(
+              newLocal.toLocalDate().equals(oldDay)
+                  && series.getRecurrence().isOnLastWeekday(series.getStartLocal().toLocalDate()));
+    }
 
     if (regenerate) {
       var anchor =

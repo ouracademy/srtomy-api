@@ -72,6 +72,15 @@ public class Recurrence {
   @Column(name = "monthly_mode")
   MonthlyMode monthlyMode;
 
+  /**
+   * {@link MonthlyMode#NTH_WEEKDAY} only: the last one of the month although the series starts on a
+   * fourth week, as one that took over from a series that did so. Not part of the rule a client
+   * sends, so it does not count to tell two rules apart.
+   */
+  @EqualsAndHashCode.Exclude
+  @Column(name = "last_weekday", nullable = false)
+  boolean lastWeekday;
+
   @Enumerated(EnumType.STRING)
   @Column(name = "end_type", nullable = false)
   EndType endType;
@@ -159,7 +168,21 @@ public class Recurrence {
   /** The same recurrence, ending on {@code lastDay}. */
   public Recurrence endingOn(LocalDate lastDay) {
     return new Recurrence(
-        frequency, interval, daysOfWeek, monthlyMode, EndType.UNTIL, lastDay, null);
+            frequency, interval, daysOfWeek, monthlyMode, EndType.UNTIL, lastDay, null)
+        .withLastWeekday(lastWeekday);
+  }
+
+  /** The same recurrence, told whether to go on the last weekday of the month. */
+  public Recurrence withLastWeekday(boolean last) {
+    var copy = new Recurrence(frequency, interval, daysOfWeek, monthlyMode, endType, until, count);
+    copy.lastWeekday = last;
+    return copy;
+  }
+
+  /** Whether a series starting on {@code first} goes on the last weekday of the month. */
+  public boolean isOnLastWeekday(LocalDate first) {
+    return monthlyMode == MonthlyMode.NTH_WEEKDAY
+        && (lastWeekday || (first.getDayOfMonth() - 1) / 7 + 1 >= 5);
   }
 
   /**
@@ -172,7 +195,8 @@ public class Recurrence {
     }
     var done = expand(first, zone, day.minusDays(1)).starts().size();
     return new Recurrence(
-        frequency, interval, daysOfWeek, monthlyMode, endType, null, Math.max(1, count - done));
+            frequency, interval, daysOfWeek, monthlyMode, endType, null, Math.max(1, count - done))
+        .withLastWeekday(lastWeekday);
   }
 
   /** The recurrence as an RFC 5545 RRULE value (informational, e.g. for the calendar feed). */
@@ -283,7 +307,7 @@ public class Recurrence {
       var weekday = firstDate.getDayOfWeek();
       var nth = (firstDate.getDayOfMonth() - 1) / 7 + 1;
       var date =
-          nth >= 5
+          isOnLastWeekday(firstDate)
               ? month.atEndOfMonth().with(TemporalAdjusters.lastInMonth(weekday))
               : month.atDay(1).with(TemporalAdjusters.dayOfWeekInMonth(nth, weekday));
       return List.of(date);

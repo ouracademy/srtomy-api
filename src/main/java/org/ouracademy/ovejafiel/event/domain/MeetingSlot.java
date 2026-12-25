@@ -27,7 +27,7 @@ public record MeetingSlot(Set<DayOfWeek> days, String rule) {
       case WEEKLY -> new MeetingSlot(weekdays(recurrence, first), weeks(every));
       case MONTHLY ->
           recurrence.getMonthlyMode() == Recurrence.MonthlyMode.NTH_WEEKDAY
-              ? nthWeekday(every, first)
+              ? nthWeekday(every, first, recurrence.isOnLastWeekday(first))
               : new MeetingSlot(
                   Set.of(), "El día " + first.getDayOfMonth() + months(every, " de cada mes"));
       case YEARLY -> yearly(every, first);
@@ -72,9 +72,9 @@ public record MeetingSlot(Set<DayOfWeek> days, String rule) {
     return days.stream().map(day -> DayOfWeek.of(day == 0 ? 7 : day)).collect(Collectors.toSet());
   }
 
-  private static MeetingSlot nthWeekday(int every, LocalDate first) {
+  private static MeetingSlot nthWeekday(int every, LocalDate first, boolean last) {
     var weekday = first.getDayOfWeek();
-    var nth = Math.min((first.getDayOfMonth() - 1) / 7 + 1, ORDINALS.size());
+    var nth = last ? ORDINALS.size() : (first.getDayOfMonth() - 1) / 7 + 1;
     var rule =
         ORDINALS.get(nth - 1)
             + " "

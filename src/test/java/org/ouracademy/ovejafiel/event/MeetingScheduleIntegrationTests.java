@@ -35,6 +35,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The schedule of a node, built from its regular meetings, end to end over the real schema. Dated
@@ -529,6 +530,36 @@ class MeetingScheduleIntegrationTests {
     }
   }
 
+  @Test
+  @DisplayName("el «último domingo» sigue siendo el último al guardar desde una fecha sin cambios")
+  void aLastWeekdayMeetingKeepsItsRuleAfterAnEditWithoutChanges() {
+    var lastSunday = weekly("").replace("WEEKLY", "MONTHLY\",\"monthlyMode\":\"NTH_WEEKDAY");
+    meeting("Culto", location, "2097-03-31", "09:00", "11:00", lastSunday);
+    var april = occurrencesUntil("2097-07-01", location, "Culto").get(1);
+
+    edit(april, "Culto", "09:00", "THIS_AND_THE_FOLLOWING_EVENTS");
+
+    var sunday = schedule(location).get("days").get(0).get("meetings");
+    assertThat(sunday.findValuesAsString("rule")).containsExactly("Último domingo del mes");
+    assertThat(occurrencesUntil("2097-07-01", location, "Culto"))
+        .extracting(e -> e.get("start").asText().substring(0, 10))
+        .containsExactly("2097-03-31", "2097-04-28", "2097-05-26", "2097-06-30");
+  }
+
+  @Test
+  @DisplayName("al cambiar de día una reunión del último domingo, la regla sale de la fecha nueva")
+  void aLastWeekdayMeetingMovedToAnotherDayTakesTheRuleOfTheNewDate() {
+    var lastSunday = weekly("").replace("WEEKLY", "MONTHLY\",\"monthlyMode\":\"NTH_WEEKDAY");
+    meeting("Culto", location, "2097-03-31", "09:00", "11:00", lastSunday);
+    var april = (ObjectNode) occurrencesUntil("2097-07-01", location, "Culto").get(1);
+    april.put("start", "2097-04-09T14:00:00Z"); // the second Tuesday
+
+    edit(april, "Culto", "09:00", "ALL_EVENTS");
+
+    assertThat(schedule(location).get("days").findValuesAsString("rule"))
+        .containsExactly("Segundo martes del mes");
+  }
+
   // --- a church with a single location
 
   @Test
@@ -710,11 +741,15 @@ class MeetingScheduleIntegrationTests {
   }
 
   List<JsonNode> occurrences(String node, String name) {
+    return occurrencesUntil("2097-04-01", node, name);
+  }
+
+  List<JsonNode> occurrencesUntil(String end, String node, String name) {
     var found = new ArrayList<JsonNode>();
     json(
             alice,
-            "/events?organizationId=%s&start=2097-01-01T00:00:00&end=2097-04-01T00:00:00"
-                .formatted(node))
+            "/events?organizationId=%s&start=2097-01-01T00:00:00&end=%sT00:00:00"
+                .formatted(node, end))
         .forEach(found::add);
     return found.stream()
         .filter(e -> e.get("title").asText().equals(name))
