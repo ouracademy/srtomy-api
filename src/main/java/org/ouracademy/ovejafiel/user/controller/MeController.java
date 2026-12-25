@@ -2,6 +2,8 @@ package org.ouracademy.ovejafiel.user.controller;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import org.ouracademy.ovejafiel.iam.domain.Permission;
@@ -13,6 +15,11 @@ import org.ouracademy.ovejafiel.iam.query.get_effective_permissions.GetEffective
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQuery;
 import org.ouracademy.ovejafiel.organization.query.count_locations.CountLocationsQueryHandler;
+import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQuery;
+import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationQueryHandler;
+import org.ouracademy.ovejafiel.organization.query.find_church_of_organization.FindChurchOfOrganizationResult;
+import org.ouracademy.ovejafiel.organization.query.find_sole_location.FindSoleLocationQuery;
+import org.ouracademy.ovejafiel.organization.query.find_sole_location.FindSoleLocationQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.TokenClaims;
 import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
@@ -39,6 +46,8 @@ public class MeController {
   FindAccessibleOrganizationsQueryHandler findAccessibleOrganizationsQueryHandler;
   GetEffectivePermissionsQueryHandler getEffectivePermissionsQueryHandler;
   CountLocationsQueryHandler countLocationsQueryHandler;
+  FindChurchOfOrganizationQueryHandler findChurchOfOrganizationQueryHandler;
+  FindSoleLocationQueryHandler findSoleLocationQueryHandler;
   FeatureFlags featureFlags;
 
   /**
@@ -72,19 +81,48 @@ public class MeController {
 
   /**
    * Lists the permissions the signed-in user holds on a node, inherited ones included. They are
-   * values such as {@code members.read} or {@code events.write}.
+   * values such as {@code members.read} or {@code events.write}. While the single-location function
+   * is available, on the only location of a church {@code members.delete} is listed only if the
+   * user holds it on the church, because removing there is removing from the church.
    *
    * @param organizationId Id of the node: a church, location, group or ministry.
    */
   @GetMapping("permissions")
   public List<String> permissions(
       @AuthenticationPrincipal Jwt jwt, @RequestParam UUID organizationId) {
-    return getEffectivePermissionsQueryHandler
-        .handle(new GetEffectivePermissionsQuery(jwt.getSubject(), new PartyId(organizationId)))
-        .permissions()
-        .stream()
+    var node = new PartyId(organizationId);
+    var held = permissionsOn(jwt, node);
+    var cannotDelete =
+        held.contains(Permission.MEMBERS_DELETE)
+            && churchOfSoleLocation(node)
+                .filter(church -> !permissionsOn(jwt, church).contains(Permission.MEMBERS_DELETE))
+                .isPresent();
+    return held.stream()
+        .filter(permission -> !(cannotDelete && permission == Permission.MEMBERS_DELETE))
         .map(Permission::value)
         .toList();
+  }
+
+  private Set<Permission> permissionsOn(Jwt jwt, PartyId node) {
+    return getEffectivePermissionsQueryHandler
+        .handle(new GetEffectivePermissionsQuery(jwt.getSubject(), node))
+        .permissions();
+  }
+
+  /** The church that {@code node} is the only location of, while that function is available. */
+  private Optional<PartyId> churchOfSoleLocation(PartyId node) {
+    if (!featureFlags.isEnabled(FeatureFlagRegistry.SINGLE_LOCATION)) {
+      return Optional.empty();
+    }
+    return findChurchOfOrganizationQueryHandler
+        .handle(new FindChurchOfOrganizationQuery(node))
+        .map(FindChurchOfOrganizationResult::churchId)
+        .filter(
+            churchId ->
+                findSoleLocationQueryHandler
+                    .handle(new FindSoleLocationQuery(churchId))
+                    .filter(sole -> sole.locationId().equals(node))
+                    .isPresent());
   }
 
   private Long locationCount(AccessibleOrganizationResult node) {

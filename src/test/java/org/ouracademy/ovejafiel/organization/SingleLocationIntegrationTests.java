@@ -173,6 +173,9 @@ class SingleLocationIntegrationTests {
     var lucia = createPerson("Lucía", location);
     grant(bob, location);
 
+    assertThat(json(bob, "/me/permissions?organizationId=" + location).toString())
+        .contains("members.write")
+        .doesNotContain("members.delete");
     assertThat(status(bob, HttpMethod.DELETE, delete(lucia, location, false))).isEqualTo(403);
 
     assertThat(isDeleted(lucia)).isFalse();
