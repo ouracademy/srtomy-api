@@ -179,6 +179,24 @@ class WhatsAppReminderQuotaIntegrationTests {
   }
 
   @Test
+  @DisplayName(
+      "si al acabar la prueba gratis ya se usaron más recordatorios que el tope, GET billing los muestra igual: 30 de 0")
+  void billingShowsMoreRemindersUsedThanThePlanAllows() {
+    quotaOfComplete(30);
+    church = createChurch();
+    transaction.executeWithoutResult(
+        status ->
+            reserveReminder.handle(
+                new ReserveWhatsappReminderCommand(new PartyId(UUID.fromString(church)), 30)));
+    clock.at(DAY.plusDays(16), 12, 0);
+
+    var billing = billing();
+
+    assertThat(billing.get("whatsappReminders").asInt()).isEqualTo(30);
+    assertThat(billing.get("maxWhatsappReminders").asInt()).isZero();
+  }
+
+  @Test
   @DisplayName("si la transacción que encola falla, la cuota no se gasta")
   void aFailedTransactionSpendsNothing() {
     church = createChurch();
