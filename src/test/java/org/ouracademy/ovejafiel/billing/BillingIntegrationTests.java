@@ -38,7 +38,9 @@ import tools.jackson.databind.ObjectMapper;
  */
 @SpringBootTest(classes = OvejafielApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestSecurityConfig.class, InMemoryFlagsConfig.class})
-@Story(value = "Iglesia › Plan y pagos", issue = 212)
+@Story(
+    value = "Iglesia › Plan y pagos",
+    issue = {212, 285})
 class BillingIntegrationTests {
 
   static final ObjectMapper JSON = new ObjectMapper();
@@ -68,28 +70,11 @@ class BillingIntegrationTests {
     client = RestTestClient.bindToServer().baseUrl("http://localhost:" + port + "/v1").build();
     owner = signUp("owner");
     stranger = signUp("stranger");
-    var created =
-        read(
-            send(
-                    owner,
-                    HttpMethod.POST,
-                    "/organizations",
-                    """
-                    {"name":"Iglesia","location":{"name":"Sede"},
-                     "positions":[{"name":"Pastor","roleIds":["%s"]}],
-                     "creator":{"firstName":"Ana","lastName":"Diaz","positionName":"Pastor"}}
-                    """
-                        .formatted(PredefinedRoles.ADMIN.value()))
-                .body());
-    church = created.get("id").asText();
+    church = createChurch(owner);
     // These tests are about the free plan: a church created before the 15-day trial existed has no
     // trial row and is free. The trial itself is in TrialIntegrationTests.
     jdbc.update("delete from billing_subscription where organization_id = ?::uuid", church);
-    location =
-        read(send(owner, HttpMethod.GET, "/organizations/" + church + "/childs", null).body())
-            .get(0)
-            .get("id")
-            .asText();
+    location = locationOf(owner, church);
   }
 
   /** The flag is turned on or off per test; no test calls PostHog. */
@@ -132,6 +117,48 @@ class BillingIntegrationTests {
     assertThat(restore.status()).isEqualTo(402);
     assertThat(restore.json().get("code").asText()).isEqualTo("limit.people");
     assertThat(peopleUsed()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName(
+      "con la iglesia llena, reactivar en la sede a quien sigue activo en la iglesia responde 200 y el conteo no cambia")
+  void aFullChurchRestoresSomeoneItAlreadyCounts() {
+    var beto = createPerson("Beto");
+    remove(beto, location);
+    assertThat(peopleUsed()).isEqualTo(2);
+
+    assertThat(restore(beto).status()).isEqualTo(200);
+    assertThat(peopleUsed()).isEqualTo(2);
+    assertThat(restore(beto).status()).isEqualTo(409);
+  }
+
+  @Test
+  @DisplayName(
+      "quien solo está activo en otra iglesia recibe 402 en la llena y entra cuando hay lugar")
+  void someoneActiveOnlyInAnotherChurchNeedsRoom() {
+    var beto = createPerson("Beto");
+    var otherLocation = createChurchWithoutTrial(stranger);
+    var dina = createPerson(stranger, "Dina", otherLocation);
+
+    var refused = restore(dina);
+    assertThat(refused.status()).isEqualTo(402);
+    assertThat(refused.json().get("code").asText()).isEqualTo("limit.people");
+
+    remove(beto, church);
+    assertThat(peopleUsed()).isEqualTo(1);
+    assertThat(restore(dina).status()).isEqualTo(200);
+    assertThat(peopleUsed()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("con la bandera apagada se reactiva a alguien aunque la iglesia esté llena")
+  void withTheFlagOffAFullChurchRestoresAnyone() {
+    var beto = createPerson("Beto");
+    remove(beto, church);
+    createPerson("Carla");
+    flag(false);
+
+    assertThat(restore(beto).status()).isEqualTo(200);
   }
 
   @Test
@@ -214,14 +241,62 @@ class BillingIntegrationTests {
   // --- helpers
 
   String person(String firstName) {
+    return person(firstName, location);
+  }
+
+  String person(String firstName, String organizationId) {
     return "{\"firstName\":\"%s\",\"lastName\":\"Prueba\",\"organizationId\":\"%s\"}"
-        .formatted(firstName, location);
+        .formatted(firstName, organizationId);
   }
 
   String createPerson(String firstName) {
-    var response = send(owner, HttpMethod.POST, "/people", person(firstName));
+    return createPerson(owner, firstName, location);
+  }
+
+  String createPerson(String subject, String firstName, String organizationId) {
+    var response = send(subject, HttpMethod.POST, "/people", person(firstName, organizationId));
     assertThat(response.status()).isEqualTo(201);
     return response.body().replace("\"", "");
+  }
+
+  /** A church of its own, free like the one of these tests; returns the id of its location. */
+  String createChurchWithoutTrial(String subject) {
+    var created = createChurch(subject);
+    jdbc.update("delete from billing_subscription where organization_id = ?::uuid", created);
+    return locationOf(subject, created);
+  }
+
+  String createChurch(String subject) {
+    var response =
+        send(
+            subject,
+            HttpMethod.POST,
+            "/organizations",
+            """
+            {"name":"Iglesia","location":{"name":"Sede"},
+             "positions":[{"name":"Pastor","roleIds":["%s"]}],
+             "creator":{"firstName":"Ana","lastName":"Diaz","positionName":"Pastor"}}
+            """
+                .formatted(PredefinedRoles.ADMIN.value()));
+    return read(response.body()).get("id").asText();
+  }
+
+  String locationOf(String subject, String churchId) {
+    return read(send(subject, HttpMethod.GET, "/organizations/" + churchId + "/childs", null)
+            .body())
+        .get(0)
+        .get("id")
+        .asText();
+  }
+
+  void remove(String personId, String organizationId) {
+    var path = "/people/%s?organizationId=%s".formatted(personId, organizationId);
+    assertThat(send(owner, HttpMethod.DELETE, path, null).status()).isEqualTo(204);
+  }
+
+  Reply restore(String personId) {
+    var path = "/people/%s/restore?organizationId=%s".formatted(personId, location);
+    return send(owner, HttpMethod.POST, path, null);
   }
 
   int peopleUsed() {

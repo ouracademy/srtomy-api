@@ -227,4 +227,19 @@ public interface PersonRepository extends JpaRepository<Person, PartyId> {
             )
             """)
   long countActiveOfChurch(PartyId churchId, List<AccountabilityTypeId> stateTypeIds);
+
+  /** Whether {@link #countActiveOfChurch} already counts this person. */
+  @Query(
+      """
+            select count(p) > 0
+            from Person p
+            where p.id = :personId
+            and p.deletedTime is null
+            and p.id in (
+                select a.child.id from Accountability a
+                where a.type.id in :stateTypeIds and a.parent.id = :churchId
+            )
+            """)
+  boolean isActiveInChurch(
+      PartyId personId, PartyId churchId, List<AccountabilityTypeId> stateTypeIds);
 }
