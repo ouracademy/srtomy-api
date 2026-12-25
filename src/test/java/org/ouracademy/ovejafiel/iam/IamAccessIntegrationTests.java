@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -27,9 +28,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.JsonNode;
@@ -51,6 +54,7 @@ class IamAccessIntegrationTests {
   @Autowired SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
   @Autowired LinkUserToPersonCommandHandler linkUserToPersonCommandHandler;
   @Autowired JdbcTemplate jdbc;
+  @Autowired DataSource dataSource;
   @Autowired FindNearestPermissionHoldersQueryHandler findNearestPermissionHoldersQueryHandler;
 
   RestTestClient client;
@@ -492,6 +496,41 @@ class IamAccessIntegrationTests {
           .contains("org", "members", "events", "attendance", "positions", "iam", "invitations");
       assertThat(find(catalog, "iam", "resource").get("permissions").toString())
           .contains("iam.read", "iam.manage");
+    }
+  }
+
+  @Nested
+  @Story(value = "Notificaciones › Permiso de seguimiento", issue = 272)
+  class CustomLevelsThatCouldAssignLeader {
+
+    @Test
+    @DisplayName("un nivel propio igual al Líder anterior vuelve a asignar Líder tras la migración")
+    void aCustomLevelLikeTheOldLeaderCanAssignLeaderAgain() {
+      var church = createChurch(alice);
+      var permissions =
+          new ArrayList<>(
+              jdbc.queryForList(
+                  "select unnest(permissions) from iam_role where id = ?",
+                  String.class,
+                  PredefinedRoles.LEADER.value()));
+      permissions.remove("members.follow_up");
+      permissions.add("positions.manage");
+      permissions.add("iam.manage");
+      var pastor =
+          createRole(alice, church.id, "Pastor propio", permissions.toArray(String[]::new));
+      holdPosition(bob, church, church.id, pastor);
+      var path = "/organizations/" + church.id + "/positions";
+      var leaderPosition =
+          "{\"name\":\"Encargado\",\"roleIds\":[\"%s\"]}".formatted(PredefinedRoles.LEADER.value());
+      assertThat(status(bob, HttpMethod.POST, path, leaderPosition)).isEqualTo(403);
+
+      // The test database was migrated before this level existed: run the migration again on it.
+      new ResourceDatabasePopulator(
+              new ClassPathResource(
+                  "db/migration/V20261225042657__follow_up_for_custom_levels.sql"))
+          .execute(dataSource);
+
+      assertThat(status(bob, HttpMethod.POST, path, leaderPosition)).isEqualTo(201);
     }
   }
 
