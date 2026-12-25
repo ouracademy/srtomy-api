@@ -29,18 +29,8 @@ public record MeetingSlot(Set<DayOfWeek> days, String rule) {
           recurrence.getMonthlyMode() == Recurrence.MonthlyMode.NTH_WEEKDAY
               ? nthWeekday(every, first)
               : new MeetingSlot(
-                  Set.of(),
-                  "El día "
-                      + first.getDayOfMonth()
-                      + (every == 1 ? " de cada mes" : " cada " + every + " meses"));
-      case YEARLY ->
-          new MeetingSlot(
-              Set.of(),
-              "El "
-                  + first.getDayOfMonth()
-                  + " de "
-                  + first.getMonth().getDisplayName(TextStyle.FULL, SPANISH)
-                  + (every == 1 ? " de cada año" : " cada " + every + " años"));
+                  Set.of(), "El día " + first.getDayOfMonth() + months(every, " de cada mes"));
+      case YEARLY -> yearly(every, first);
     };
   }
 
@@ -51,11 +41,26 @@ public record MeetingSlot(Set<DayOfWeek> days, String rule) {
     if (every % 7 == 0) {
       return new MeetingSlot(Set.of(first.getDayOfWeek()), weeks(every / 7));
     }
-    return new MeetingSlot(Set.of(), "Cada " + every + " días");
+    return new MeetingSlot(Set.of(), each(every, "días"));
+  }
+
+  private static MeetingSlot yearly(int every, LocalDate first) {
+    var often = every == 1 ? "Cada año" : each(every, "años");
+    var month = first.getMonth().getDisplayName(TextStyle.FULL, SPANISH);
+    return new MeetingSlot(Set.of(), often + ", el " + first.getDayOfMonth() + " de " + month);
+  }
+
+  private static String each(int every, String units) {
+    return "Cada " + every + " " + units;
   }
 
   private static String weeks(int every) {
-    return every == 1 ? null : "Cada " + every + " semanas";
+    return every == 1 ? null : each(every, "semanas");
+  }
+
+  /** How a monthly rule ends: {@code usual} when it is every month. */
+  private static String months(int every, String usual) {
+    return every == 1 ? usual : " cada " + every + " meses";
   }
 
   private static Set<DayOfWeek> weekdays(Recurrence recurrence, LocalDate first) {
@@ -74,7 +79,7 @@ public record MeetingSlot(Set<DayOfWeek> days, String rule) {
         ORDINALS.get(nth - 1)
             + " "
             + weekday.getDisplayName(TextStyle.FULL, SPANISH)
-            + (every == 1 ? " del mes" : " cada " + every + " meses");
+            + months(every, " del mes");
     return new MeetingSlot(Set.of(weekday), rule);
   }
 }

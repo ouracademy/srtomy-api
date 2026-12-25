@@ -1,10 +1,7 @@
 package org.ouracademy.ovejafiel.event.domain;
 
-import static java.time.DayOfWeek.FRIDAY;
-import static java.time.DayOfWeek.MONDAY;
 import static java.time.DayOfWeek.SATURDAY;
 import static java.time.DayOfWeek.SUNDAY;
-import static java.time.DayOfWeek.TUESDAY;
 import static java.time.DayOfWeek.WEDNESDAY;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -81,15 +78,14 @@ class MeetingSlotTests {
   @Test
   void aYearlyMeetingHasNoFixedWeekday() {
     assertThat(slot(Frequency.YEARLY, 1, null, null, FIRST))
-        .isEqualTo(new MeetingSlot(java.util.Set.of(), "El 5 de enero de cada año"));
+        .isEqualTo(new MeetingSlot(java.util.Set.of(), "Cada año, el 5 de enero"));
     assertThat(slot(Frequency.YEARLY, 2, null, null, FIRST).rule())
-        .isEqualTo("El 5 de enero cada 2 años");
+        .isEqualTo("Cada 2 años, el 5 de enero");
   }
 
   private static String nth(LocalDate day) {
     var slot = slot(Frequency.MONTHLY, 1, null, MonthlyMode.NTH_WEEKDAY, day);
     assertThat(slot.days()).containsExactly(day.getDayOfWeek());
-    assertThat(List.of(MONDAY, TUESDAY, FRIDAY, SATURDAY)).contains(day.getDayOfWeek());
     return slot.rule();
   }
 
