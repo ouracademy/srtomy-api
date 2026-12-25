@@ -41,7 +41,6 @@ import tools.jackson.databind.ObjectMapper;
 @Story(value = "Iglesia › Plan y pagos", issue = 212)
 class BillingIntegrationTests {
 
-  /** The flag is turned on or off per test; no test calls PostHog. */
   static final ObjectMapper JSON = new ObjectMapper();
 
   @LocalServerPort int port;
@@ -93,6 +92,7 @@ class BillingIntegrationTests {
             .asText();
   }
 
+  /** The flag is turned on or off per test; no test calls PostHog. */
   void flag(boolean on) {
     ((InMemoryFeatureFlags) featureFlags).set(FeatureFlagRegistry.PLANS_AND_PAYMENTS.key(), on);
   }
