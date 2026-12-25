@@ -2,10 +2,15 @@ package org.ouracademy.ovejafiel.person;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.ouracademy.ovejafiel.accountability.domain.SystemAccountabilityTypes;
 import org.ouracademy.ovejafiel.iam.domain.PredefinedRoles;
+import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.person.repository.PersonRepository;
 import org.ouracademy.ovejafiel.shared.OvejafielApplication;
 import org.ouracademy.ovejafiel.shared.TestSecurityConfig;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
@@ -38,6 +43,7 @@ class PersonDeletionIntegrationTests {
   @Autowired JwtEncoder jwtEncoder;
   @Autowired SyncCurrentUserCommandHandler syncCurrentUserCommandHandler;
   @Autowired JdbcTemplate jdbc;
+  @Autowired PersonRepository personRepository;
 
   RestTestClient client;
   String alice;
@@ -201,6 +207,33 @@ class PersonDeletionIntegrationTests {
         .isEmpty();
   }
 
+  /** Restore asks the plan for room only for whom the count leaves out: both must agree. */
+  @Test
+  void isActiveInChurchAgreesWithThePeopleCountOfTheChurch() {
+    var active = createPerson("Beto", location);
+    var removedFromLocation = createPerson("Carla", location);
+    assertThat(status(alice, HttpMethod.DELETE, delete(removedFromLocation, location, false)))
+        .isEqualTo(204);
+    var removedFromChurch = createPerson("Dina", location);
+    assertThat(status(alice, HttpMethod.DELETE, delete(removedFromChurch, churchId, false)))
+        .isEqualTo(204);
+    var elsewhere = createPersonOfAnotherChurch("Elsa");
+    var church = new PartyId(UUID.fromString(churchId));
+    var states = List.of(SystemAccountabilityTypes.MEMBER_PROGRESS_STATES);
+
+    var counted =
+        Stream.of(active, removedFromLocation, removedFromChurch, elsewhere)
+            .filter(
+                id ->
+                    personRepository.isActiveInChurch(
+                        new PartyId(UUID.fromString(id)), church, states))
+            .toList();
+
+    assertThat(counted).containsExactly(active, removedFromLocation);
+    // Plus the creator of the church.
+    assertThat(personRepository.countActiveOfChurch(church, states)).isEqualTo(counted.size() + 1);
+  }
+
   // --- helpers
 
   static String delete(String personId, String organizationId, boolean confirm) {
@@ -227,6 +260,28 @@ class PersonDeletionIntegrationTests {
             "/people",
             "{\"firstName\":\"%s\",\"lastName\":\"Prueba\",\"organizationId\":\"%s\"}"
                 .formatted(firstName, organizationId)))
+        .asText();
+  }
+
+  String createPersonOfAnotherChurch(String firstName) {
+    var created =
+        read(
+            body(
+                bob,
+                HttpMethod.POST,
+                "/organizations",
+                """
+                {"name":"Otra","location":{"name":"Sede"},
+                 "positions":[{"name":"Pastor","roleIds":["%s"]}],
+                 "creator":{"firstName":"Bob","lastName":"Diaz","positionName":"Pastor"}}
+                """
+                    .formatted(PredefinedRoles.ADMIN.value())));
+    return read(body(
+            bob,
+            HttpMethod.POST,
+            "/people",
+            "{\"firstName\":\"%s\",\"lastName\":\"Prueba\",\"organizationId\":\"%s\"}"
+                .formatted(firstName, created.get("id").asText())))
         .asText();
   }
 

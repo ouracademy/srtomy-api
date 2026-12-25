@@ -213,33 +213,24 @@ public interface PersonRepository extends JpaRepository<Person, PartyId> {
   }
 
   /**
-   * People of the church that were not removed. The church holds the progress state (visitor, in
-   * progress, member) of everyone in its tree, so those rows count each person once.
+   * Who the church counts: not removed and holding a progress state (visitor, in progress, member)
+   * on the church, which it does for everyone in its tree.
    */
-  @Query(
+  String COUNTED_BY_THE_CHURCH =
       """
-            select count(distinct p.id)
-            from Person p
-            where p.deletedTime is null
-            and p.id in (
-                select a.child.id from Accountability a
-                where a.type.id in :stateTypeIds and a.parent.id = :churchId
-            )
-            """)
+      p.deletedTime is null
+      and p.id in (
+          select a.child.id from Accountability a
+          where a.type.id in :stateTypeIds and a.parent.id = :churchId
+      )
+      """;
+
+  /** People the church counts ({@link #COUNTED_BY_THE_CHURCH}), each once. */
+  @Query("select count(distinct p.id) from Person p where " + COUNTED_BY_THE_CHURCH)
   long countActiveOfChurch(PartyId churchId, List<AccountabilityTypeId> stateTypeIds);
 
   /** Whether {@link #countActiveOfChurch} already counts this person. */
-  @Query(
-      """
-            select count(p) > 0
-            from Person p
-            where p.id = :personId
-            and p.deletedTime is null
-            and p.id in (
-                select a.child.id from Accountability a
-                where a.type.id in :stateTypeIds and a.parent.id = :churchId
-            )
-            """)
+  @Query("select count(p) > 0 from Person p where p.id = :personId and " + COUNTED_BY_THE_CHURCH)
   boolean isActiveInChurch(
       PartyId personId, PartyId churchId, List<AccountabilityTypeId> stateTypeIds);
 }
