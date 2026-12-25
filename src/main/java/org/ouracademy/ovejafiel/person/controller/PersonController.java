@@ -204,7 +204,8 @@ public class PersonController {
   /**
    * Registers a new person in a node and returns their id. Look for people who look alike first
    * ({@code GET /v1/people/matches}) so nobody is registered twice. Needs {@code members.write} on
-   * the node.
+   * the node. When the church already has as many people as its plan allows, it answers 402 {@code
+   * limit.people} and nobody is registered.
    */
   @PostMapping
   @ResponseStatus(code = HttpStatus.CREATED)
@@ -324,7 +325,8 @@ public class PersonController {
 
   /**
    * Brings back a removed person as a visitor of a node. It is a new membership; their history is
-   * kept. Needs {@code members.write} on the node.
+   * kept. Needs {@code members.write} on the node. When the church already has as many people as
+   * its plan allows and does not count this person, it answers 402 {@code limit.people}.
    *
    * @param id Id of the person.
    * @param organizationId Id of the node the person comes back to.
