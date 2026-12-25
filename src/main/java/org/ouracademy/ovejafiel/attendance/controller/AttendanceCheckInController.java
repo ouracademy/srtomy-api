@@ -164,7 +164,9 @@ public class AttendanceCheckInController {
 
   /**
    * Registers someone who comes for the first time as a visitor of the node of the event and marks
-   * them present. Returns the id of the new person. Needs {@code attendance.write}.
+   * them present. Returns the id of the new person. Needs {@code attendance.write}. When the church
+   * already has as many people as its plan allows, it answers 402 {@code limit.people} and nobody
+   * is registered.
    *
    * @param id Id of the event or course.
    */

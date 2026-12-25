@@ -155,6 +155,9 @@ class OpenApiDocumentationIntegrationTests {
   @CsvSource({
     "/v1/people, limit.people",
     "/v1/people/{id}/restore, limit.people",
+    "/v1/events/{id}/attendance/visitors, limit.people",
+    "/v1/invitations/{token}/accept, limit.people",
+    "/v1/me/invitations/{id}/accept, limit.people",
     "/v1/organizations/locations, limit.locations"
   })
   void anOperationWithAPlanLimitNamesIts402(String path, String code) {

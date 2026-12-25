@@ -155,7 +155,9 @@ public class InvitationController {
 
   /**
    * Accepts an invitation with the token of its link. The signed-in user's verified email must be
-   * the invited one; the user then becomes that person of the node.
+   * the invited one; the user then becomes that person of the node. When accepting has to create
+   * the person's record and the church already has as many people as its plan allows, it answers
+   * 402 {@code limit.people} and the invitation is not accepted.
    *
    * @param token The token in the link of the invitation email.
    */
@@ -189,7 +191,9 @@ public class InvitationController {
 
   /**
    * Accepts one of the invitations waiting for the signed-in user. The user becomes that person of
-   * the node.
+   * the node. When accepting has to create the person's record and the church already has as many
+   * people as its plan allows, it answers 402 {@code limit.people} and the invitation is not
+   * accepted.
    *
    * @param id Id of the invitation, from the invitations of the signed-in user.
    */
