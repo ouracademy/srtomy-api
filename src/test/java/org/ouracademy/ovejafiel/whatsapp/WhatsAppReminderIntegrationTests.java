@@ -126,13 +126,7 @@ class WhatsAppReminderIntegrationTests {
   }
 
   void connectWhatsApp() {
-    jdbc.update(
-        "insert into whatsapp_connection(organization_id, kapso_customer_id, mode, status,"
-            + " phone_number_id, display_number, connected_at, create_date, last_modified_date)"
-            + " values (?::uuid, ?, 'DEDICATED', 'CONNECTED', ?, '+51 1', now(), now(), now())",
-        churchId,
-        "cus-" + UUID.randomUUID(),
-        "pn-" + UUID.randomUUID());
+    WhatsAppFixtures.connect(jdbc, churchId);
   }
 
   JsonNode remind(String token) {

@@ -28,6 +28,7 @@ import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.ouracademy.ovejafiel.shared.flags.InMemoryFeatureFlags;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommand;
 import org.ouracademy.ovejafiel.user.command.sync_current_user.SyncCurrentUserCommandHandler;
+import org.ouracademy.ovejafiel.whatsapp.WhatsAppFixtures;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -70,10 +71,15 @@ class WhatsAppReminderQuotaIntegrationTests {
   String owner;
   String church;
   String group;
+  Integer quotaBefore;
   final List<String> phones = new ArrayList<>();
 
   @BeforeEach
   void setUp() {
+    quotaBefore =
+        jdbc.queryForObject(
+            "select whatsapp_reminders from billing_plan_template where code = 'COMPLETE'",
+            Integer.class);
     // The job reminds every church of the database: leave only the sign-ups of this test.
     jdbc.update(
         "insert into whatsapp_reminder(registration_id, queued_at)"
@@ -89,7 +95,7 @@ class WhatsAppReminderQuotaIntegrationTests {
 
   @AfterEach
   void restoreQuota() {
-    quotaOfComplete(400);
+    quotaOfComplete(quotaBefore);
   }
 
   @Test
@@ -260,13 +266,7 @@ class WhatsAppReminderQuotaIntegrationTests {
    */
   void churchWithSignUps(int people) {
     church = createChurch();
-    jdbc.update(
-        "insert into whatsapp_connection(organization_id, kapso_customer_id, mode, status,"
-            + " phone_number_id, display_number, connected_at, create_date, last_modified_date)"
-            + " values (?::uuid, ?, 'DEDICATED', 'CONNECTED', ?, '+51 1', now(), now(), now())",
-        church,
-        "cus-" + UUID.randomUUID(),
-        "pn-" + UUID.randomUUID());
+    WhatsAppFixtures.connect(jdbc, church);
     // The sign-ups are set up as without plans: with them, the public endpoints are rate limited
     // and the clock of the test never refills the bucket.
     flag(false);

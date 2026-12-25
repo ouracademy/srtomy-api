@@ -107,13 +107,7 @@ class WhatsAppIdentityIntegrationTests {
                 "{\"name\":\"Grupo\",\"type\":\"GROUP\",\"parentId\":\"%s\"}".formatted(location)))
             .get("id")
             .asText();
-    jdbc.update(
-        "insert into whatsapp_connection(organization_id, kapso_customer_id, mode, status,"
-            + " phone_number_id, display_number, connected_at, create_date, last_modified_date)"
-            + " values (?::uuid, ?, 'DEDICATED', 'CONNECTED', ?, '+51 1', now(), now(), now())",
-        churchId,
-        "cus-" + UUID.randomUUID(),
-        phoneNumberId);
+    WhatsAppFixtures.connect(jdbc, churchId, phoneNumberId, "+51 1");
   }
 
   // --- who may ask
@@ -469,13 +463,7 @@ class WhatsAppIdentityIntegrationTests {
                       + "\"creator\":{\"firstName\":\"Ana\",\"lastName\":\"Otra\"}}"))
               .get("id")
               .asText();
-      jdbc.update(
-          "insert into whatsapp_connection(organization_id, kapso_customer_id, mode, status,"
-              + " phone_number_id, display_number, connected_at, create_date, last_modified_date)"
-              + " values (?::uuid, ?, 'DEDICATED', 'CONNECTED', ?, '+51 2', now(), now(), now())",
-          otherChurch,
-          "cus-" + UUID.randomUUID(),
-          otherNumber);
+      WhatsAppFixtures.connect(jdbc, otherChurch, otherNumber, "+51 2");
 
       var body = "{\"phoneNumberId\":\"%s\",\"from\":\"%s\",\"code\":\"%s\"}";
       var answer =
