@@ -1,11 +1,15 @@
 package org.ouracademy.ovejafiel.shared.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import java.util.List;
 import org.hibernate.boot.model.TypeContributions;
 import org.hibernate.service.ServiceRegistry;
 import org.hibernate.type.descriptor.java.JavaType;
@@ -13,29 +17,6 @@ import org.hibernate.type.descriptor.java.spi.JavaTypeRegistry;
 import org.hibernate.type.spi.TypeConfiguration;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.ouracademy.ovejafiel.accountability.domain.AccountabilityId;
-import org.ouracademy.ovejafiel.accountability.domain.AccountabilityTypeId;
-import org.ouracademy.ovejafiel.accountability.domain.MemberStateEventId;
-import org.ouracademy.ovejafiel.billing.domain.AiUsageId;
-import org.ouracademy.ovejafiel.billing.domain.PlanTemplateId;
-import org.ouracademy.ovejafiel.billing.domain.ReminderUsageId;
-import org.ouracademy.ovejafiel.complaint.domain.ComplaintId;
-import org.ouracademy.ovejafiel.event.domain.EventId;
-import org.ouracademy.ovejafiel.event.domain.EventNoticeId;
-import org.ouracademy.ovejafiel.event.domain.EventRegistrationId;
-import org.ouracademy.ovejafiel.event.domain.EventRegistrationSetupId;
-import org.ouracademy.ovejafiel.event.domain.EventSeriesId;
-import org.ouracademy.ovejafiel.event.domain.EventShareId;
-import org.ouracademy.ovejafiel.event.domain.SubEventCheckInId;
-import org.ouracademy.ovejafiel.event.domain.TicketTypeId;
-import org.ouracademy.ovejafiel.iam.domain.IamRoleId;
-import org.ouracademy.ovejafiel.iam.domain.RoleBindingId;
-import org.ouracademy.ovejafiel.invitation.domain.InvitationId;
-import org.ouracademy.ovejafiel.notification.domain.NotificationId;
-import org.ouracademy.ovejafiel.outbox.domain.OutboxMessageId;
-import org.ouracademy.ovejafiel.party.domain.PartyId;
-import org.ouracademy.ovejafiel.user.domain.UserId;
-import org.ouracademy.ovejafiel.user.domain.UserPersonLinkId;
 
 class EntityIdTypeContributorTests {
 
@@ -51,33 +32,22 @@ class EntityIdTypeContributorTests {
 
     @SuppressWarnings("unchecked")
     ArgumentCaptor<JavaType<?>> captor = ArgumentCaptor.forClass(JavaType.class);
-    verify(javaTypeRegistry, times(22)).addDescriptor(captor.capture());
+    verify(javaTypeRegistry, atLeastOnce()).addDescriptor(captor.capture());
 
+    // Read from the code, not a hand-written list: two branches that each add an id cannot leave it
+    // stale, and an id nobody registers fails here.
     assertThat(captor.getAllValues())
         .<Class<?>>extracting(JavaType::getJavaTypeClass)
-        .containsExactlyInAnyOrder(
-            PartyId.class,
-            InvitationId.class,
-            NotificationId.class,
-            EventShareId.class,
-            EventRegistrationId.class,
-            EventRegistrationSetupId.class,
-            TicketTypeId.class,
-            EventId.class,
-            EventSeriesId.class,
-            AccountabilityId.class,
-            AccountabilityTypeId.class,
-            ComplaintId.class,
-            UserId.class,
-            UserPersonLinkId.class,
-            IamRoleId.class,
-            RoleBindingId.class,
-            OutboxMessageId.class,
-            MemberStateEventId.class,
-            EventNoticeId.class,
-            SubEventCheckInId.class,
-            AiUsageId.class,
-            PlanTemplateId.class,
-            ReminderUsageId.class);
+        .containsExactlyInAnyOrderElementsOf(entityIdRecords());
+  }
+
+  private static List<Class<?>> entityIdRecords() {
+    return new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("org.ouracademy.ovejafiel")
+            .stream()
+            .filter(type -> type.isRecord() && type.isAssignableTo(EntityId.class))
+            .<Class<?>>map(JavaClass::reflect)
+            .toList();
   }
 }
