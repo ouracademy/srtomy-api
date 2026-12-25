@@ -134,6 +134,19 @@ class BillingIntegrationTests {
 
   @Test
   @DisplayName(
+      "con la iglesia llena, quien sigue activo en un grupo se reactiva en otro y el conteo no cambia")
+  void aFullChurchRestoresInAnotherGroupSomeoneStillActive() {
+    var choir = createGroup("Coro");
+    var youth = createGroup("Jóvenes");
+    var beto = createPerson(owner, "Beto", choir);
+    assertThat(peopleUsed()).isEqualTo(2);
+
+    assertThat(restore(beto, youth).status()).isEqualTo(200);
+    assertThat(peopleUsed()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName(
       "quien solo está activo en otra iglesia recibe 402 en la llena y entra cuando hay lugar")
   void someoneActiveOnlyInAnotherChurchNeedsRoom() {
     var beto = createPerson("Beto");
@@ -294,8 +307,23 @@ class BillingIntegrationTests {
     assertThat(send(owner, HttpMethod.DELETE, path, null).status()).isEqualTo(204);
   }
 
+  String createGroup(String name) {
+    var response =
+        send(
+            owner,
+            HttpMethod.POST,
+            "/organizations/locations/childs",
+            "{\"name\":\"%s\",\"type\":\"GROUP\",\"parentId\":\"%s\"}".formatted(name, location));
+    assertThat(response.status()).isEqualTo(201);
+    return response.json().get("id").asText();
+  }
+
   Reply restore(String personId) {
-    var path = "/people/%s/restore?organizationId=%s".formatted(personId, location);
+    return restore(personId, location);
+  }
+
+  Reply restore(String personId, String organizationId) {
+    var path = "/people/%s/restore?organizationId=%s".formatted(personId, organizationId);
     return send(owner, HttpMethod.POST, path, null);
   }
 
