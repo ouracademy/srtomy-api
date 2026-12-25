@@ -1,6 +1,7 @@
 package org.ouracademy.ovejafiel.directory.query;
 
 import java.util.List;
+import org.ouracademy.ovejafiel.event.query.find_meeting_schedules.MeetingScheduleResult;
 import org.ouracademy.ovejafiel.organization.domain.MemberVisibility;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
@@ -17,17 +18,21 @@ public record DirectoryNodeResult(
     String description,
     String schedule,
     MemberVisibility memberVisibility,
-    List<String> team) {
+    List<String> team,
+    MeetingScheduleResult meetingSchedule) {
 
-  public static DirectoryNodeResult of(Organization node, List<String> team) {
+  /** With a {@code meetingSchedule} the free-text schedule is left empty. */
+  public static DirectoryNodeResult of(
+      Organization node, List<String> team, MeetingScheduleResult meetingSchedule) {
     return new DirectoryNodeResult(
         node.getId(),
         node.getName(),
         node.getType(),
         node.getParent() == null ? null : node.getParent().getId(),
         node.getDescription(),
-        node.getSchedule(),
+        meetingSchedule == null ? node.getSchedule() : null,
         node.getMemberVisibility(),
-        team);
+        team,
+        meetingSchedule);
   }
 }

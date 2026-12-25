@@ -14,7 +14,8 @@ import org.ouracademy.ovejafiel.party.domain.PartyId;
  * Edits an event and, depending on {@code option}, the rest of its series (see
  * ouracademy/srtomy-api#127). {@code organizationId} and {@code isACourse} cannot change: they are
  * here only to reject a request that tries. A null {@code recurrence} leaves the rule as it is, a
- * null {@code timeZone} keeps the zone of the series. {@code now} splits past from future
+ * null {@code timeZone} keeps the zone of the series and a null {@code regularMeeting} keeps the
+ * mark (it is changed for the series, not for a single date). {@code now} splits past from future
  * occurrences.
  */
 public record EditEventCommand(
@@ -34,7 +35,8 @@ public record EditEventCommand(
     RegistrationMode registrationMode,
     Instant now,
     String track,
-    Boolean requiresContainerRegistration) {
+    Boolean requiresContainerRegistration,
+    Boolean regularMeeting) {
 
   public EditEventCommand(
       EventId id,
@@ -68,6 +70,7 @@ public record EditEventCommand(
         parentEventId,
         registrationMode,
         now,
+        null,
         null,
         null);
   }

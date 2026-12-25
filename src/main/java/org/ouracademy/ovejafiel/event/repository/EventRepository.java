@@ -23,6 +23,14 @@ public interface EventRepository extends JpaRepository<Event, EventId> {
 
   boolean existsByParent(Event parent);
 
+  /** The next date, not ended at {@code now}, of each of the series. */
+  @Query(
+      """
+      select e from Event e
+      where e.series in :series and e.end > :now
+      and e.start = (select min(n.start) from Event n where n.series = e.series and n.end > :now)""")
+  List<Event> findNextOfSeries(List<EventSeries> series, ZonedDateTime now);
+
   /** Rows of {@code [parent id, how many sub-events]} for the events that have a program. */
   @Query(
       "select e.parent.id, count(e) from Event e where e.parent.id in :parentIds group by e.parent.id")

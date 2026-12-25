@@ -7,6 +7,7 @@ import org.ouracademy.ovejafiel.directory.query.ChurchAccess;
 import org.ouracademy.ovejafiel.directory.query.DirectoryNodeResult;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader.Audience;
+import org.ouracademy.ovejafiel.directory.query.NodeSchedules;
 import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.organization.domain.MemberVisibility;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
@@ -22,6 +23,7 @@ class GetDirectoryEntryQueryHandlerImpl implements GetDirectoryEntryQueryHandler
 
   private final ChurchAccess churchAccess;
   private final DirectoryReader reader;
+  private final NodeSchedules nodeSchedules;
   private final FindChurchOfOrganizationQueryHandler findChurchOfOrganizationQueryHandler;
 
   @Override
@@ -44,14 +46,24 @@ class GetDirectoryEntryQueryHandlerImpl implements GetDirectoryEntryQueryHandler
     children.forEach(child -> ids.add(child.getId()));
     var team = reader.teamByNode(ids, Audience.CHURCH);
 
+    var nodes = new java.util.ArrayList<Organization>();
+    nodes.add(node);
+    nodes.addAll(children);
+    var schedules = nodeSchedules.of(nodes);
+
     var visible = membersVisible(query.subject(), churchId, node);
     return new GetDirectoryEntryResult(
-        DirectoryNodeResult.of(node, team.getOrDefault(node.getId(), List.of())),
+        DirectoryNodeResult.of(
+            node, team.getOrDefault(node.getId(), List.of()), schedules.get(node.getId())),
         visible,
         visible ? reader.membersOf(node.getId(), Audience.CHURCH) : List.of(),
         children.stream()
             .map(
-                child -> DirectoryNodeResult.of(child, team.getOrDefault(child.getId(), List.of())))
+                child ->
+                    DirectoryNodeResult.of(
+                        child,
+                        team.getOrDefault(child.getId(), List.of()),
+                        schedules.get(child.getId())))
             .toList());
   }
 

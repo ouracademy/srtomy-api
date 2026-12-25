@@ -53,6 +53,10 @@ class CreateEventCommandHandlerImpl implements CreateEventCommandHandler {
     if (command.parentEventId() != null && command.recurrence() != null) {
       throw new DomainValidationException("Un sub-evento no puede repetirse");
     }
+    if (Boolean.TRUE.equals(command.regularMeeting())) {
+      EventSeries.requireCanBeRegularMeeting(
+          command.recurrence() != null, Boolean.TRUE.equals(command.isACourse()));
+    }
     if (command.recurrence() == null) {
       var event = new Event(command.name(), start, end);
       mapToModel(command, event);
@@ -79,6 +83,7 @@ class CreateEventCommandHandlerImpl implements CreateEventCommandHandler {
     series.setDescription(command.description());
     series.setIsACourse(command.isACourse());
     series.setSpeakers(speakersOf(command));
+    series.setRegularMeeting(Boolean.TRUE.equals(command.regularMeeting()));
     var occurrences = series.materialize(series.horizonFrom(LocalDate.now(zone)));
     if (occurrences.isEmpty()) {
       throw new DomainValidationException("La repetición no genera ningún evento");

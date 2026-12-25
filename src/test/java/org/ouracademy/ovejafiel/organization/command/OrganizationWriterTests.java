@@ -21,6 +21,7 @@ import org.ouracademy.ovejafiel.organization.domain.SocialLinks;
 import org.ouracademy.ovejafiel.organization.repository.OrganizationRepository;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
 import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 
 @ExtendWith(MockitoExtension.class)
 class OrganizationWriterTests {
@@ -31,11 +32,13 @@ class OrganizationWriterTests {
 
   @Mock OrganizationRepository organizationRepository;
 
+  @Mock FeatureFlags featureFlags;
+
   OrganizationWriter writer;
 
   @BeforeEach
   void setUp() {
-    writer = new OrganizationWriter(organizationRepository);
+    writer = new OrganizationWriter(organizationRepository, featureFlags);
   }
 
   @Test

@@ -122,6 +122,7 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
     if (series == null) {
       editOneOff(event, edit, outcome);
     } else if (command.option() == EventChangeOption.THIS_EVENT) {
+      requireSameMark(command, series);
       apply(event, edit, edit.start(), edit.end(), outcome);
       event.leaveSeries();
     } else {
@@ -143,6 +144,11 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
           "No se puede convertir un evento en curso ni un curso en evento");
     }
     requireSameContainer(command, event);
+    if (Boolean.TRUE.equals(command.regularMeeting())) {
+      EventSeries.requireCanBeRegularMeeting(
+          event.getSeries() != null || command.recurrence() != null,
+          Boolean.TRUE.equals(event.getIsACourse()));
+    }
     var start = command.startTime().atZoneSameInstant(UTC);
     var end = command.endTime().atZoneSameInstant(UTC);
     if (end.isBefore(start)) {
@@ -171,6 +177,19 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
     if (command.recurrence() != null
         && (event.isChild() || eventRepository.existsByParent(event))) {
       throw new DomainValidationException("Un evento compuesto no puede repetirse");
+    }
+  }
+
+  private static void requireSameMark(EditEventCommand command, EventSeries series) {
+    if (command.regularMeeting() != null && command.regularMeeting() != series.isRegularMeeting()) {
+      throw new DomainValidationException(
+          "Para cambiar si es una reunión regular, edita este y los siguientes o todos los eventos");
+    }
+  }
+
+  private static void mark(EventSeries series, Edit edit) {
+    if (edit.command().regularMeeting() != null) {
+      series.setRegularMeeting(edit.command().regularMeeting());
     }
   }
 
@@ -224,6 +243,7 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
     fillSeries(series, edit);
     series.setOrganization(event.getOrganization());
     series.setIsACourse(event.getIsACourse());
+    mark(series, edit);
     series = eventSeriesRepository.save(series);
     var generated = series.materialize(series.horizonFrom(today(edit, zone)));
     if (generated.isEmpty()) {
@@ -291,11 +311,13 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
       series.rename(command.name());
       series.reschedule(newLocal.toLocalTime(), edit.duration());
       fillSeries(series, edit);
+      mark(series, edit);
     } else {
       // The earlier occurrences stay in the series that ends the day before.
       target = series.successor(newLocal, edit.duration(), zone, rule);
       target.rename(command.name());
       fillSeries(target, edit);
+      mark(target, edit);
       target = eventSeriesRepository.save(target);
       series.endOn(oldDay.minusDays(1));
     }
@@ -345,6 +367,8 @@ class EditEventCommandHandlerImpl implements EditEventCommandHandler {
     fillSeries(next, edit);
     next.setOrganization(event.getOrganization());
     next.setIsACourse(event.getIsACourse());
+    next.setRegularMeeting(series.isRegularMeeting());
+    mark(next, edit);
     next = eventSeriesRepository.save(next);
     var generated = next.materialize(next.horizonFrom(today(edit, zone)));
     if (generated.isEmpty()) {

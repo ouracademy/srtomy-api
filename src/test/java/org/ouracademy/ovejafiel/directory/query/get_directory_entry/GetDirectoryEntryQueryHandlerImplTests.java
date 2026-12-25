@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.directory.query.ChurchAccess;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader.Audience;
+import org.ouracademy.ovejafiel.directory.query.NodeSchedules;
 import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.organization.domain.MemberVisibility;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
@@ -34,10 +35,11 @@ class GetDirectoryEntryQueryHandlerImplTests {
 
   ChurchAccess churchAccess = mock(ChurchAccess.class);
   DirectoryReader reader = mock(DirectoryReader.class);
+  NodeSchedules nodeSchedules = mock(NodeSchedules.class);
   FindChurchOfOrganizationQueryHandler findChurch =
       mock(FindChurchOfOrganizationQueryHandler.class);
   GetDirectoryEntryQueryHandlerImpl handler =
-      new GetDirectoryEntryQueryHandlerImpl(churchAccess, reader, findChurch);
+      new GetDirectoryEntryQueryHandlerImpl(churchAccess, reader, nodeSchedules, findChurch);
 
   PartyId church = PartyId.generate();
   PartyId groupId = PartyId.generate();

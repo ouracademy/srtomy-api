@@ -63,7 +63,8 @@ class DirectoryControllerTests {
         "desc",
         "Sábados",
         MemberVisibility.MEMBERS,
-        List.of("Ana Ruiz"));
+        List.of("Ana Ruiz"),
+        null);
   }
 
   @Test
@@ -131,7 +132,8 @@ class DirectoryControllerTests {
                     null,
                     List.of(new GetPublicPageResult.PositionPeople("Pastor", List.of("Luis Paz"))),
                     new GetPublicPageResult.OrgChartNode(
-                        "Iglesia", Organization.Type.CHURCH, "abc", List.of(), List.of()))));
+                        "Iglesia", Organization.Type.CHURCH, "abc", List.of(), List.of()),
+                    null)));
 
     var body = assertThat(mvc.get().uri("/v1/public/organizations/abc")).hasStatusOk().bodyJson();
     body.extractingPath("$.name").isEqualTo("Iglesia");

@@ -20,6 +20,7 @@ import org.hibernate.annotations.SQLRestriction;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
 import org.ouracademy.ovejafiel.person.domain.Person;
 import org.ouracademy.ovejafiel.shared.domain.DomainObject;
+import org.ouracademy.ovejafiel.shared.domain.DomainValidationException;
 
 /**
  * The rule behind a repeating event. Its occurrences are {@link Event}s (attendance, sign-ups and
@@ -56,6 +57,9 @@ public class EventSeries extends DomainObject {
   @JoinTable(name = "event_series_speakers")
   List<Person> speakers = new ArrayList<>();
 
+  /** A regular meeting of its node: it is on the node's schedule (ADR 0017). */
+  @Setter boolean regularMeeting;
+
   /** First occurrence, as wall-clock time in {@link #timeZone}. */
   LocalDateTime startLocal;
 
@@ -91,6 +95,14 @@ public class EventSeries extends DomainObject {
     this.timeZone = timeZone.getId();
     this.recurrence = recurrence;
     this.materializedUntil = startLocal.toLocalDate().minusDays(1);
+  }
+
+  /** Only an event that repeats, and is not a course, can be a regular meeting. */
+  public static void requireCanBeRegularMeeting(boolean repeats, boolean course) {
+    if (!repeats || course) {
+      throw new DomainValidationException(
+          "Solo un evento que se repite puede ser una reunión regular");
+    }
   }
 
   public ZoneId zone() {
@@ -157,6 +169,7 @@ public class EventSeries extends DomainObject {
     next.description = description;
     next.isACourse = isACourse;
     next.organization = organization;
+    next.regularMeeting = regularMeeting;
     next.speakers = new ArrayList<>(speakers);
     next.materializedUntil = materializedUntil;
     next.fullyMaterialized = fullyMaterialized;

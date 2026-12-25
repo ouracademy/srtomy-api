@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader;
 import org.ouracademy.ovejafiel.directory.query.DirectoryReader.Audience;
+import org.ouracademy.ovejafiel.directory.query.NodeSchedules;
 import org.ouracademy.ovejafiel.directory.repository.DirectoryRepository;
 import org.ouracademy.ovejafiel.organization.domain.MemberVisibility;
 import org.ouracademy.ovejafiel.organization.domain.Organization;
@@ -29,9 +30,10 @@ class GetPublicPageQueryHandlerImplTests {
 
   DirectoryRepository repository = mock(DirectoryRepository.class);
   DirectoryReader reader = mock(DirectoryReader.class);
+  NodeSchedules nodeSchedules = mock(NodeSchedules.class);
   FindOrganizationSubtreeQueryHandler subtree = mock(FindOrganizationSubtreeQueryHandler.class);
   GetPublicPageQueryHandlerImpl handler =
-      new GetPublicPageQueryHandlerImpl(repository, reader, subtree);
+      new GetPublicPageQueryHandlerImpl(repository, reader, nodeSchedules, subtree);
 
   Organization church = organization(PartyId.generate(), "Iglesia", Organization.Type.CHURCH);
   Organization open =

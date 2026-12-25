@@ -27,6 +27,7 @@ import org.ouracademy.ovejafiel.event.controller.dto.EventResponse;
 import org.ouracademy.ovejafiel.event.domain.AccessLevel;
 import org.ouracademy.ovejafiel.event.domain.EventChangeOption;
 import org.ouracademy.ovejafiel.event.domain.EventId;
+import org.ouracademy.ovejafiel.event.query.FindEventResult;
 import org.ouracademy.ovejafiel.event.query.authorize_event.AuthorizeEventQuery;
 import org.ouracademy.ovejafiel.event.query.authorize_event.AuthorizeEventQueryHandler;
 import org.ouracademy.ovejafiel.event.query.find_event_by_id.FindEventByIdQuery;
@@ -39,6 +40,8 @@ import org.ouracademy.ovejafiel.iam.domain.Permission;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQuery;
 import org.ouracademy.ovejafiel.iam.query.authorize.AuthorizeQueryHandler;
 import org.ouracademy.ovejafiel.party.domain.PartyId;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlagRegistry;
+import org.ouracademy.ovejafiel.shared.flags.FeatureFlags;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -74,6 +77,7 @@ public class EventController {
   ListEventNoticesQueryHandler listEventNoticesQueryHandler;
   AuthorizeEventQueryHandler authorizeEventQueryHandler;
   AuthorizeQueryHandler authorizeQueryHandler;
+  FeatureFlags featureFlags;
 
   /**
    * Lists the events and courses of a node between two moments. Every occurrence of a recurring
@@ -101,7 +105,7 @@ public class EventController {
                 start.atZone(ZoneId.of("UTC")),
                 end.atZone(ZoneId.of("UTC"))))
         .stream()
-        .map(EventResponse::from)
+        .map(this::response)
         .toList();
   }
 
@@ -118,7 +122,7 @@ public class EventController {
     return ResponseEntity.of(
         findEventByIdQueryHandler
             .handle(new FindEventByIdQuery(new EventId(id)))
-            .map(EventResponse::from));
+            .map(this::response));
   }
 
   /**
@@ -158,7 +162,8 @@ public class EventController {
                     : new EventId(eventRequest.getParentEventId()),
                 eventRequest.getRegistrationMode(),
                 eventRequest.getTrack(),
-                eventRequest.getRequiresContainerRegistration()))
+                eventRequest.getRequiresContainerRegistration(),
+                regularMeeting(eventRequest)))
         .id()
         .value();
   }
@@ -244,7 +249,8 @@ public class EventController {
                 request.getRegistrationMode(),
                 Instant.now(),
                 request.getTrack(),
-                request.getRequiresContainerRegistration()));
+                request.getRequiresContainerRegistration(),
+                regularMeeting(request)));
     return new EditEventResponse(result.id().value(), result.keptEvents(), result.notifiedPeople());
   }
 
@@ -255,5 +261,19 @@ public class EventController {
   private void authorizeOnEvent(Jwt jwt, UUID eventId, AccessLevel required) {
     authorizeEventQueryHandler.handle(
         new AuthorizeEventQuery(jwt.getSubject(), new EventId(eventId), required));
+  }
+
+  private EventResponse response(FindEventResult result) {
+    var response = EventResponse.from(result);
+    return featureFlags.isEnabled(FeatureFlagRegistry.MEETING_SCHEDULE)
+        ? response.withRegularMeeting(result)
+        : response;
+  }
+
+  /** With the flag off the field is not there: nothing is stored or rejected for it. */
+  private Boolean regularMeeting(EventRequest request) {
+    return featureFlags.isEnabled(FeatureFlagRegistry.MEETING_SCHEDULE)
+        ? request.getRegularMeeting()
+        : null;
   }
 }
